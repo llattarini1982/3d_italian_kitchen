@@ -1,0 +1,459 @@
+[
+  {
+    "id": "tagliatelle-al-ragu",
+    "name": "Tagliatelle al Ragù",
+    "description": "Bolognese classic, slow-cooked with love.",
+    "category": "Pasta",
+    "timeMinutes": 90,
+    "difficulty": "Medium",
+    "servings": 4,
+    "regionId": "emilia-romagna",
+    "regionName": "Emilia-Romagna",
+    "chefsPick": true,
+    "ingredients": [
+      {
+        "name": "Fresh tagliatelle",
+        "amount": "400 g"
+      },
+      {
+        "name": "Ground beef",
+        "amount": "300 g"
+      },
+      {
+        "name": "Ground pork",
+        "amount": "200 g"
+      },
+      {
+        "name": "Soffritto (onion, carrot, celery)",
+        "amount": "150 g"
+      },
+      {
+        "name": "Tomato paste",
+        "amount": "2 tbsp"
+      },
+      {
+        "name": "Red wine",
+        "amount": "120 ml"
+      },
+      {
+        "name": "Whole milk",
+        "amount": "100 ml"
+      },
+      {
+        "name": "Beef broth",
+        "amount": "200 ml"
+      },
+      {
+        "name": "Parmigiano Reggiano",
+        "amount": "to serve"
+      },
+      {
+        "name": "Extra virgin olive oil",
+        "amount": "2 tbsp"
+      }
+    ],
+    "steps": [
+      {
+        "title": "Prepare the soffritto",
+        "instruction": "Finely dice the onion, carrot, and celery so they cook evenly."
+      },
+      {
+        "title": "Warm the pan",
+        "instruction": "Heat the olive oil in a heavy pot over medium-low heat."
+      },
+      {
+        "title": "Soffritto",
+        "instruction": "Cook onion, carrot and celery in olive oil until soft and fragrant."
+      },
+      {
+        "title": "Brown the meat",
+        "instruction": "Add the beef and pork, breaking it up, and cook until no pink remains."
+      },
+      {
+        "title": "Wine and tomato",
+        "instruction": "Pour in the red wine and let it reduce, then stir in the tomato paste."
+      },
+      {
+        "title": "Slow simmer",
+        "instruction": "Add milk, then broth, and simmer gently for at least an hour, stirring now and then."
+      },
+      {
+        "title": "Cook the tagliatelle",
+        "instruction": "Boil the fresh tagliatelle in well-salted water until just tender."
+      },
+      {
+        "title": "Toss and serve",
+        "instruction": "Toss the pasta with the ragù and finish with Parmigiano Reggiano."
+      }
+    ],
+    "notes": [
+      "A true ragù should barely bubble. Give it time.",
+      "Milk softens the acidity of the tomato and keeps the sauce round.",
+      "Taste a strand before draining. The pasta should still have a little bite."
+    ]
+  },
+  {
+    "id": "spaghetti-alla-carbonara",
+    "name": "Spaghetti alla Carbonara",
+    "description": "Roman eggs, pecorino, and guanciale. No cream.",
+    "category": "Pasta",
+    "timeMinutes": 30,
+    "difficulty": "Medium",
+    "servings": 4,
+    "regionId": "lazio",
+    "regionName": "Lazio",
+    "popular": true,
+    "ingredients": [
+      {
+        "name": "Spaghetti",
+        "amount": "400 g"
+      },
+      {
+        "name": "Guanciale",
+        "amount": "150 g"
+      },
+      {
+        "name": "Egg yolks",
+        "amount": "4"
+      },
+      {
+        "name": "Whole egg",
+        "amount": "1"
+      },
+      {
+        "name": "Pecorino Romano",
+        "amount": "80 g"
+      },
+      {
+        "name": "Black pepper",
+        "amount": "to taste"
+      }
+    ],
+    "steps": [
+      {
+        "title": "Boil the water",
+        "instruction": "Bring a large pot of water to a boil and salt it well."
+      },
+      {
+        "title": "Crisp the guanciale",
+        "instruction": "Cook the guanciale slowly until the fat renders and the edges crisp."
+      },
+      {
+        "title": "Mix the eggs",
+        "instruction": "Whisk yolks, egg, pecorino, and plenty of black pepper."
+      },
+      {
+        "title": "Cook the spaghetti",
+        "instruction": "Boil the spaghetti until al dente and save a cup of pasta water."
+      },
+      {
+        "title": "Emulsify",
+        "instruction": "Off the heat, toss pasta with guanciale, then the egg mixture and a splash of pasta water."
+      },
+      {
+        "title": "Serve immediately",
+        "instruction": "Plate at once, with more pecorino and pepper."
+      }
+    ],
+    "notes": [
+      "Take the pan off the heat before adding the eggs so they turn creamy, not scrambled.",
+      "Guanciale is traditional. Pancetta is the usual substitute."
+    ]
+  },
+  {
+    "id": "lasagne-alla-bolognese",
+    "name": "Lasagne alla Bolognese",
+    "description": "Layers of ragù, béchamel, and pasta from Bologna.",
+    "category": "Pasta",
+    "timeMinutes": 90,
+    "difficulty": "Medium",
+    "servings": 6,
+    "regionId": "emilia-romagna",
+    "regionName": "Emilia-Romagna",
+    "popular": true,
+    "ingredients": [
+      {
+        "name": "Fresh lasagna sheets",
+        "amount": "250 g"
+      },
+      {
+        "name": "Ragù alla bolognese",
+        "amount": "700 g"
+      },
+      {
+        "name": "Béchamel",
+        "amount": "500 ml"
+      },
+      {
+        "name": "Parmigiano Reggiano",
+        "amount": "80 g"
+      },
+      {
+        "name": "Butter",
+        "amount": "20 g"
+      }
+    ],
+    "steps": [
+      {
+        "title": "Make the ragù",
+        "instruction": "Prepare a bolognese ragù and let it simmer until thick."
+      },
+      {
+        "title": "Make the béchamel",
+        "instruction": "Cook butter, flour, and milk into a smooth, pourable béchamel."
+      },
+      {
+        "title": "Blanch the pasta",
+        "instruction": "If the sheets are fresh, blanch them briefly and lay them on a towel."
+      },
+      {
+        "title": "Layer",
+        "instruction": "Spread ragù, pasta, béchamel, and Parmigiano. Repeat."
+      },
+      {
+        "title": "Bake",
+        "instruction": "Bake until bubbling and golden on top, about 30 minutes."
+      },
+      {
+        "title": "Rest",
+        "instruction": "Let the lasagne rest 10 minutes before slicing."
+      }
+    ],
+    "notes": [
+      "Bolognese lasagne uses béchamel, not mozzarella.",
+      "Resting keeps the layers from sliding apart."
+    ]
+  },
+  {
+    "id": "pappa-al-pomodoro",
+    "name": "Pappa al Pomodoro",
+    "description": "Tuscan tomato and bread soup, simple and bright.",
+    "category": "Sauce",
+    "timeMinutes": 45,
+    "difficulty": "Easy",
+    "servings": 4,
+    "regionId": "tuscany",
+    "regionName": "Tuscany",
+    "popular": true,
+    "ingredients": [
+      {
+        "name": "Ripe tomatoes",
+        "amount": "800 g"
+      },
+      {
+        "name": "Stale Tuscan bread",
+        "amount": "300 g"
+      },
+      {
+        "name": "Garlic",
+        "amount": "2 cloves"
+      },
+      {
+        "name": "Basil",
+        "amount": "1 handful"
+      },
+      {
+        "name": "Vegetable broth",
+        "amount": "500 ml"
+      },
+      {
+        "name": "Extra virgin olive oil",
+        "amount": "4 tbsp"
+      }
+    ],
+    "steps": [
+      {
+        "title": "Prepare the tomatoes",
+        "instruction": "Peel and chop the tomatoes, or use good canned tomatoes."
+      },
+      {
+        "title": "Soften the garlic",
+        "instruction": "Warm olive oil and garlic until fragrant, without browning."
+      },
+      {
+        "title": "Cook the tomatoes",
+        "instruction": "Add tomatoes and simmer until they collapse."
+      },
+      {
+        "title": "Add bread and broth",
+        "instruction": "Tear in the bread, add broth, and cook until thick and spoonable."
+      },
+      {
+        "title": "Finish",
+        "instruction": "Rest, then finish with basil and a generous pour of olive oil."
+      }
+    ],
+    "notes": [
+      "Use unsalted Tuscan bread if you can find it.",
+      "The soup should be thick enough for a spoon to stand, almost."
+    ]
+  },
+  {
+    "id": "fresh-pasta",
+    "name": "Fresh Pasta",
+    "description": "Egg dough rolled thin, ready for tagliatelle or ravioli.",
+    "category": "Pasta",
+    "timeMinutes": 60,
+    "difficulty": "Medium",
+    "servings": 4,
+    "regionId": "emilia-romagna",
+    "regionName": "Emilia-Romagna",
+    "ingredients": [
+      {
+        "name": "00 flour",
+        "amount": "300 g"
+      },
+      {
+        "name": "Eggs",
+        "amount": "3"
+      },
+      {
+        "name": "Fine salt",
+        "amount": "1 pinch"
+      }
+    ],
+    "steps": [
+      {
+        "title": "Make the well",
+        "instruction": "Pile the flour on the board and make a well in the center."
+      },
+      {
+        "title": "Add the eggs",
+        "instruction": "Crack the eggs into the well and beat them with a fork, drawing in flour."
+      },
+      {
+        "title": "Roll the Dough",
+        "instruction": "Roll into a thin sheet, about 1–2 mm thick. Rotate and dust with flour as needed."
+      },
+      {
+        "title": "Rest",
+        "instruction": "Wrap the dough and rest it for 30 minutes."
+      },
+      {
+        "title": "Cut",
+        "instruction": "Roll again if needed, then cut tagliatelle or shapes."
+      },
+      {
+        "title": "Cook",
+        "instruction": "Boil fresh pasta for 2 to 3 minutes, until it floats and stays tender."
+      }
+    ],
+    "notes": [
+      "The dough should feel like soft leather, not sticky and not dry.",
+      "Keep unused dough covered so it does not dry out."
+    ]
+  },
+  {
+    "id": "pizza-margherita",
+    "name": "Pizza Margherita",
+    "description": "Tomato, mozzarella, and basil, baked hot.",
+    "category": "Pizza",
+    "timeMinutes": 40,
+    "difficulty": "Medium",
+    "servings": 2,
+    "regionId": "campania",
+    "regionName": "Campania",
+    "ingredients": [
+      {
+        "name": "Pizza dough",
+        "amount": "2 balls"
+      },
+      {
+        "name": "Tomato passata",
+        "amount": "200 g"
+      },
+      {
+        "name": "Fior di latte",
+        "amount": "200 g"
+      },
+      {
+        "name": "Basil",
+        "amount": "8 leaves"
+      },
+      {
+        "name": "Olive oil",
+        "amount": "2 tbsp"
+      }
+    ],
+    "steps": [
+      {
+        "title": "Heat the oven",
+        "instruction": "Heat the oven as hot as it will go, with a stone or steel inside."
+      },
+      {
+        "title": "Stretch the dough",
+        "instruction": "Stretch each ball by hand into a thin round."
+      },
+      {
+        "title": "Top",
+        "instruction": "Spread passata, tear over the mozzarella, and add basil."
+      },
+      {
+        "title": "Bake",
+        "instruction": "Bake until the crust is blistered and the cheese melts."
+      }
+    ],
+    "notes": [
+      "A home oven will not match a wood oven. Use the highest heat you have."
+    ]
+  },
+  {
+    "id": "tiramisu",
+    "name": "Tiramisù",
+    "description": "Espresso, mascarpone, and cocoa, chilled until set.",
+    "category": "Dolci",
+    "timeMinutes": 30,
+    "difficulty": "Easy",
+    "servings": 6,
+    "regionId": "veneto",
+    "regionName": "Veneto",
+    "ingredients": [
+      {
+        "name": "Mascarpone",
+        "amount": "500 g"
+      },
+      {
+        "name": "Eggs",
+        "amount": "4"
+      },
+      {
+        "name": "Sugar",
+        "amount": "100 g"
+      },
+      {
+        "name": "Savoiardi",
+        "amount": "24"
+      },
+      {
+        "name": "Espresso",
+        "amount": "300 ml"
+      },
+      {
+        "name": "Cocoa powder",
+        "amount": "to dust"
+      }
+    ],
+    "steps": [
+      {
+        "title": "Whip the yolks",
+        "instruction": "Beat yolks with sugar until pale, then fold in mascarpone."
+      },
+      {
+        "title": "Whip the whites",
+        "instruction": "Beat the whites to soft peaks and fold them into the cream."
+      },
+      {
+        "title": "Dip the biscuits",
+        "instruction": "Dip each savoiardo quickly in cooled espresso."
+      },
+      {
+        "title": "Layer and chill",
+        "instruction": "Layer biscuits and cream, dust with cocoa, and chill at least 4 hours."
+      }
+    ],
+    "notes": [
+      "Do not soak the biscuits or the dessert turns soggy.",
+      "The listed time is hands-on. Chilling is extra."
+    ]
+  }
+]

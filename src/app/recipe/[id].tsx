@@ -1,0 +1,163 @@
+import { Image } from 'expo-image';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { IconButton, PrimaryButton, Segmented, TintedButton } from '@/components/ui';
+import { useRecipe } from '@/data/recipes';
+import { useFavorites } from '@/state/FavoritesProvider';
+import { colors, fonts, gutter, radius, type } from '@/theme/colors';
+
+const tabs = ['Ingredients', 'Steps', 'Notes'] as const;
+type Tab = (typeof tabs)[number];
+
+export default function RecipeScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const recipe = useRecipe(id);
+  const { isFavorite, toggleFavorite } = useFavorites();
+  const [tab, setTab] = useState<Tab>('Ingredients');
+
+  if (!recipe) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <Text style={styles.missing}>Recipe not found.</Text>
+      </SafeAreaView>
+    );
+  }
+
+  const saved = isFavorite(recipe.id);
+
+  return (
+    <View style={styles.safe}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View>
+          <Image source={recipe.image} style={styles.hero} contentFit="cover" />
+          <SafeAreaView style={styles.heroBar} edges={['top']}>
+            <IconButton name="chevron-back" label="Go back" onPress={() => router.back()} />
+            <IconButton
+              name={saved ? 'heart' : 'heart-outline'}
+              label={saved ? 'Remove from favorites' : 'Save recipe'}
+              color={colors.terracotta}
+              onPress={() => toggleFavorite(recipe.id)}
+            />
+          </SafeAreaView>
+        </View>
+
+        <View style={styles.sheet}>
+          <Text style={styles.name} accessibilityRole="header">
+            {recipe.name}
+          </Text>
+          <Text style={styles.description}>{recipe.description}</Text>
+          <Text style={styles.meta}>
+            {recipe.timeMinutes} min · {recipe.difficulty} · {recipe.servings} servings · {recipe.regionName}
+          </Text>
+
+          <View style={styles.tabs}>
+            <Segmented options={tabs} value={tab} onChange={setTab} />
+          </View>
+
+          {tab === 'Ingredients'
+            ? recipe.ingredients.map((ingredient) => (
+                <View key={ingredient.name} style={styles.ingredient}>
+                  <Text style={styles.ingredientName}>{ingredient.name}</Text>
+                  <Text style={type.headline}>{ingredient.amount}</Text>
+                </View>
+              ))
+            : null}
+
+          {tab === 'Steps'
+            ? recipe.steps.map((step, index) => (
+                <View key={step.title} style={styles.step}>
+                  <Text style={styles.stepNumber}>{index + 1}</Text>
+                  <View style={styles.stepBody}>
+                    <Text style={type.headline}>{step.title}</Text>
+                    <Text style={type.subhead}>{step.instruction}</Text>
+                  </View>
+                </View>
+              ))
+            : null}
+
+          {tab === 'Notes'
+            ? recipe.notes.map((note) => (
+                <Text key={note} style={styles.note}>
+                  {note}
+                </Text>
+              ))
+            : null}
+        </View>
+      </ScrollView>
+
+      <SafeAreaView style={styles.actions} edges={['bottom']}>
+        <PrimaryButton
+          label="Launch 3D Kitchen"
+          icon="cube-outline"
+          onPress={() =>
+            router.push({
+              pathname: '/kitchen',
+              params: { recipeId: recipe.id, step: '1' },
+            })
+          }
+        />
+        <View style={styles.secondaryRow}>
+          <TintedButton label="Step-by-Step" icon="list-outline" onPress={() => router.push(`/steps/${recipe.id}`)} />
+          <TintedButton label="AR Chef" icon="scan-outline" onPress={() => router.push(`/ar/${recipe.id}`)} />
+        </View>
+      </SafeAreaView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.cream },
+  content: { paddingBottom: 16 },
+  hero: { width: '100%', height: 300, backgroundColor: colors.creamDark },
+  heroBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  sheet: {
+    marginTop: -24,
+    backgroundColor: colors.cream,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    borderCurve: 'continuous',
+    paddingHorizontal: gutter,
+    paddingTop: 24,
+  },
+  name: { ...type.largeTitle, textAlign: 'center' },
+  description: { ...type.body, color: colors.muted, textAlign: 'center', marginTop: 6 },
+  meta: { ...type.footnote, fontFamily: fonts.sansSemi, textAlign: 'center', marginTop: 10 },
+  tabs: { marginTop: 20, marginBottom: 8 },
+  ingredient: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    minHeight: 44,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.line,
+  },
+  ingredientName: { ...type.body, flex: 1, paddingRight: 12 },
+  step: { flexDirection: 'row', gap: 12, paddingVertical: 12 },
+  stepNumber: { ...type.title, color: colors.terracotta, width: 24 },
+  stepBody: { flex: 1, gap: 2 },
+  note: { ...type.body, marginTop: 12 },
+  actions: {
+    gap: 10,
+    paddingHorizontal: gutter,
+    paddingTop: 12,
+    paddingBottom: 8,
+    backgroundColor: colors.cream,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.line,
+  },
+  secondaryRow: { flexDirection: 'row', gap: 10 },
+  missing: { ...type.body, padding: 24 },
+});

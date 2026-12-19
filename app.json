@@ -1,0 +1,98 @@
+{
+  "expo": {
+    "name": "Italian Kitchen 3D",
+    "slug": "italian-kitchen-3d",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "italiankitchen3d",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.lucalattarini.italiankitchen3d",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Italian Kitchen 3D uses the camera to place the hologram chef on your counter.",
+        "NSMicrophoneUsageDescription": "Allow Italian Kitchen 3D to use the microphone so you can ask the chef by voice.",
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryUsageDescription": "Italian Kitchen 3D may read photos used by AR features.",
+        "NSPhotoLibraryAddUsageDescription": "Allow $(PRODUCT_NAME) to save photos",
+        "NSSpeechRecognitionUsageDescription": "Allow Italian Kitchen 3D to turn your spoken question into text."
+      }
+    },
+    "android": {
+      "package": "com.italiankitchen3d.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#FBF6EE",
+        "foregroundImage": "./assets/images/icon.png"
+      },
+      "permissions": [
+        "CAMERA",
+        "RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-dev-client",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FBF6EE",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 180
+        }
+      ],
+      "expo-asset",
+      "expo-video",
+      "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Italian Kitchen 3D to use the camera for the AR chef.",
+          "microphonePermission": "Allow Italian Kitchen 3D to use the microphone for Ask the Chef.",
+          "recordAudioAndroid": true
+        }
+      ],
+      [
+        "@reactvision/react-viro",
+        {
+          "android": {
+            "xRMode": "AR"
+          },
+          "ios": {
+            "cameraUsagePermission": "Italian Kitchen 3D uses the camera to place the hologram chef on your counter.",
+            "microphoneUsagePermission": "Italian Kitchen 3D uses the microphone for AR and voice questions.",
+            "photosPermission": "Italian Kitchen 3D may read photos used by AR features.",
+            "savephotosPermission": "Italian Kitchen 3D may save AR captures to your photo library."
+          },
+          "telemetry": false
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow Italian Kitchen 3D to use the microphone so you can ask the chef by voice.",
+          "speechRecognitionPermission": "Allow Italian Kitchen 3D to turn your spoken question into text."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "6ed1a2b4-c05c-4d37-833b-a439a6f86051"
+      }
+    },
+    "owner": "llattarini1982"
+  }
+}

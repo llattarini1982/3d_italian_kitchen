@@ -1,0 +1,109 @@
+/**
+ * Hologram integration points.
+ *
+ * Replace these placeholders as Luca's assets become available.
+ * The figures in the design mockups are generic stand-ins, not Luca's likeness.
+ */
+
+/**
+ * Luca's rigged avatar. `null` shows the procedural hologram chef.
+ *
+ * To enable: put the file at `assets/models/luca.glb` and set
+ *   model: require('../../assets/models/luca.glb'),
+ * A remote `https://...glb` URL string also works.
+ */
+export const LUCA_AVATAR = {
+  model: null as number | string | null,
+  /** Uniform scale so the avatar stands about 1.8 units (metres) tall. */
+  scale: 1,
+  /** Turn the model to face the camera, in radians. */
+  rotationY: 0,
+  /** Extra scale in AR so a life-size avatar stands about 45 cm tall on a real counter. */
+  arScale: 0.25,
+};
+
+/** Kept for existing imports. */
+export const LUCA_AVATAR_MODEL = LUCA_AVATAR.model;
+
+export type ChefPose = 'pasta' | 'stir' | 'talk';
+
+/**
+ * Animation clip names tried in order for a recipe step. The first one that
+ * exists in the GLB plays, so one avatar file can carry per-step, per-pose and idle clips.
+ * Example for step 3 of the ragu: "tagliatelle-al-ragu:step-3", "step-3", "stir", "idle".
+ */
+export function avatarClipNames(recipeId: string | undefined, stepNumber: number, pose: ChefPose): string[] {
+  return [`${recipeId}:step-${stepNumber}`, `step-${stepNumber}`, pose, 'idle'];
+}
+
+/**
+ * The one clip AR plays for a step. ViroReact cannot check which clips a model contains,
+ * so unlike the 3D kitchen there is no fallback chain: name clips after the poses
+ * ("stir", "pasta", "talk"), or change this to return e.g. `step-${stepNumber}`.
+ */
+export function arClipName(_recipeId: string | undefined, _stepNumber: number, pose: ChefPose): string {
+  return pose;
+}
+
+/** Hologram look, shared by the avatar, the procedural chef and the video hologram. */
+export const HOLOGRAM_LOOK = {
+  color: '#2fb4ee',
+  rim: '#d7f6ff',
+  /** Body opacity before the edge glow is added. */
+  opacity: 0.5,
+  /** Scanlines per world unit (metre). */
+  scanlineDensity: 90,
+  scanlineSpeed: 2.5,
+};
+
+/** Chroma-key settings. Tune these to your studio green, or override them per clip. */
+export const CHROMA_KEY = {
+  /** The screen colour to remove. */
+  color: '#00ff00',
+  /** How far from the key colour still counts as background (0 to 1). Raise if green remains. */
+  similarity: 0.4,
+  /** Width of the soft edge between background and subject (0 to 1). */
+  smoothness: 0.08,
+  /** How strongly green reflected onto the subject is neutralised (0 to 1). */
+  spill: 0.6,
+  /** 0 keeps the clip's own colours, 1 is a fully blue hologram. */
+  hologramTint: 0.75,
+};
+
+export type HologramClip = {
+  /** A bundled file (`require('...mp4')`) or a remote `https://` URL. */
+  source: number | string;
+  /** Per-clip overrides of CHROMA_KEY. */
+  key?: Partial<typeof CHROMA_KEY>;
+};
+
+/** Played when a recipe or step has no clip of its own. Replace with Luca's real take. */
+const DEFAULT_CLIP: HologramClip = {
+  source: require('../../assets/holograms/luca-greenscreen-placeholder.mp4'),
+};
+
+/**
+ * Green-screen clips per recipe and per step (1-based). Example:
+ *
+ *   'tagliatelle-al-ragu': {
+ *     default: { source: require('../../assets/holograms/ragu-intro.mp4') },
+ *     steps: {
+ *       3: { source: 'https://cdn.example.com/luca/ragu-soffritto.mp4' },
+ *       4: { source: require('../../assets/holograms/ragu-brown.mp4'), key: { similarity: 0.45 } },
+ *     },
+ *   },
+ */
+export const HOLOGRAM_CLIPS: Record<string, { default?: HologramClip; steps?: Record<number, HologramClip> }> = {};
+
+/** Most specific clip available: the step's, then the recipe's, then the default. */
+export function getHologramClip(recipeId: string | undefined, stepNumber: number): HologramClip {
+  const recipe = recipeId ? HOLOGRAM_CLIPS[recipeId] : undefined;
+  return recipe?.steps?.[stepNumber] ?? recipe?.default ?? DEFAULT_CLIP;
+}
+
+/** Still used for the Expo Go AR preview and Ask the Chef header. */
+export const HOLOGRAM_STILL = require('../../assets/images/kitchen/hologram-chef.jpg');
+
+export const KITCHEN_HERO = require('../../assets/images/kitchen/hero.jpg');
+
+export const ASK_CHEF_HERO = require('../../assets/images/kitchen/ask-chef.jpg');
