@@ -13,43 +13,53 @@
     "ingredients": [
       {
         "name": "Fresh tagliatelle",
-        "amount": "400 g"
+        "amount": "400 g",
+        "chefTip": "Fresh egg tagliatelle has rough, porous ribbons that hold the ragù beautifully. If you only have dried, choose dried tagliatelle and cook it al dente."
       },
       {
         "name": "Ground beef",
-        "amount": "300 g"
+        "amount": "300 g",
+        "chefTip": "Beef gives the ragù its deep, savoury base. Ask for a coarse grind, not a paste, so the sauce stays rustic."
       },
       {
         "name": "Ground pork",
-        "amount": "200 g"
+        "amount": "200 g",
+        "chefTip": "Pork adds sweetness and fat. Beef and pork together is the Bologna way; all beef works if you can't find pork."
       },
       {
         "name": "Soffritto (onion, carrot, celery)",
-        "amount": "150 g"
+        "amount": "150 g",
+        "chefTip": "Onion, carrot and celery are the sweet foundation of ragù. Dice them very fine so they melt into the sauce instead of staying crunchy."
       },
       {
         "name": "Tomato paste",
-        "amount": "2 tbsp"
+        "amount": "2 tbsp",
+        "chefTip": "A little tomato paste adds colour and depth, not a tomato soup. Let it toast for a minute so it loses its raw taste."
       },
       {
         "name": "Red wine",
-        "amount": "120 ml"
+        "amount": "120 ml",
+        "chefTip": "Red wine lifts the meat. Use a dry red and let it reduce until the alcohol smell is gone."
       },
       {
         "name": "Whole milk",
-        "amount": "100 ml"
+        "amount": "100 ml",
+        "chefTip": "Milk softens the tomato and keeps the ragù round and gentle. Add it before the broth; cream is not the same and makes it heavy."
       },
       {
         "name": "Beef broth",
-        "amount": "200 ml"
+        "amount": "200 ml",
+        "chefTip": "Broth keeps the ragù moist through the long simmer. Add a splash whenever the pot looks dry."
       },
       {
         "name": "Parmigiano Reggiano",
-        "amount": "to serve"
+        "amount": "to serve",
+        "chefTip": "Finish at the table with freshly grated Parmigiano Reggiano. Look for the dotted rind; pre-grated cheese never melts the same way."
       },
       {
         "name": "Extra virgin olive oil",
-        "amount": "2 tbsp"
+        "amount": "2 tbsp",
+        "chefTip": "Olive oil is how we start the soffritto in Bologna. Keep the heat gentle and never let it smoke."
       }
     ],
     "steps": [
@@ -106,27 +116,33 @@
     "ingredients": [
       {
         "name": "Spaghetti",
-        "amount": "400 g"
+        "amount": "400 g",
+        "chefTip": "Spaghetti is the Roman classic for carbonara. Cook it al dente and save a cup of starchy pasta water — that water makes the sauce silky."
       },
       {
         "name": "Guanciale",
-        "amount": "150 g"
+        "amount": "150 g",
+        "chefTip": "Guanciale gives real Carbonara its silky fat — use pancetta if you can't find it, never smoked bacon!"
       },
       {
         "name": "Egg yolks",
-        "amount": "4"
+        "amount": "4",
+        "chefTip": "The yolks make the sauce creamy without any cream. Let them come to room temperature so they blend smoothly."
       },
       {
         "name": "Whole egg",
-        "amount": "1"
+        "amount": "1",
+        "chefTip": "One whole egg lightens the yolks. No milk and no cream — carbonara is only eggs, cheese, pork and pepper."
       },
       {
         "name": "Pecorino Romano",
-        "amount": "80 g"
+        "amount": "80 g",
+        "chefTip": "Pecorino Romano is salty and sharp, the true Roman cheese. Parmigiano can stand in, but then use a little less salt."
       },
       {
         "name": "Black pepper",
-        "amount": "to taste"
+        "amount": "to taste",
+        "chefTip": "Toast whole peppercorns if you can, then grind them generously. In carbonara the pepper should be noticeable, not just a dusting."
       }
     ],
     "steps": [
@@ -174,23 +190,28 @@
     "ingredients": [
       {
         "name": "Fresh lasagna sheets",
-        "amount": "250 g"
+        "amount": "250 g",
+        "chefTip": "Fresh egg sheets stay tender and silky. If yours are dried, check the packet — some need boiling first, some go straight in."
       },
       {
         "name": "Ragù alla bolognese",
-        "amount": "700 g"
+        "amount": "700 g",
+        "chefTip": "Use a proper slow-cooked ragù, not a quick tomato sauce. It should be thick enough to sit nicely between the layers."
       },
       {
         "name": "Béchamel",
-        "amount": "500 ml"
+        "amount": "500 ml",
+        "chefTip": "Bolognese lasagne uses béchamel, not mozzarella. It should be smooth and pourable, like a thick cream."
       },
       {
         "name": "Parmigiano Reggiano",
-        "amount": "80 g"
+        "amount": "80 g",
+        "chefTip": "Grate it fresh and scatter it between the layers and on top, where it turns into a golden crust."
       },
       {
         "name": "Butter",
-        "amount": "20 g"
+        "amount": "20 g",
+        "chefTip": "A few small dots of butter on top help the béchamel brown. A little goes a long way."
       }
     ],
     "steps": [
@@ -238,27 +259,33 @@
     "ingredients": [
       {
         "name": "Ripe tomatoes",
-        "amount": "800 g"
+        "amount": "800 g",
+        "chefTip": "Use ripe, sweet tomatoes that smell like summer. Canned whole peeled tomatoes are a good swap in winter."
       },
       {
         "name": "Stale Tuscan bread",
-        "amount": "300 g"
+        "amount": "300 g",
+        "chefTip": "Stale bread soaks up the tomato; fresh bread turns gluey. Tuscan bread is unsalted — if yours is salted, just salt the soup less."
       },
       {
         "name": "Garlic",
-        "amount": "2 cloves"
+        "amount": "2 cloves",
+        "chefTip": "Warm the garlic gently in olive oil until fragrant, never brown. Burnt garlic turns bitter."
       },
       {
         "name": "Basil",
-        "amount": "1 handful"
+        "amount": "1 handful",
+        "chefTip": "Tear the basil with your hands at the end so it stays fragrant and green."
       },
       {
         "name": "Vegetable broth",
-        "amount": "500 ml"
+        "amount": "500 ml",
+        "chefTip": "Broth loosens the bread into a thick soup. Add it slowly until a spoon can almost stand in it."
       },
       {
         "name": "Extra virgin olive oil",
-        "amount": "4 tbsp"
+        "amount": "4 tbsp",
+        "chefTip": "Finish with a generous pour of good Tuscan olive oil. Here the oil is part of the flavour, not just for cooking."
       }
     ],
     "steps": [
@@ -301,15 +328,18 @@
     "ingredients": [
       {
         "name": "00 flour",
-        "amount": "300 g"
+        "amount": "300 g",
+        "chefTip": "00 flour is finely milled and gives silky dough. All-purpose flour works, but the pasta will be a little less tender."
       },
       {
         "name": "Eggs",
-        "amount": "3"
+        "amount": "3",
+        "chefTip": "Eggs bind the dough. Use room-temperature eggs — they mix in more evenly."
       },
       {
         "name": "Fine salt",
-        "amount": "1 pinch"
+        "amount": "1 pinch",
+        "chefTip": "Just a pinch in the dough. Most of the salt belongs in the cooking water."
       }
     ],
     "steps": [
@@ -356,23 +386,28 @@
     "ingredients": [
       {
         "name": "Pizza dough",
-        "amount": "2 balls"
+        "amount": "2 balls",
+        "chefTip": "Let the dough come to room temperature before stretching, so it relaxes and won't tear."
       },
       {
         "name": "Tomato passata",
-        "amount": "200 g"
+        "amount": "200 g",
+        "chefTip": "Use passata with just a pinch of salt, not a cooked sauce. Too much sauce makes the centre soggy."
       },
       {
         "name": "Fior di latte",
-        "amount": "200 g"
+        "amount": "200 g",
+        "chefTip": "Fior di latte is fresh cow's milk mozzarella. Drain and tear it, and pat it dry so the pizza doesn't get watery."
       },
       {
         "name": "Basil",
-        "amount": "8 leaves"
+        "amount": "8 leaves",
+        "chefTip": "Add the basil after baking if you can, so it stays green and fragrant instead of turning dark."
       },
       {
         "name": "Olive oil",
-        "amount": "2 tbsp"
+        "amount": "2 tbsp",
+        "chefTip": "Finish with a light drizzle of olive oil. Don't soak the dough before baking."
       }
     ],
     "steps": [
@@ -410,27 +445,33 @@
     "ingredients": [
       {
         "name": "Mascarpone",
-        "amount": "500 g"
+        "amount": "500 g",
+        "chefTip": "Mascarpone should be cold but soft. Fold it in gently — whipping it hard can make it split."
       },
       {
         "name": "Eggs",
-        "amount": "4"
+        "amount": "4",
+        "chefTip": "Separate them carefully. Even a little yolk in the whites stops them from whipping up."
       },
       {
         "name": "Sugar",
-        "amount": "100 g"
+        "amount": "100 g",
+        "chefTip": "Whisk the sugar into the yolks until pale and creamy, so the filling is smooth."
       },
       {
         "name": "Savoiardi",
-        "amount": "24"
+        "amount": "24",
+        "chefTip": "Dip the savoiardi quickly, about a second each side. Soaking them turns tiramisù soggy."
       },
       {
         "name": "Espresso",
-        "amount": "300 ml"
+        "amount": "300 ml",
+        "chefTip": "Use strong espresso and let it cool completely. Weak or hot coffee makes a bland, soggy dessert."
       },
       {
         "name": "Cocoa powder",
-        "amount": "to dust"
+        "amount": "to dust",
+        "chefTip": "Dust the cocoa just before serving so it stays dry and doesn't melt into the cream."
       }
     ],
     "steps": [

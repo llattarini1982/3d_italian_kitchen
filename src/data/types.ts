@@ -3,6 +3,12 @@ export type RecipeCategory = 'Pasta' | 'Sauce' | 'Pizza' | 'Dolci';
 export type Ingredient = {
   name: string;
   amount: string;
+  /** Short Chef Luca explanation and swap tip, shown and spoken by the hologram explainer. */
+  chefTip?: string;
+  /** Optional pre-generated voice clip (https URL or bundled asset) of Chef Luca explaining this ingredient. */
+  audioUrl?: string;
+  /** Optional second in a hero ingredient video where Chef Luca explains this ingredient. */
+  videoTimestampSec?: number;
 };
 
 export type RecipeStep = {

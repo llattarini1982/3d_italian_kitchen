@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { IngredientHologramExplainer } from '@/components/IngredientHologramExplainer';
 import { IconButton, PrimaryButton, Segmented, TintedButton } from '@/components/ui';
 import { useRecipe } from '@/data/recipes';
 import { useFavorites } from '@/state/FavoritesProvider';
@@ -63,14 +64,14 @@ export default function RecipeScreen() {
             <Segmented options={tabs} value={tab} onChange={setTab} />
           </View>
 
-          {tab === 'Ingredients'
-            ? recipe.ingredients.map((ingredient) => (
-                <View key={ingredient.name} style={styles.ingredient}>
-                  <Text style={styles.ingredientName}>{ingredient.name}</Text>
-                  <Text style={type.headline}>{ingredient.amount}</Text>
-                </View>
-              ))
-            : null}
+          {tab === 'Ingredients' ? (
+            <IngredientHologramExplainer
+              key={recipe.id}
+              ingredients={recipe.ingredients}
+              recipeName={recipe.name}
+              onStartStep1={() => router.push(`/steps/${recipe.id}`)}
+            />
+          ) : null}
 
           {tab === 'Steps'
             ? recipe.steps.map((step, index) => (
@@ -108,6 +109,11 @@ export default function RecipeScreen() {
         <View style={styles.secondaryRow}>
           <TintedButton label="Step-by-Step" icon="list-outline" onPress={() => router.push(`/steps/${recipe.id}`)} />
           <TintedButton label="AR Chef" icon="scan-outline" onPress={() => router.push(`/ar/${recipe.id}`)} />
+          <TintedButton
+            label="Ask the Chef"
+            icon="chatbubble-ellipses-outline"
+            onPress={() => router.push({ pathname: '/ask-chef', params: { recipeId: recipe.id, step: '1' } })}
+          />
         </View>
       </SafeAreaView>
     </View>
@@ -164,6 +170,6 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.line,
   },
-  secondaryRow: { flexDirection: 'row', gap: 10 },
+  secondaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   missing: { ...type.body, padding: 24 },
 });
