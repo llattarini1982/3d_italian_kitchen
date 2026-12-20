@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { IconButton, PrimaryButton, Segmented, TintedButton } from '@/components/ui';
 import { useRecipe } from '@/data/recipes';
 import { useFavorites } from '@/state/FavoritesProvider';
+import { useProRecipeGate } from '@/state/useProRecipeGate';
 import { colors, fonts, gutter, radius, type } from '@/theme/colors';
 
 const tabs = ['Ingredients', 'Steps', 'Notes'] as const;
@@ -17,6 +18,11 @@ export default function RecipeScreen() {
   const recipe = useRecipe(id);
   const { isFavorite, toggleFavorite } = useFavorites();
   const [tab, setTab] = useState<Tab>('Ingredients');
+  const blocked = useProRecipeGate(recipe?.id);
+
+  if (blocked) {
+    return <View style={styles.safe} />;
+  }
 
   if (!recipe) {
     return (

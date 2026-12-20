@@ -6,12 +6,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StepTimer } from '@/components/StepTimer';
 import { Tap, TintedButton } from '@/components/ui';
 import { useRecipe } from '@/data/recipes';
+import { useProRecipeGate } from '@/state/useProRecipeGate';
 import { colors, fonts, gutter, type } from '@/theme/colors';
 
 export default function StepsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const recipe = useRecipe(id);
   const [index, setIndex] = useState(0);
+  const blocked = useProRecipeGate(recipe?.id);
+
+  if (blocked) {
+    return <View style={styles.safe} />;
+  }
 
   if (!recipe) {
     return (

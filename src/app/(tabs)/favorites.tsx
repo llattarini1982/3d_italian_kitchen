@@ -4,12 +4,16 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Group, ListRow, TintedButton } from '@/components/ui';
+import { ProBadge } from '@/components/ProBadge';
 import { useRecipes } from '@/data/recipes';
+import { usePro } from '@/state/ProContext';
+import { isRecipeLocked } from '@/state/proAccess';
 import { useFavorites } from '@/state/FavoritesProvider';
 import { colors, gutter, type } from '@/theme/colors';
 
 export default function FavoritesScreen() {
   const { ids } = useFavorites();
+  const { isPro } = usePro();
   const recipes = useRecipes();
   const saved = recipes.filter((recipe) => ids.includes(recipe.id));
 
@@ -39,7 +43,10 @@ export default function FavoritesScreen() {
                 subtitle={recipe.regionName}
                 image={recipe.image}
                 last={index === saved.length - 1}
-                onPress={() => router.push(`/recipe/${recipe.id}`)}
+                badge={isRecipeLocked(recipe.id, isPro) ? <ProBadge /> : undefined}
+              onPress={() =>
+                isRecipeLocked(recipe.id, isPro) ? router.push('/paywall') : router.push(`/recipe/${recipe.id}`)
+              }
               />
             ))}
           </Group>

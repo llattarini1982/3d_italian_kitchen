@@ -2,7 +2,10 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 
 import { Group, ListRow } from '@/components/ui';
+import { ProBadge } from '@/components/ProBadge';
 import { useRecipes } from '@/data/recipes';
+import { usePro } from '@/state/ProContext';
+import { isRecipeLocked } from '@/state/proAccess';
 import { getRegion, regions } from '@/data/regions';
 import { gutter, type } from '@/theme/colors';
 
@@ -10,6 +13,7 @@ export default function RegionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const region = getRegion(id ?? '');
   const recipes = useRecipes();
+  const { isPro } = usePro();
   const localRecipes = recipes.filter((recipe) => recipe.regionId === id);
 
   return (
@@ -40,7 +44,10 @@ export default function RegionScreen() {
               subtitle={`${recipe.timeMinutes} min`}
               image={recipe.image}
               last={index === localRecipes.length - 1}
-              onPress={() => router.push(`/recipe/${recipe.id}`)}
+              badge={isRecipeLocked(recipe.id, isPro) ? <ProBadge /> : undefined}
+              onPress={() =>
+                isRecipeLocked(recipe.id, isPro) ? router.push('/paywall') : router.push(`/recipe/${recipe.id}`)
+              }
             />
           ))}
         </Group>

@@ -4,12 +4,16 @@ import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Group, ListRow } from '@/components/ui';
+import { ProBadge } from '@/components/ProBadge';
 import { useRecipes } from '@/data/recipes';
+import { usePro } from '@/state/ProContext';
+import { isRecipeLocked } from '@/state/proAccess';
 import { colors, gutter, radius, type } from '@/theme/colors';
 
 export default function SearchScreen() {
   const [query, setQuery] = useState('');
   const recipes = useRecipes();
+  const { isPro } = usePro();
   const results = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return recipes;
@@ -55,7 +59,10 @@ export default function SearchScreen() {
               subtitle={`${recipe.category} · ${recipe.regionName}`}
               image={recipe.image}
               last={index === results.length - 1}
-              onPress={() => router.push(`/recipe/${recipe.id}`)}
+              badge={isRecipeLocked(recipe.id, isPro) ? <ProBadge /> : undefined}
+              onPress={() =>
+                isRecipeLocked(recipe.id, isPro) ? router.push('/paywall') : router.push(`/recipe/${recipe.id}`)
+              }
             />
           ))}
         </Group>

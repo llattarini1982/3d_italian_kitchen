@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -8,6 +9,8 @@ import { HologramVideo } from '@/components/HologramVideo';
 import { StepTimer } from '@/components/StepTimer';
 import { Segmented, Tap } from '@/components/ui';
 import { useRecipe } from '@/data/recipes';
+import { usePro } from '@/state/ProContext';
+import { isRecipeLocked } from '@/state/proAccess';
 import { getHologramClip } from '@/hologram/config';
 import { colors, fonts } from '@/theme/colors';
 import { KitchenCanvas } from '@/three/KitchenCanvas';
@@ -19,7 +22,15 @@ const modeLabels = ['3D avatar', 'Video hologram'] as const;
 
 export default function KitchenScreen() {
   const params = useLocalSearchParams<{ recipeId?: string; step?: string; mode?: string }>();
-  const recipe = useRecipe(params.recipeId, 'tagliatelle-al-ragu');
+  const requested = useRecipe(params.recipeId, 'tagliatelle-al-ragu');
+  const { isPro, isLoading: proLoading } = usePro();
+  const freeFallback = useRecipe('tagliatelle-al-ragu', 'tagliatelle-al-ragu');
+  const lockedProRecipe = !!params.recipeId && isRecipeLocked(requested.id, isPro);
+  useEffect(() => {
+    // A Pro recipe opened in the 3D Kitchen by a free user goes to the paywall.
+    if (lockedProRecipe && !proLoading) router.replace('/paywall');
+  }, [lockedProRecipe, proLoading]);
+  const recipe = lockedProRecipe ? freeFallback : requested;
   const initialStep = Math.min(Math.max(Number(params.step ?? 3) - 1, 0), recipe.steps.length - 1);
   const [stepIndex, setStepIndex] = useState(Number.isFinite(initialStep) ? initialStep : 2);
   // Camera target shared with the 3D scene. Mutated in place, see Orbit in KitchenScene.

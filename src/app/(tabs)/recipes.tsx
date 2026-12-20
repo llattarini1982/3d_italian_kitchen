@@ -4,8 +4,11 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Chips, Group, ListRow } from '@/components/ui';
+import { ProBadge } from '@/components/ProBadge';
 import { useRecipes } from '@/data/recipes';
 import type { RecipeCategory } from '@/data/types';
+import { usePro } from '@/state/ProContext';
+import { isRecipeLocked } from '@/state/proAccess';
 import { colors, gutter, type } from '@/theme/colors';
 
 const categories: ('All' | RecipeCategory)[] = ['All', 'Pasta', 'Sauce', 'Pizza', 'Dolci'];
@@ -13,6 +16,7 @@ const categories: ('All' | RecipeCategory)[] = ['All', 'Pasta', 'Sauce', 'Pizza'
 export default function RecipesScreen() {
   const [category, setCategory] = useState<(typeof categories)[number]>('All');
   const recipes = useRecipes();
+  const { isPro } = usePro();
   const visible = useMemo(
     () => recipes.filter((recipe) => category === 'All' || recipe.category === category),
     [recipes, category],
@@ -37,7 +41,10 @@ export default function RecipesScreen() {
                   subtitle={`${recipe.timeMinutes} min · ${recipe.difficulty} · ${recipe.regionName}`}
                   image={recipe.image}
                   last={index === visible.length - 1}
-                  onPress={() => router.push(`/recipe/${recipe.id}`)}
+                  badge={isRecipeLocked(recipe.id, isPro) ? <ProBadge /> : undefined}
+                  onPress={() =>
+                    isRecipeLocked(recipe.id, isPro) ? router.push('/paywall') : router.push(`/recipe/${recipe.id}`)
+                  }
                 />
               ))}
             </Group>

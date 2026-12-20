@@ -6,10 +6,13 @@ import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ProBadge } from '@/components/ProBadge';
 import { Chips, Group, IconButton, ListRow, SectionHeader, Tap } from '@/components/ui';
 import { useRecipes } from '@/data/recipes';
 import { regions } from '@/data/regions';
 import type { RecipeCategory } from '@/data/types';
+import { usePro } from '@/state/ProContext';
+import { isRecipeLocked } from '@/state/proAccess';
 import { colors, fonts, gutter, radius, type } from '@/theme/colors';
 
 const categories: ('All' | RecipeCategory)[] = ['All', 'Pasta', 'Sauce', 'Pizza', 'Dolci'];
@@ -17,6 +20,9 @@ const categories: ('All' | RecipeCategory)[] = ['All', 'Pasta', 'Sauce', 'Pizza'
 export default function HomeScreen() {
   const [category, setCategory] = useState<(typeof categories)[number]>('All');
   const recipes = useRecipes();
+  const { isPro } = usePro();
+  const openRecipe = (id: string) =>
+    isRecipeLocked(id, isPro) ? router.push('/paywall') : router.push(`/recipe/${id}`);
   const chefsPick = recipes.find((recipe) => recipe.chefsPick) ?? recipes[0];
   const popular = useMemo(
     () =>
@@ -36,6 +42,13 @@ export default function HomeScreen() {
             </Text>
             <Text style={type.subhead}>authentic recipes. immersive kitchen.</Text>
           </View>
+          <Tap
+            style={styles.proButton}
+            accessibilityLabel={isPro ? 'Italian Kitchen Pro is active' : 'Upgrade to Italian Kitchen Pro'}
+            onPress={() => router.push('/paywall')}>
+            <Ionicons name={isPro ? 'checkmark-circle' : 'sparkles'} size={14} color="#1A120C" />
+            <Text style={styles.proButtonLabel}>{isPro ? 'Pro' : 'Upgrade'}</Text>
+          </Tap>
           <IconButton name="search" label="Search recipes" onPress={() => router.push('/search')} />
         </View>
 
@@ -46,8 +59,9 @@ export default function HomeScreen() {
             style={styles.pick}
             hitSlop={0}
             accessibilityLabel={`Chef's Pick: ${chefsPick.name}`}
-            onPress={() => router.push(`/recipe/${chefsPick.id}`)}>
+            onPress={() => openRecipe(chefsPick.id)}>
             <Image source={chefsPick.image} style={styles.pickImage} contentFit="cover" />
+            {isRecipeLocked(chefsPick.id, isPro) ? <ProBadge style={styles.pickBadge} /> : null}
             <LinearGradient colors={['rgba(28,18,12,0.05)', 'rgba(28,18,12,0.82)']} style={styles.pickShade}>
               <Text style={styles.pickEyebrow}>CHEF&apos;S PICK</Text>
               <Text style={styles.pickTitle}>{chefsPick.name}</Text>
@@ -68,8 +82,11 @@ export default function HomeScreen() {
                 key={recipe.id}
                 hitSlop={0}
                 style={styles.popularCard}
-                onPress={() => router.push(`/recipe/${recipe.id}`)}>
-                <Image source={recipe.image} style={styles.popularImage} contentFit="cover" />
+                onPress={() => openRecipe(recipe.id)}>
+                <View>
+                  <Image source={recipe.image} style={styles.popularImage} contentFit="cover" />
+                  {isRecipeLocked(recipe.id, isPro) ? <ProBadge style={styles.popularBadge} /> : null}
+                </View>
                 <Text style={styles.popularName} numberOfLines={2}>
                   {recipe.name}
                 </Text>
@@ -120,6 +137,18 @@ const styles = StyleSheet.create({
   titleAccent: { color: colors.terracotta },
   pick: { height: 220, borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden' },
   pickImage: { ...StyleSheet.absoluteFill },
+  pickBadge: { position: 'absolute', top: 12, left: 12, zIndex: 1 },
+  popularBadge: { position: 'absolute', top: 8, left: 8 },
+  proButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#E2B65A',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    minHeight: 32,
+  },
+  proButtonLabel: { fontFamily: fonts.sansBold, fontSize: 13, color: '#1A120C' },
   pickShade: { flex: 1, justifyContent: 'flex-end', padding: 16 },
   pickEyebrow: { ...type.footnote, fontFamily: fonts.sansSemi, color: colors.white, letterSpacing: 0.8 },
   pickTitle: { ...type.title, fontSize: 26, lineHeight: 32, color: colors.white, marginTop: 2 },

@@ -19,6 +19,13 @@ import { useRecipe } from '@/data/recipes';
 import { ASK_CHEF_HERO } from '@/hologram/config';
 import { answerQuestion } from '@/services/chefService';
 import { canListen, listen, speak, stopSpeaking } from '@/services/voice';
+import { usePro } from '@/state/ProContext';
+import {
+  FREE_ASK_CHEF_QUESTIONS,
+  getAskedThisSession,
+  isAskChefLimitReached,
+  recordAskChefQuestion,
+} from '@/state/proAccess';
 import { colors, fonts } from '@/theme/colors';
 
 type Message = { id: string; role: 'user' | 'chef'; text: string };
@@ -26,6 +33,9 @@ type Message = { id: string; role: 'user' | 'chef'; text: string };
 export default function AskChefScreen() {
   const { recipeId, step } = useLocalSearchParams<{ recipeId?: string; step?: string }>();
   const recipe = useRecipe(recipeId);
+  const { isPro } = usePro();
+  const [asked, setAsked] = useState(getAskedThisSession);
+  const freeLeft = Math.max(0, FREE_ASK_CHEF_QUESTIONS - asked);
   const [draft, setDraft] = useState('');
   const [listening, setListening] = useState(false);
   const [sending, setSending] = useState(false);
@@ -49,6 +59,15 @@ export default function AskChefScreen() {
   async function send(text: string) {
     const question = text.trim();
     if (!question || sending) return;
+    // Free users get a few questions per app session, then the paywall opens.
+    if (isAskChefLimitReached(isPro)) {
+      router.push('/paywall');
+      return;
+    }
+    if (!isPro) {
+      recordAskChefQuestion();
+      setAsked(getAskedThisSession());
+    }
     const history = messages.map((message) => ({
       role: message.role === 'user' ? ('user' as const) : ('assistant' as const),
       content: message.text,
@@ -67,6 +86,10 @@ export default function AskChefScreen() {
   }
 
   async function onMicPress() {
+    if (!listening && isAskChefLimitReached(isPro)) {
+      router.push('/paywall');
+      return;
+    }
     if (listening) {
       stopListening.current?.();
       return;
@@ -118,6 +141,17 @@ export default function AskChefScreen() {
             <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={24} color={colors.terracottaDark} />
           </Tap>
         </View>
+
+        {!isPro ? (
+          <Tap style={styles.proBanner} onPress={() => router.push('/paywall')} accessibilityLabel="Upgrade to Italian Kitchen Pro">
+            <Ionicons name="sparkles" size={14} color="#1A120C" />
+            <Text style={styles.proBannerText}>
+              {freeLeft > 0
+                ? `${freeLeft} free ${freeLeft === 1 ? 'question' : 'questions'} left this session · Upgrade to Pro`
+                : 'Free questions used · Upgrade to Pro for unlimited Ask the Chef'}
+            </Text>
+          </Tap>
+        ) : null}
 
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView
@@ -187,6 +221,20 @@ const styles = StyleSheet.create({
   chefBubble: { alignSelf: 'flex-start', backgroundColor: colors.terracotta },
   bubbleText: { fontFamily: fonts.sans, color: colors.ink, fontSize: 17, lineHeight: 22 },
   chefText: { color: colors.white },
+  proBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    alignSelf: 'center',
+    backgroundColor: '#E2B65A',
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    marginHorizontal: 16,
+    marginBottom: 8,
+  },
+  proBannerText: { fontFamily: fonts.sansSemi, fontSize: 13, color: '#1A120C' },
   composer: { flexDirection: 'row', gap: 8, paddingHorizontal: 16 },
   input: {
     flex: 1,

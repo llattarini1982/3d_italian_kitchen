@@ -9,6 +9,7 @@ import { ARChefExperience } from '@/ar/ARChefExperience';
 import { StepTimer } from '@/components/StepTimer';
 import { Tap } from '@/components/ui';
 import { useRecipe } from '@/data/recipes';
+import { useProRecipeGate } from '@/state/useProRecipeGate';
 import { colors, fonts } from '@/theme/colors';
 
 export default function ARChefScreen() {
@@ -18,6 +19,11 @@ export default function ARChefScreen() {
   const [panel, setPanel] = useState<'place' | 'view' | 'tips'>('view');
   const [resetKey, setResetKey] = useState(0);
   const step = recipe.steps[index];
+  const blocked = useProRecipeGate(recipe.id);
+
+  if (blocked) {
+    return <View style={styles.screen} />;
+  }
 
   return (
     <View style={styles.screen}>

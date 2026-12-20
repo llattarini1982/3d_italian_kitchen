@@ -15,6 +15,7 @@ import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { FavoritesProvider } from '@/state/FavoritesProvider';
+import { ProProvider } from '@/state/ProContext';
 import { colors, fonts } from '@/theme/colors';
 
 SplashScreen.preventAutoHideAsync();
@@ -41,6 +42,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.cream }}>
       <FavoritesProvider>
+        <ProProvider>
         <StatusBar style="dark" />
         <Stack
           screenOptions={{
@@ -61,7 +63,10 @@ export default function RootLayout() {
           <Stack.Screen name="ask-chef" />
           <Stack.Screen name="region/[id]" options={{ headerShown: true, headerLargeTitleEnabled: true, title: '' }} />
           <Stack.Screen name="search" options={{ headerShown: true, headerLargeTitleEnabled: true, title: 'Search' }} />
+          <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="privacy-policy" options={{ presentation: 'modal' }} />
         </Stack>
+        </ProProvider>
       </FavoritesProvider>
     </GestureHandlerRootView>
   );

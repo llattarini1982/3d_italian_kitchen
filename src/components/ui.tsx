@@ -185,11 +185,14 @@ export function ListRow({
   image,
   onPress,
   last,
+  badge,
 }: {
   title: string;
   subtitle?: string;
   image?: number | string;
   onPress: () => void;
+  /** Optional small label shown before the chevron, e.g. a gold PRO badge. */
+  badge?: ReactNode;
   /** Hides the separator on the final row of a Group. */
   last?: boolean;
 }) {
@@ -207,6 +210,7 @@ export function ListRow({
             </Text>
           ) : null}
         </View>
+        {badge}
         <Ionicons name="chevron-forward" size={18} color={colors.line} />
       </View>
     </Tap>
