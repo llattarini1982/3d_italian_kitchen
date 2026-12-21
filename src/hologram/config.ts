@@ -70,6 +70,8 @@ export const CHROMA_KEY = {
   spill: 0.6,
   /** 0 keeps the clip's own colours, 1 is a fully blue hologram. */
   hologramTint: 0.75,
+  /** 1 for black-background clips: black turns see-through instead of the key colour (web only; native always does this). */
+  blackKey: 0,
 };
 
 export type HologramClip = {
@@ -111,7 +113,20 @@ export const AVATAR_CLIP: HologramClip =
  *     },
  *   },
  */
-export const HOLOGRAM_CLIPS: Record<string, { default?: HologramClip; steps?: Record<number, HologramClip> }> = {};
+export const HOLOGRAM_CLIPS: Record<string, { default?: HologramClip; steps?: Record<number, HologramClip> }> = {
+  'spaghetti-alla-carbonara': {
+    // Luca cooking each step, in his own recorded voice. Blue on black, for web and native.
+    steps: Object.fromEntries(
+      [
+        require('../../assets/hologram/carbonara-step1-blue.mp4'), // Boil the water: presents the ingredients
+        require('../../assets/hologram/carbonara-step2-blue.mp4'), // Crisp the guanciale: "no bacon!"
+        require('../../assets/hologram/carbonara-step3-blue.mp4'), // Mix the eggs: yolks, pecorino, pepe
+        require('../../assets/hologram/carbonara-step4-blue.mp4'), // Cook the spaghetti
+        require('../../assets/hologram/carbonara-step5-blue.mp4'), // Emulsify: cream in, toss, "sound of love"
+      ].map((source, index) => [index + 1, { source, key: { blackKey: 1, hologramTint: 0 } }]),
+    ),
+  },
+};
 
 /** Most specific clip available: the step's, then the recipe's, then the default. */
 export function getHologramClip(recipeId: string | undefined, stepNumber: number): HologramClip {

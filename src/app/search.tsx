@@ -1,13 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Group, ListRow } from '@/components/ui';
-import { ProBadge } from '@/components/ProBadge';
+import { RecipeBadge } from '@/components/ProBadge';
 import { useRecipes } from '@/data/recipes';
 import { usePro } from '@/state/ProContext';
-import { isRecipeLocked } from '@/state/proAccess';
+import { isComingSoon, openRecipe } from '@/state/proAccess';
 import { colors, gutter, radius, type } from '@/theme/colors';
 
 export default function SearchScreen() {
@@ -59,10 +58,9 @@ export default function SearchScreen() {
               subtitle={`${recipe.category} · ${recipe.regionName}`}
               image={recipe.image}
               last={index === results.length - 1}
-              badge={isRecipeLocked(recipe.id, isPro) ? <ProBadge /> : undefined}
-              onPress={() =>
-                isRecipeLocked(recipe.id, isPro) ? router.push('/paywall') : router.push(`/recipe/${recipe.id}`)
-              }
+              badge={<RecipeBadge recipeId={recipe.id} isPro={isPro} />}
+                disabled={isComingSoon(recipe.id)}
+              onPress={() => openRecipe(recipe.id, isPro)}
             />
           ))}
         </Group>

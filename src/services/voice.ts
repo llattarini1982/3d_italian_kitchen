@@ -1,5 +1,3 @@
-import * as Speech from 'expo-speech';
-
 import { isExpoGo } from '@/runtime/environment';
 
 type Recognizer = typeof import('expo-speech-recognition').ExpoSpeechRecognitionModule;
@@ -42,7 +40,6 @@ export async function listen({ onResult, onEnd }: ListenHandlers): Promise<(() =
     return null;
   }
 
-  Speech.stop(); // do not transcribe the chef's own voice
   let problem: string | undefined;
   const subscriptions = [
     recognizer.addListener('result', (event) => {
@@ -59,13 +56,4 @@ export async function listen({ onResult, onEnd }: ListenHandlers): Promise<(() =
   ];
   recognizer.start({ lang: 'en-US', interimResults: true, continuous: false });
   return () => recognizer.stop();
-}
-
-export function speak(text: string) {
-  Speech.stop();
-  Speech.speak(text, { language: 'en-US', rate: 0.95 });
-}
-
-export function stopSpeaking() {
-  Speech.stop();
 }

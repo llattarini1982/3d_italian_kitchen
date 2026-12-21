@@ -1,6 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import * as Speech from 'expo-speech';
 import { useVideoPlayer, VideoView, type VideoPlayer, type VideoSource } from 'expo-video';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -18,7 +17,6 @@ import {
 
 import type { Ingredient } from '@/data/types';
 import { EXPLAINER_CLIPS, HOLOGRAM_STILL } from '@/hologram/config';
-import { stopSpeaking } from '@/services/voice';
 import { colors, fonts, gutter, radius } from '@/theme/colors';
 
 // Warm dark-and-gold hologram palette, shared with the Italian Kitchen Pro paywall.
@@ -51,7 +49,9 @@ type Props = {
   onAskChef?: (ingredient: Ingredient) => void;
 };
 
-const READY_LINE = "Perfetto! Everything is on your counter — we're ready to cook!";
+const READY_LINE = "Perfetto! You selected all our ingredients. Let's start!";
+/** Luca's own recording of READY_LINE, played when the last ingredient is ticked. */
+const READY_VOICE = require('../../assets/hologram/all-ingredients-ready.m4a');
 const CARD_GAP = 12;
 
 function welcomeLine(recipeName: string) {
@@ -173,7 +173,7 @@ function ClipStage({
  * Hidden player for an ingredient's pre-generated voice clip (audioUrl, e.g. an ElevenLabs MP3).
  * Mounted only while that clip plays; calls onDone when it ends or cannot play.
  */
-function ClipAudio({ uri, onDone, onError }: { uri: string; onDone: () => void; onError: () => void }) {
+function ClipAudio({ uri, onDone, onError }: { uri: string | number; onDone: () => void; onError: () => void }) {
   const doneRef = useRef(onDone);
   const errorRef = useRef(onError);
   useEffect(() => {
@@ -183,9 +183,10 @@ function ClipAudio({ uri, onDone, onError }: { uri: string; onDone: () => void; 
   const player = useVideoPlayer(uri, (instance) => {
     instance.loop = false;
     instance.muted = false;
-    instance.play();
   });
   useEffect(() => {
+    // Play after mount: on web the <video> element must exist first.
+    player.play();
     const end = player.addListener('playToEnd', () => doneRef.current());
     const status = player.addListener('statusChange', ({ status: next }) => {
       if (next === 'error') errorRef.current();
@@ -223,7 +224,7 @@ export function IngredientHologramExplainer({
   const [tourPaused, setTourPaused] = useState(false);
   const [prepped, setPrepped] = useState<boolean[]>(() => ingredients.map(() => false));
   const [celebrated, setCelebrated] = useState(false);
-  const [audioUri, setAudioUri] = useState<string | null>(null);
+  const [audioUri, setAudioUri] = useState<string | number | null>(null);
   // Luca opens the stage with his recorded welcome, once, with sound.
   const [welcoming, setWelcoming] = useState(true);
 
@@ -255,16 +256,15 @@ export function IngredientHologramExplainer({
     clearTimer();
     pendingDone.current = null;
     setAudioUri(null);
-    stopSpeaking();
     setExplaining(false);
   }
 
   /**
-   * Shows a line in the speech bubble and, when voice is on, speaks it.
-   * A recorded clip (audioUrl) plays instead of the phone voice when one exists.
-   * onDone runs when the line has finished (spoken, played, or read silently).
+   * Shows a line in the speech bubble and, when voice is on, plays Luca's recorded clip (audioUrl).
+   * Lines without a recording are shown silently: no synthetic phone voice stands in for Luca.
+   * onDone runs when the line has finished (played, or read silently).
    */
-  function say(text: string, onDone?: () => void, audioUrl?: string) {
+  function say(text: string, onDone?: () => void, audioUrl?: string | number) {
     halt();
     const id = speechId.current;
     setLine(text);
@@ -280,42 +280,23 @@ export function IngredientHologramExplainer({
     };
     pendingDone.current = finish;
     const readingMs = Math.min(9000, Math.max(2800, text.length * 55));
-    if (!voiceOnRef.current) {
-      timer.current = setTimeout(finish, readingMs);
-      return;
-    }
-    const speakLine = () => {
+    const readSilently = () => {
       if (id !== speechId.current) return;
       clearTimer();
-      let started = false;
-      Speech.stop();
-      Speech.speak(text, {
-        language: 'en-US',
-        rate: 0.95,
-        onStart: () => {
-          started = true;
-        },
-        onDone: finish,
-        onStopped: finish,
-        onError: finish,
-      });
-      // Some platforms never report speech events; keep the walk-through moving.
-      timer.current = setTimeout(() => {
-        if (!started) finish();
-      }, readingMs + 4000);
+      timer.current = setTimeout(finish, readingMs);
     };
-    if (audioUrl) {
-      // A missing or broken MP3 falls back to the phone voice.
+    if (audioUrl && voiceOnRef.current) {
+      // A missing or broken clip falls back to silent reading.
       audioFallback.current = () => {
         setAudioUri(null);
-        speakLine();
+        readSilently();
       };
       setAudioUri(audioUrl);
       // Safety net if the clip never reports that it ended.
       timer.current = setTimeout(finish, 30000);
       return;
     }
-    speakLine();
+    readSilently();
   }
 
   function scrollToCard(index: number) {
@@ -386,7 +367,7 @@ export function IngredientHologramExplainer({
       celebratedRef.current = true;
       setCelebrated(true);
       stopTour();
-      say(READY_LINE);
+      say(READY_LINE, undefined, READY_VOICE);
     } else if (!allPrepped && celebratedRef.current) {
       celebratedRef.current = false;
       setCelebrated(false);
@@ -432,7 +413,6 @@ export function IngredientHologramExplainer({
     () => () => {
       speechId.current += 1;
       if (timer.current) clearTimeout(timer.current);
-      stopSpeaking();
     },
     [],
   );
@@ -443,7 +423,6 @@ export function IngredientHologramExplainer({
     setVoiceOn(next);
     if (!next) {
       setWelcoming(false);
-      stopSpeaking();
       setAudioUri(null);
       // Let a walk-through carry on silently instead of waiting for a voice that stopped.
       const pending = pendingDone.current;

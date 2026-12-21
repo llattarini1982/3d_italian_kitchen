@@ -14,17 +14,18 @@ export const videoHologramInScene = false;
 /** Where the chef's clip sits on screen, in points. Everything below visibleHeight is behind the counter. */
 export type ChefScreenRect = { left: number; top: number; width: number; height: number; visibleHeight: number };
 
-// Same plane as the web hologram: 1.75 m tall, 2 cm above the floor, at the chef spot (z 0.05).
-const HEIGHT = 1.75;
-const CHEF_Z = 0.05;
-// Back edge of the island top (KitchenScene: Marble at z 0.75, 1 m deep, top at y 0.96).
-const COUNTER_TOP = 0.96;
-const COUNTER_BACK_Z = 0.25;
+// Same plane as the web hologram: 1.9 m tall, standing behind the island (KitchenScene's CHEF_Z).
+const HEIGHT = 1.9;
+const CHEF_Z = -1.3;
+// Back edge of the island top: everything below it on screen is hidden by the counter.
+const COUNTER_TOP = 0.98;
+const COUNTER_BACK_Z = -1.1;
 
 export function VideoHologram({
   onScreenRect,
 }: {
   clip: HologramClip;
+  replayKey?: number;
   onUnavailable?: () => void;
   onScreenRect?: (rect: ChefScreenRect) => void;
 }) {
@@ -40,15 +41,15 @@ export function VideoHologram({
     };
     const head = project(0.02 + HEIGHT, CHEF_Z);
     const feet = project(0.02, CHEF_Z);
-    const edge = project(COUNTER_TOP, COUNTER_BACK_Z);
     const height = feet.y - head.y;
+    const counter = project(COUNTER_TOP, COUNTER_BACK_Z);
     const width = (height * 9) / 16;
     const rect = {
       left: Math.round((head.x + feet.x) / 2 - width / 2),
       top: Math.round(head.y),
       width: Math.round(width),
       height: Math.round(height),
-      visibleHeight: Math.round(Math.min(height, Math.max(0, edge.y - head.y))),
+      visibleHeight: Math.round(Math.max(0, Math.min(height, counter.y - head.y))),
     };
     // Only re-render the overlay when the camera actually moved it.
     const key = `${rect.left},${rect.top},${rect.width},${rect.height},${rect.visibleHeight}`;

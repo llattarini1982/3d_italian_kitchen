@@ -1,3 +1,18 @@
+import { router } from 'expo-router';
+
+/** Recipes that are ready to cook today. Every other recipe shows "Coming soon" and cannot be opened. */
+export const OPEN_RECIPE_IDS = ['spaghetti-alla-carbonara'] as const;
+
+export function isComingSoon(id: string): boolean {
+  return !(OPEN_RECIPE_IDS as readonly string[]).includes(id);
+}
+
+/** Opens a recipe from a list: nothing for coming-soon recipes, the paywall for locked Pro ones. */
+export function openRecipe(id: string, isPro: boolean) {
+  if (isComingSoon(id)) return;
+  router.push(isRecipeLocked(id, isPro) ? '/paywall' : `/recipe/${id}`);
+}
+
 /** Recipes that stay free for everyone. Every other recipe is part of Italian Kitchen Pro. */
 export const FREE_RECIPE_IDS = ['tagliatelle-al-ragu', 'spaghetti-alla-carbonara'] as const;
 

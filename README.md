@@ -114,7 +114,7 @@ src/three/               3D kitchen, GLB avatar loader, hologram shader, chroma-
 src/ar/                  Expo Go camera fallback and the ViroReact scene
 src/hologram/config.ts   Where you plug in Luca's model and video clips
 src/services/chefService.ts   The one call site for Ask the Chef
-src/services/voice.ts    Speech-to-text (guarded) and spoken replies
+src/services/voice.ts    Speech-to-text (guarded)
 src/state/timers.ts      Step timers
 backend/                 Vercel functions + Neon Postgres (separate project)
 assets/models/           Put luca.glb here
@@ -220,9 +220,8 @@ To add or edit recipes without an app release, change rows in the Neon `recipes`
 
 | Feature | Expo Go | Web preview | Development build / EAS |
 | --- | --- | --- | --- |
-| Spoken chef replies, mute toggle | Yes | Yes | Yes |
 | Voice questions (speech-to-text) | No, the mic asks a sample question | Chrome and Edge | Yes |
-| Step timers with spoken and vibration alert | Yes | Yes (no vibration on desktop) | Yes |
+| Step timers with vibration alert | Yes | Yes (no vibration on desktop) | Yes |
 | GLB avatar in the 3D kitchen | Yes | Yes | Yes |
 | AR counter placement, pinch, drag, rotate | No, camera fallback | No, camera fallback | Yes, physical phone |
 

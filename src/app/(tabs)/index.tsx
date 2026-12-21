@@ -6,13 +6,13 @@ import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ProBadge } from '@/components/ProBadge';
+import { RecipeBadge } from '@/components/ProBadge';
 import { Chips, Group, IconButton, ListRow, SectionHeader, Tap } from '@/components/ui';
 import { useRecipes } from '@/data/recipes';
 import { regions } from '@/data/regions';
 import type { RecipeCategory } from '@/data/types';
 import { usePro } from '@/state/ProContext';
-import { isRecipeLocked } from '@/state/proAccess';
+import { isComingSoon, openRecipe } from '@/state/proAccess';
 import { colors, fonts, gutter, radius, type } from '@/theme/colors';
 
 const categories: ('All' | RecipeCategory)[] = ['All', 'Pasta', 'Sauce', 'Pizza', 'Dolci'];
@@ -21,9 +21,7 @@ export default function HomeScreen() {
   const [category, setCategory] = useState<(typeof categories)[number]>('All');
   const recipes = useRecipes();
   const { isPro } = usePro();
-  const openRecipe = (id: string) =>
-    isRecipeLocked(id, isPro) ? router.push('/paywall') : router.push(`/recipe/${id}`);
-  const chefsPick = recipes.find((recipe) => recipe.chefsPick) ?? recipes[0];
+  const chefsPick = recipes.find((recipe) => !isComingSoon(recipe.id)) ?? recipes[0];
   const popular = useMemo(
     () =>
       recipes.filter(
@@ -59,9 +57,10 @@ export default function HomeScreen() {
             style={styles.pick}
             hitSlop={0}
             accessibilityLabel={`Chef's Pick: ${chefsPick.name}`}
-            onPress={() => openRecipe(chefsPick.id)}>
+            disabled={isComingSoon(chefsPick.id)}
+            onPress={() => openRecipe(chefsPick.id, isPro)}>
             <Image source={chefsPick.image} style={styles.pickImage} contentFit="cover" />
-            {isRecipeLocked(chefsPick.id, isPro) ? <ProBadge style={styles.pickBadge} /> : null}
+            <RecipeBadge recipeId={chefsPick.id} isPro={isPro} style={styles.pickBadge} />
             <LinearGradient colors={['rgba(28,18,12,0.05)', 'rgba(28,18,12,0.82)']} style={styles.pickShade}>
               <Text style={styles.pickEyebrow}>CHEF&apos;S PICK</Text>
               <Text style={styles.pickTitle}>{chefsPick.name}</Text>
@@ -81,11 +80,12 @@ export default function HomeScreen() {
               <Tap
                 key={recipe.id}
                 hitSlop={0}
-                style={styles.popularCard}
-                onPress={() => openRecipe(recipe.id)}>
+                style={[styles.popularCard, isComingSoon(recipe.id) && styles.soon]}
+                disabled={isComingSoon(recipe.id)}
+                onPress={() => openRecipe(recipe.id, isPro)}>
                 <View>
                   <Image source={recipe.image} style={styles.popularImage} contentFit="cover" />
-                  {isRecipeLocked(recipe.id, isPro) ? <ProBadge style={styles.popularBadge} /> : null}
+                  <RecipeBadge recipeId={recipe.id} isPro={isPro} style={styles.popularBadge} />
                 </View>
                 <Text style={styles.popularName} numberOfLines={2}>
                   {recipe.name}
@@ -155,6 +155,7 @@ const styles = StyleSheet.create({
   pickCopy: { ...type.subhead, color: colors.cream, marginTop: 2 },
   row: { gap: 12, paddingHorizontal: gutter },
   popularCard: { width: 156 },
+  soon: { opacity: 0.5 },
   popularImage: {
     width: 156,
     height: 110,

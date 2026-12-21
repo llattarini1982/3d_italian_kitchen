@@ -186,6 +186,7 @@ export function ListRow({
   onPress,
   last,
   badge,
+  disabled = false,
 }: {
   title: string;
   subtitle?: string;
@@ -195,9 +196,16 @@ export function ListRow({
   badge?: ReactNode;
   /** Hides the separator on the final row of a Group. */
   last?: boolean;
+  /** Greys the row out and ignores taps, e.g. a coming-soon recipe. */
+  disabled?: boolean;
 }) {
   return (
-    <Tap onPress={onPress} hitSlop={0} style={styles.row}>
+    <Tap
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityState={{ disabled }}
+      hitSlop={0}
+      style={[styles.row, disabled && styles.disabled]}>
       {image ? <Image source={image} style={styles.rowImage} contentFit="cover" /> : null}
       <View style={[styles.rowBody, !last && styles.rowDivider]}>
         <View style={styles.rowCopy}>
@@ -219,6 +227,7 @@ export function ListRow({
 
 const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
+  disabled: { opacity: 0.5 },
   iconButton: {
     width: 44,
     height: 44,

@@ -18,7 +18,7 @@ import { sampleAnswer, sampleQuestion } from '@/data/chefKnowledge';
 import { useRecipe } from '@/data/recipes';
 import { ASK_CHEF_HERO } from '@/hologram/config';
 import { answerQuestion } from '@/services/chefService';
-import { canListen, listen, speak, stopSpeaking } from '@/services/voice';
+import { canListen, listen } from '@/services/voice';
 import { usePro } from '@/state/ProContext';
 import {
   FREE_ASK_CHEF_QUESTIONS,
@@ -48,7 +48,6 @@ export default function AskChefScreen() {
   );
   const [listening, setListening] = useState(false);
   const [sending, setSending] = useState(false);
-  const [muted, setMuted] = useState(false);
   const [voiceNote, setVoiceNote] = useState('');
   const stopListening = useRef<(() => void) | null>(null);
   const thread = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -60,7 +59,6 @@ export default function AskChefScreen() {
   useEffect(
     () => () => {
       stopListening.current?.();
-      stopSpeaking();
     },
     [],
   );
@@ -91,7 +89,6 @@ export default function AskChefScreen() {
     });
     setSending(false);
     setMessages((current) => [...current, { id: `a-${Date.now()}`, role: 'chef', text: reply.answer }]);
-    if (!muted) speak(reply.answer);
   }
 
   async function onMicPress() {
@@ -125,11 +122,6 @@ export default function AskChefScreen() {
     });
   }
 
-  function toggleMute() {
-    if (!muted) stopSpeaking();
-    setMuted(!muted);
-  }
-
   return (
     <View style={styles.screen}>
       <Image source={ASK_CHEF_HERO} style={styles.hero} contentFit="cover" />
@@ -143,12 +135,8 @@ export default function AskChefScreen() {
             <Text style={styles.subtitle}>Ask the Chef</Text>
             {recipe ? <Text style={styles.recipeHint}>Cooking {recipe.name}</Text> : null}
           </View>
-          <Tap
-            onPress={toggleMute}
-            hitSlop={12}
-            accessibilityLabel={muted ? 'Unmute spoken replies' : 'Mute spoken replies'}>
-            <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={24} color={colors.terracottaDark} />
-          </Tap>
+          {/* Balances the back button so the title stays centred. */}
+          <View style={styles.headerSpacer} />
         </View>
 
         {!isPro ? (
@@ -221,6 +209,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 4 },
   headerCopy: { flex: 1, alignItems: 'center' },
+  headerSpacer: { width: 24 },
   title: { fontFamily: fonts.serif, fontSize: 26, color: colors.terracottaDark },
   subtitle: { fontFamily: fonts.sans, color: colors.terracottaDark, fontSize: 16 },
   recipeHint: { fontFamily: fonts.sans, color: colors.ink, marginTop: 2 },

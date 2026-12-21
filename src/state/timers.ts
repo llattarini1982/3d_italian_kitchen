@@ -1,8 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { Vibration } from 'react-native';
 
-import { speak } from '@/services/voice';
-
 export type Timer = {
   durationMs: number;
   /** Clock time the timer finishes at, or null while paused or finished. */
@@ -37,7 +35,6 @@ function tick() {
     }
     timers.set(key, { ...timer, endsAt: null, leftMs: 0, done: true });
     Vibration.vibrate([0, 500, 250, 500]);
-    speak(`Timer done. ${timer.label}`);
   });
   if (!running && interval) {
     clearInterval(interval);

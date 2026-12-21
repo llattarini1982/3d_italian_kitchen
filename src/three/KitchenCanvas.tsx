@@ -2,6 +2,7 @@
 import { Canvas } from '@react-three/fiber';
 import type { ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { ACESFilmicToneMapping, PCFSoftShadowMap } from 'three';
 import {
   GestureDetector,
   usePanGesture,
@@ -39,7 +40,17 @@ export function KitchenCanvas(props: ComponentProps<typeof KitchenScene>) {
   return (
     <GestureDetector gesture={gesture}>
       <View style={styles.fill}>
-        <Canvas camera={{ position: [0, 1.55, 3.2], fov: 50 }} style={styles.fill}>
+        <Canvas
+          camera={{ position: [0.58, 1.7, 4.8], fov: 50, near: 0.05, far: 60 }}
+          dpr={[1, 1.75]}
+          shadows
+          gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
+          onCreated={({ gl }) => {
+            gl.toneMapping = ACESFilmicToneMapping;
+            gl.toneMappingExposure = 1;
+            gl.shadowMap.type = PCFSoftShadowMap;
+          }}
+          style={styles.fill}>
           <KitchenScene {...props} />
         </Canvas>
       </View>

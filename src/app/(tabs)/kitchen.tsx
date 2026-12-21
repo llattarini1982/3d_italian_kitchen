@@ -1,81 +1,95 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { HologramVideo } from '@/components/HologramVideo';
 import { StepTimer } from '@/components/StepTimer';
 import { Segmented, Tap } from '@/components/ui';
 import { useRecipe } from '@/data/recipes';
+import { AVATAR_CLIP, getHologramClip, KITCHEN_HERO, LUCA_AVATAR } from '@/hologram/config';
 import { usePro } from '@/state/ProContext';
-import { isRecipeLocked } from '@/state/proAccess';
-import { AVATAR_CLIP, getHologramClip, LUCA_AVATAR } from '@/hologram/config';
+import { isComingSoon, isRecipeLocked } from '@/state/proAccess';
 import { colors, fonts } from '@/theme/colors';
 import { KitchenCanvas } from '@/three/KitchenCanvas';
 import { clampOrbit, DEFAULT_ORBIT, ORBIT_LIMITS } from '@/three/KitchenScene';
 import { videoHologramInScene, type ChefScreenRect } from '@/three/VideoHologram';
 
 type KitchenMode = 'avatar' | 'video';
-const modeLabels = ['3D avatar', 'Video hologram'] as const;
+const modeLabels = ['Video hologram', 'Natural colour'] as const;
 
 export default function KitchenScreen() {
   const params = useLocalSearchParams<{ recipeId?: string; step?: string; mode?: string }>();
-  const requested = useRecipe(params.recipeId, 'tagliatelle-al-ragu');
+  const requested = useRecipe(params.recipeId, 'spaghetti-alla-carbonara');
   const { isPro, isLoading: proLoading } = usePro();
-  const freeFallback = useRecipe('tagliatelle-al-ragu', 'tagliatelle-al-ragu');
+  const freeFallback = useRecipe('spaghetti-alla-carbonara', 'spaghetti-alla-carbonara');
   const lockedProRecipe = !!params.recipeId && isRecipeLocked(requested.id, isPro);
   useEffect(() => {
-    // A Pro recipe opened in the 3D Kitchen by a free user goes to the paywall.
     if (lockedProRecipe && !proLoading) router.replace('/paywall');
   }, [lockedProRecipe, proLoading]);
-  const recipe = lockedProRecipe ? freeFallback : requested;
+  const recipe = lockedProRecipe || isComingSoon(requested.id) ? freeFallback : requested;
   const initialStep = Math.min(Math.max(Number(params.step ?? 3) - 1, 0), recipe.steps.length - 1);
   const [stepIndex, setStepIndex] = useState(Number.isFinite(initialStep) ? initialStep : 2);
-  // Camera target shared with the 3D scene. Mutated in place, see Orbit in KitchenScene.
   const orbitRef = useRef({ ...DEFAULT_ORBIT });
   const [infoOpen, setInfoOpen] = useState(false);
-  // Luca's own welcome clip greets every cook: video is the default, the 3D avatar is one tap away.
+  const [welcomeOpen, setWelcomeOpen] = useState(true);
+  const [replayKey, setReplayKey] = useState(0);
   const [mode, setMode] = useState<KitchenMode>(params.mode === 'avatar' ? 'avatar' : 'video');
   const [chefRect, setChefRect] = useState<ChefScreenRect | null>(null);
+  const { width } = useWindowDimensions();
+  const isWide = width >= 900;
+  const isCompact = width < 480;
 
   const step = recipe.steps[stepIndex] ?? recipe.steps[0];
   const pose = stepIndex % 2 === 0 ? 'stir' : 'pasta';
-  // Until a GLB avatar exists, the 3D avatar tab plays Luca's clip in his own colours.
   const clip = mode === 'avatar' ? AVATAR_CLIP : getHologramClip(recipe.id, stepIndex + 1);
   const showsClip = mode === 'video' || !LUCA_AVATAR.model;
-  // Web keys the clip inside the 3D scene. Native, or a clip that fails to load, uses the overlay.
   const [keyingFailed, setKeyingFailed] = useState(false);
   const onVideoUnavailable = useCallback(() => setKeyingFailed(true), []);
   const overlayVideo = showsClip && (!videoHologramInScene || keyingFailed);
 
+  const resetView = () => {
+    Object.assign(orbitRef.current, DEFAULT_ORBIT);
+  };
+
   return (
     <View style={styles.screen}>
+      <Image source={KITCHEN_HERO} style={StyleSheet.absoluteFill} contentFit="cover" />
       <KitchenCanvas
         orbitRef={orbitRef}
         hologram={mode}
         clip={clip}
+        replayKey={replayKey}
         onVideoUnavailable={onVideoUnavailable}
         onChefScreenRect={videoHologramInScene ? undefined : setChefRect}
         recipeId={recipe.id}
         stepNumber={stepIndex + 1}
         pose={pose}
       />
-      {overlayVideo ? <HologramVideo key={mode} clip={clip} rect={videoHologramInScene ? null : chefRect} /> : null}
+      {overlayVideo ? (
+        <HologramVideo key={`${mode}-${replayKey}-${clip.source}`} clip={clip} rect={videoHologramInScene ? null : chefRect} />
+      ) : null}
 
       <SafeAreaView style={styles.overlay} edges={['top']} pointerEvents="box-none">
-        <View>
+        <View style={styles.topSection}>
           <View style={styles.header}>
             <Tap style={styles.round} onPress={() => router.back()} accessibilityLabel="Go back">
-              <Ionicons name="chevron-back" size={20} color={colors.ink} />
+              <Ionicons name="chevron-back" size={20} color={colors.white} />
             </Tap>
             <View style={styles.headerCopy}>
-              <Text style={styles.headerTitle}>3D Kitchen</Text>
-              <Text style={styles.headerSub}>Step into an Italian kitchen</Text>
+              <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>
+                {isCompact ? 'Italian Kitchen 3D' : '3D AI Italian Kitchen'}
+              </Text>
+              <Text style={styles.headerSub}>{isCompact ? 'Benvenuti • Chef Luca is here' : 'Benvenuti • Chef Luca is here to guide you'}</Text>
             </View>
-            <Tap style={styles.round} onPress={() => setInfoOpen((open) => !open)} accessibilityLabel="Kitchen menu">
-              <Ionicons name="menu" size={20} color={colors.ink} />
+            <Tap
+              style={styles.round}
+              onPress={() => setInfoOpen((open) => !open)}
+              accessibilityLabel="Kitchen menu"
+              accessibilityState={{ expanded: infoOpen }}>
+              <Ionicons name={infoOpen ? 'close' : 'menu'} size={20} color={colors.white} />
             </Tap>
           </View>
 
@@ -83,8 +97,8 @@ export default function KitchenScreen() {
             <Segmented
               onDark
               options={modeLabels}
-              value={mode === 'avatar' ? modeLabels[0] : modeLabels[1]}
-              onChange={(label) => setMode(label === modeLabels[0] ? 'avatar' : 'video')}
+              value={mode === 'avatar' ? modeLabels[1] : modeLabels[0]}
+              onChange={(label) => setMode(label === modeLabels[1] ? 'avatar' : 'video')}
             />
           </View>
         </View>
@@ -95,62 +109,105 @@ export default function KitchenScreen() {
             accessibilityLabel="Rotate the kitchen"
             onPress={() => {
               const orbit = orbitRef.current;
-              // Step around the kitchen, swinging back to the other side at the wall.
-              const next = orbit.azimuth + 0.5;
+              const next = orbit.azimuth + 0.42;
               orbit.azimuth = next > ORBIT_LIMITS.azimuth[1] ? ORBIT_LIMITS.azimuth[0] : next;
               clampOrbit(orbit);
             }}>
-            <Ionicons name="sync-outline" size={18} color={colors.white} />
+            <Ionicons name="sync-outline" size={19} color={colors.white} />
             <Text style={styles.controlLabel}>Rotate</Text>
           </Tap>
           <Tap
             style={styles.control}
-            accessibilityLabel="Zoom"
+            accessibilityLabel="Zoom the kitchen"
             onPress={() => {
               const orbit = orbitRef.current;
-              orbit.distance = orbit.distance > 2.3 ? orbit.distance - 0.5 : ORBIT_LIMITS.distance[1];
+              orbit.distance = orbit.distance > 3.7 ? orbit.distance - 0.55 : ORBIT_LIMITS.distance[1];
+              clampOrbit(orbit);
             }}>
-            <Ionicons name="search-outline" size={18} color={colors.white} />
+            <Ionicons name="search-outline" size={19} color={colors.white} />
             <Text style={styles.controlLabel}>Zoom</Text>
           </Tap>
-          <Tap style={styles.control} onPress={() => setInfoOpen((open) => !open)}>
-            <Ionicons name="information-circle-outline" size={18} color={colors.white} />
-            <Text style={styles.controlLabel}>Info</Text>
+          <Tap style={styles.control} onPress={resetView} accessibilityLabel="Reset kitchen view">
+            <Ionicons name="scan-outline" size={19} color={colors.white} />
+            <Text style={styles.controlLabel}>Reset</Text>
           </Tap>
         </View>
 
-        {infoOpen ? (
-          <View style={styles.infoCard}>
-            <Text style={styles.infoTitle}>{recipe.name}</Text>
-            <Text style={styles.infoCopy}>{recipe.description}</Text>
-            <Tap onPress={() => router.push(`/ar/${recipe.id}`)}>
-              <Text style={styles.infoLink}>Place hologram on your counter</Text>
-            </Tap>
-            <Tap onPress={() => router.push({ pathname: '/ask-chef', params: { recipeId: recipe.id, step: String(stepIndex + 1) } })}>
-              <Text style={styles.infoLink}>Ask the Chef</Text>
-            </Tap>
-          </View>
-        ) : null}
+        <View style={[styles.bottomSection, isWide && styles.bottomSectionWide]}>
+          {infoOpen ? (
+            <View style={styles.infoCard}>
+              <View style={styles.infoHeading}>
+                <Text style={styles.infoTitle}>{recipe.name}</Text>
+                <Tap onPress={() => setInfoOpen(false)} accessibilityLabel="Close kitchen information" style={styles.infoClose}>
+                  <Ionicons name="close" size={18} color={colors.ink} />
+                </Tap>
+              </View>
+              <Text style={styles.infoCopy}>{recipe.description}</Text>
+              <Tap onPress={() => router.push(`/ar/${recipe.id}`)} style={styles.infoAction}>
+                <Ionicons name="cube-outline" size={18} color={colors.terracotta} />
+                <Text style={styles.infoLink}>Place hologram on your counter</Text>
+              </Tap>
+              <Tap
+                onPress={() => router.push({ pathname: '/ask-chef', params: { recipeId: recipe.id, step: String(stepIndex + 1) } })}
+                style={styles.infoAction}>
+                <Ionicons name="chatbubble-ellipses-outline" size={18} color={colors.terracotta} />
+                <Text style={styles.infoLink}>Ask the Chef</Text>
+              </Tap>
+            </View>
+          ) : null}
 
-        <View style={styles.stepCard}>
-          <Text style={styles.stepCount}>
-            Step {stepIndex + 1} of {recipe.steps.length}
-          </Text>
-          <Text style={styles.stepTitle}>{step.title}</Text>
-          <Text style={styles.stepCopy}>{step.instruction}</Text>
-          <StepTimer recipeId={recipe.id} stepIndex={stepIndex} step={step} />
-          <View style={styles.stepActions}>
-            <Tap
-              disabled={stepIndex === 0}
-              onPress={() => setStepIndex((value) => Math.max(0, value - 1))}>
-              <Text style={[styles.stepNav, stepIndex === 0 && styles.stepNavDisabled]}>Previous</Text>
-            </Tap>
-            <Tap
-              style={styles.next}
-              onPress={() => setStepIndex((value) => Math.min(recipe.steps.length - 1, value + 1))}>
-              <Ionicons name="chevron-forward" size={20} color={colors.ink} />
-            </Tap>
-          </View>
+          {welcomeOpen ? (
+            <View style={styles.welcomeCard}>
+              <View style={styles.liveRow}>
+                <View style={styles.liveDot} />
+                <Text style={styles.liveLabel}>CHEF LUCA • HOLOGRAM WELCOME</Text>
+              </View>
+              <Text style={styles.welcomeTitle}>Benvenuti in cucina.</Text>
+              <Text style={styles.welcomeCopy}>I’m Luca. Let’s cook something beautiful together, one simple step at a time.</Text>
+              <View style={styles.welcomeActions}>
+                <Tap
+                  style={styles.replayButton}
+                  onPress={() => setReplayKey((key) => key + 1)}
+                  accessibilityLabel="Replay Chef Luca's welcome with sound">
+                  <Ionicons name="volume-high-outline" size={19} color={colors.white} />
+                  <Text style={styles.replayLabel}>Hear Luca</Text>
+                </Tap>
+                <Tap style={styles.startButton} onPress={() => setWelcomeOpen(false)} accessibilityLabel="Start cooking with Chef Luca">
+                  <Text style={styles.startLabel}>Start cooking</Text>
+                  <Ionicons name="arrow-forward" size={19} color={colors.ink} />
+                </Tap>
+              </View>
+            </View>
+          ) : (
+            <View style={styles.stepCard}>
+              <View style={styles.stepHeading}>
+                <View style={styles.stepHeadingCopy}>
+                  <Text style={styles.stepCount}>Step {stepIndex + 1} of {recipe.steps.length}</Text>
+                  <Text style={styles.stepTitle}>{step.title}</Text>
+                </View>
+                <Tap onPress={() => setWelcomeOpen(true)} style={styles.chefButton} accessibilityLabel="Return to Chef Luca's welcome">
+                  <Ionicons name="person-outline" size={18} color={colors.hologramDeep} />
+                </Tap>
+              </View>
+              <Text style={styles.stepCopy}>{step.instruction}</Text>
+              <StepTimer recipeId={recipe.id} stepIndex={stepIndex} step={step} />
+              <View style={styles.stepActions}>
+                <Tap
+                  disabled={stepIndex === 0}
+                  onPress={() => setStepIndex((value) => Math.max(0, value - 1))}
+                  accessibilityLabel="Previous recipe step">
+                  <Text style={[styles.stepNav, stepIndex === 0 && styles.stepNavDisabled]}>Previous</Text>
+                </Tap>
+                <Tap
+                  style={[styles.next, stepIndex === recipe.steps.length - 1 && styles.nextDisabled]}
+                  disabled={stepIndex === recipe.steps.length - 1}
+                  accessibilityLabel="Next recipe step"
+                  onPress={() => setStepIndex((value) => Math.min(recipe.steps.length - 1, value + 1))}>
+                  <Ionicons name="chevron-forward" size={20} color={colors.ink} />
+                </Tap>
+              </View>
+            </View>
+          )}
         </View>
       </SafeAreaView>
     </View>
@@ -160,25 +217,30 @@ export default function KitchenScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.kitchen },
   overlay: { ...StyleSheet.absoluteFill, justifyContent: 'space-between', paddingHorizontal: 14, paddingBottom: 12 },
+  topSection: { width: '100%', maxWidth: 780, alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   round: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: colors.card,
+    backgroundColor: 'rgba(25, 19, 14, 0.76)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 239, 214, 0.24)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerCopy: { flex: 1, alignItems: 'center' },
-  headerTitle: { color: colors.white, fontFamily: fonts.serif, fontSize: 22 },
-  headerSub: { color: '#f0e2d2', fontFamily: fonts.sans, fontSize: 13 },
-  modeRow: { alignSelf: 'center', width: 260, marginTop: 12 },
-  controls: { position: 'absolute', right: 14, top: '42%', gap: 8 },
+  headerTitle: { color: colors.white, fontFamily: fonts.serif, fontSize: 22, textShadowColor: '#20150e', textShadowRadius: 5 },
+  headerSub: { color: '#f0e2d2', fontFamily: fonts.sans, fontSize: 13, textShadowColor: '#20150e', textShadowRadius: 4 },
+  modeRow: { alignSelf: 'center', width: 280, marginTop: 12 },
+  controls: { position: 'absolute', right: 14, top: '37%', gap: 8 },
   control: {
-    width: 64,
-    backgroundColor: 'rgba(28, 20, 16, 0.72)',
+    width: 62,
+    backgroundColor: 'rgba(25, 19, 14, 0.78)',
     borderRadius: 14,
     borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 239, 214, 0.14)',
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 52,
@@ -186,34 +248,63 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   controlLabel: { color: colors.white, fontFamily: fonts.sans, fontSize: 11 },
-  infoCard: {
-    backgroundColor: colors.card,
-    borderRadius: 16,
-    padding: 14,
-    gap: 6,
-    marginBottom: 8,
-  },
-  infoTitle: { fontFamily: fonts.serif, fontSize: 18, color: colors.ink },
-  infoCopy: { fontFamily: fonts.sans, fontSize: 15, color: colors.muted },
-  infoLink: { fontFamily: fonts.sansSemi, fontSize: 17, color: colors.terracotta, marginTop: 6 },
-  stepCard: {
-    backgroundColor: colors.card,
+  bottomSection: { width: '100%', gap: 8 },
+  bottomSectionWide: { width: 410, alignSelf: 'flex-start', marginLeft: 12, marginBottom: 10 },
+  welcomeCard: {
+    backgroundColor: 'rgba(23, 27, 25, 0.91)',
     borderRadius: 20,
     borderCurve: 'continuous',
-    padding: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(122, 215, 255, 0.35)',
+    padding: 18,
+    gap: 8,
   },
-  stepCount: { fontFamily: fonts.sans, fontSize: 13, color: colors.muted },
-  stepTitle: { fontFamily: fonts.serif, color: colors.terracotta, fontSize: 22, marginTop: 2 },
-  stepCopy: { fontFamily: fonts.sans, color: colors.ink, fontSize: 17, marginTop: 4, lineHeight: 22 },
-  stepActions: { marginTop: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  stepNav: { fontFamily: fonts.sansSemi, fontSize: 17, color: colors.terracotta },
-  stepNavDisabled: { color: colors.line },
-  next: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.creamDark,
+  liveRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.hologram },
+  liveLabel: { color: colors.hologram, fontFamily: fonts.sansSemi, fontSize: 11, letterSpacing: 0.9 },
+  welcomeTitle: { fontFamily: fonts.serif, fontSize: 25, lineHeight: 31, color: colors.white },
+  welcomeCopy: { fontFamily: fonts.sans, fontSize: 16, lineHeight: 22, color: '#f0e7db', maxWidth: 340 },
+  welcomeActions: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  replayButton: {
+    minHeight: 46,
+    flex: 1,
+    borderRadius: 23,
+    borderWidth: 1,
+    borderColor: 'rgba(122, 215, 255, 0.55)',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 7,
   },
+  replayLabel: { color: colors.white, fontFamily: fonts.sansSemi, fontSize: 15 },
+  startButton: {
+    minHeight: 46,
+    flex: 1.2,
+    borderRadius: 23,
+    backgroundColor: '#e7b44e',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  startLabel: { color: colors.ink, fontFamily: fonts.sansBold, fontSize: 15 },
+  infoCard: { backgroundColor: colors.card, borderRadius: 16, padding: 14, gap: 8 },
+  infoHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  infoTitle: { flex: 1, fontFamily: fonts.serif, fontSize: 18, color: colors.ink },
+  infoClose: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  infoCopy: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 20, color: colors.muted },
+  infoAction: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36 },
+  infoLink: { fontFamily: fonts.sansSemi, fontSize: 16, color: colors.terracotta },
+  stepCard: { backgroundColor: 'rgba(255, 253, 249, 0.96)', borderRadius: 20, borderCurve: 'continuous', padding: 16 },
+  stepHeading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  stepHeadingCopy: { flex: 1 },
+  chefButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#dff4fa', alignItems: 'center', justifyContent: 'center' },
+  stepCount: { fontFamily: fonts.sans, fontSize: 13, color: colors.muted },
+  stepTitle: { fontFamily: fonts.serif, color: colors.terracotta, fontSize: 22, marginTop: 2 },
+  stepCopy: { fontFamily: fonts.sans, color: colors.ink, fontSize: 16, lineHeight: 22, marginTop: 5 },
+  stepActions: { marginTop: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 },
+  stepNav: { fontFamily: fonts.sansSemi, fontSize: 17, color: colors.terracotta },
+  stepNavDisabled: { color: colors.line },
+  next: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#e7b44e', alignItems: 'center', justifyContent: 'center' },
+  nextDisabled: { opacity: 0.35 },
 });

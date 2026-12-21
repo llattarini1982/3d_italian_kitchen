@@ -7,7 +7,7 @@ import { CHROMA_KEY, HOLOGRAM_LOOK, type HologramClip } from '@/hologram/config'
 
 export const videoHologramInScene = true;
 
-const HEIGHT = 1.75;
+const HEIGHT = 1.9;
 
 const vertexShader = /* glsl */ `
   varying vec2 vUv;
@@ -27,6 +27,7 @@ const fragmentShader = /* glsl */ `
   uniform float uSmoothness;
   uniform float uSpill;
   uniform float uHologram;
+  uniform float uBlackKey;
   uniform float uTime;
   varying vec2 vUv;
 
@@ -38,10 +39,14 @@ const fragmentShader = /* glsl */ `
   void main() {
     vec3 color = texture2D(uMap, vUv).rgb;
     float alpha = smoothstep(uSimilarity, uSimilarity + uSmoothness, distance(chroma(color), chroma(uKey)));
+    // Black-background clips: brightness is the mask, like the native screen blend.
+    alpha = mix(alpha, smoothstep(0.02, 0.1, max(color.r, max(color.g, color.b))), uBlackKey);
 
     // Spill suppression: green may not exceed the brighter of red and blue.
     color.g = mix(color.g, min(color.g, max(color.r, color.b)), uSpill);
 
+    // Pre-tinted black-background clips are dark: lift them so they glow like the keyed ones.
+    color *= 1.0 + 0.15 * uBlackKey;
     float luma = dot(color, vec3(0.299, 0.587, 0.114));
     float scan = 0.5 + 0.5 * sin(vUv.y * 260.0 - uTime * 2.5);
     vec3 hologram = uTint * (0.3 + luma * 1.3);
@@ -60,9 +65,11 @@ const fragmentShader = /* glsl */ `
  */
 export function VideoHologram({
   clip,
+  replayKey = 0,
   onUnavailable,
 }: {
   clip: HologramClip;
+  replayKey?: number;
   onUnavailable?: () => void;
   /** Native only (the overlay needs it); the web plane is placed in the scene itself. */
   onScreenRect?: unknown;
@@ -89,6 +96,7 @@ export function VideoHologram({
           uSmoothness: { value: 0 },
           uSpill: { value: 0 },
           uHologram: { value: 0 },
+          uBlackKey: { value: 0 },
           uTime: { value: 0 },
         },
       }),
@@ -130,7 +138,7 @@ export function VideoHologram({
       video.load();
       next.dispose();
     };
-  }, [uri, onUnavailable]);
+  }, [uri, onUnavailable, replayKey]);
 
   useFrame(({ camera, clock }) => {
     const key = { ...CHROMA_KEY, ...clip.key };
@@ -142,6 +150,7 @@ export function VideoHologram({
     uniforms.uSmoothness.value = key.smoothness;
     uniforms.uSpill.value = key.spill;
     uniforms.uHologram.value = key.hologramTint;
+    uniforms.uBlackKey.value = key.blackKey;
     uniforms.uTime.value = clock.getElapsedTime();
     // Billboard around the vertical axis so the flat clip always faces the viewer.
     mesh.current.rotation.y = Math.atan2(camera.position.x, camera.position.z);
