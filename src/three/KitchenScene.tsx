@@ -2,11 +2,11 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useRef, type RefObject } from 'react';
 import type { Group } from 'three';
 
-import { HOLOGRAM_LOOK, type ChefPose, type HologramClip } from '@/hologram/config';
+import { HOLOGRAM_LOOK, LUCA_AVATAR, type ChefPose, type HologramClip } from '@/hologram/config';
 
 import { LucaAvatar } from './LucaAvatar';
 import { ProjectionBase } from './ProjectionBase';
-import { VideoHologram, videoHologramInScene } from './VideoHologram';
+import { VideoHologram, type ChefScreenRect } from './VideoHologram';
 
 /**
  * Camera target, held in a ref and mutated in place by touch gestures and the Rotate / Zoom buttons.
@@ -241,6 +241,7 @@ export function KitchenScene({
   hologram,
   clip,
   onVideoUnavailable,
+  onChefScreenRect,
   recipeId,
   stepNumber,
   pose = 'pasta',
@@ -253,6 +254,8 @@ export function KitchenScene({
   clip: HologramClip;
   /** The clip could not be keyed in the scene (web only); show the overlay fallback instead. */
   onVideoUnavailable?: () => void;
+  /** Native only: where the chef stands on screen, for the video overlay. */
+  onChefScreenRect?: (rect: ChefScreenRect) => void;
   recipeId?: string;
   /** 1-based recipe step, drives the avatar animation. */
   stepNumber: number;
@@ -268,11 +271,11 @@ export function KitchenScene({
       <group position={[0, 0, 0.05]}>
         <ProjectionBase />
         <pointLight position={[0, 1.3, 0.3]} intensity={2} color={HOLOGRAM_LOOK.color} distance={4} />
-        {hologram === 'avatar' ? (
+        {hologram === 'avatar' && LUCA_AVATAR.model ? (
           <LucaAvatar recipeId={recipeId} stepNumber={stepNumber} pose={pose} />
-        ) : videoHologramInScene ? (
-          <VideoHologram clip={clip} onUnavailable={onVideoUnavailable} />
-        ) : null}
+        ) : (
+          <VideoHologram clip={clip} onUnavailable={onVideoUnavailable} onScreenRect={onChefScreenRect} />
+        )}
       </group>
     </>
   );

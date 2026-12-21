@@ -81,15 +81,24 @@ export type HologramClip = {
 
 /**
  * Played when a recipe or step has no clip of its own: Luca's own talking take.
- * Web keys the green copy inside the 3D scene; iOS and Android cannot, so they play the
- * black-background copy as a screen-blended overlay (see HologramVideo).
+ * Web keys the green copy inside the 3D scene; iOS and Android cannot, so they play a
+ * blue-on-black copy as a screen-blended overlay placed behind the counter (see HologramVideo).
  */
 const DEFAULT_CLIP: HologramClip = {
   source:
     Platform.OS === 'web'
       ? require('../../assets/holograms/luca-talking-green.mp4')
-      : require('../../assets/hologram/chef-talking.mp4'),
+      : require('../../assets/hologram/chef-talking-blue.mp4'),
 };
+
+/**
+ * The 3D Kitchen's "3D avatar" tab while LUCA_AVATAR.model is null: the same take in Luca's own colours.
+ * Web keys the green copy with no blue tint; native plays the plain black-background copy.
+ */
+export const AVATAR_CLIP: HologramClip =
+  Platform.OS === 'web'
+    ? { source: require('../../assets/holograms/luca-talking-green.mp4'), key: { hologramTint: 0 } }
+    : { source: require('../../assets/hologram/chef-talking.mp4') };
 
 /**
  * Green-screen clips per recipe and per step (1-based). Example:

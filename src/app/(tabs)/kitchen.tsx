@@ -11,11 +11,11 @@ import { Segmented, Tap } from '@/components/ui';
 import { useRecipe } from '@/data/recipes';
 import { usePro } from '@/state/ProContext';
 import { isRecipeLocked } from '@/state/proAccess';
-import { getHologramClip } from '@/hologram/config';
+import { AVATAR_CLIP, getHologramClip, LUCA_AVATAR } from '@/hologram/config';
 import { colors, fonts } from '@/theme/colors';
 import { KitchenCanvas } from '@/three/KitchenCanvas';
 import { clampOrbit, DEFAULT_ORBIT, ORBIT_LIMITS } from '@/three/KitchenScene';
-import { videoHologramInScene } from '@/three/VideoHologram';
+import { videoHologramInScene, type ChefScreenRect } from '@/three/VideoHologram';
 
 type KitchenMode = 'avatar' | 'video';
 const modeLabels = ['3D avatar', 'Video hologram'] as const;
@@ -36,15 +36,19 @@ export default function KitchenScreen() {
   // Camera target shared with the 3D scene. Mutated in place, see Orbit in KitchenScene.
   const orbitRef = useRef({ ...DEFAULT_ORBIT });
   const [infoOpen, setInfoOpen] = useState(false);
-  const [mode, setMode] = useState<KitchenMode>(params.mode === 'video' ? 'video' : 'avatar');
+  // Luca's own welcome clip greets every cook: video is the default, the 3D avatar is one tap away.
+  const [mode, setMode] = useState<KitchenMode>(params.mode === 'avatar' ? 'avatar' : 'video');
+  const [chefRect, setChefRect] = useState<ChefScreenRect | null>(null);
 
   const step = recipe.steps[stepIndex] ?? recipe.steps[0];
   const pose = stepIndex % 2 === 0 ? 'stir' : 'pasta';
-  const clip = getHologramClip(recipe.id, stepIndex + 1);
+  // Until a GLB avatar exists, the 3D avatar tab plays Luca's clip in his own colours.
+  const clip = mode === 'avatar' ? AVATAR_CLIP : getHologramClip(recipe.id, stepIndex + 1);
+  const showsClip = mode === 'video' || !LUCA_AVATAR.model;
   // Web keys the clip inside the 3D scene. Native, or a clip that fails to load, uses the overlay.
   const [keyingFailed, setKeyingFailed] = useState(false);
   const onVideoUnavailable = useCallback(() => setKeyingFailed(true), []);
-  const overlayVideo = mode === 'video' && (!videoHologramInScene || keyingFailed);
+  const overlayVideo = showsClip && (!videoHologramInScene || keyingFailed);
 
   return (
     <View style={styles.screen}>
@@ -53,11 +57,12 @@ export default function KitchenScreen() {
         hologram={mode}
         clip={clip}
         onVideoUnavailable={onVideoUnavailable}
+        onChefScreenRect={videoHologramInScene ? undefined : setChefRect}
         recipeId={recipe.id}
         stepNumber={stepIndex + 1}
         pose={pose}
       />
-      {overlayVideo ? <HologramVideo clip={clip} /> : null}
+      {overlayVideo ? <HologramVideo key={mode} clip={clip} rect={videoHologramInScene ? null : chefRect} /> : null}
 
       <SafeAreaView style={styles.overlay} edges={['top']} pointerEvents="box-none">
         <View>

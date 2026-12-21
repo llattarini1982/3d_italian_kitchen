@@ -58,7 +58,15 @@ const fragmentShader = /* glsl */ `
  * Green-screen clip keyed in WebGL and stood up in the kitchen as a hologram.
  * Calls `onUnavailable` if the clip cannot be played, so the screen can show its fallback.
  */
-export function VideoHologram({ clip, onUnavailable }: { clip: HologramClip; onUnavailable?: () => void }) {
+export function VideoHologram({
+  clip,
+  onUnavailable,
+}: {
+  clip: HologramClip;
+  onUnavailable?: () => void;
+  /** Native only (the overlay needs it); the web plane is placed in the scene itself. */
+  onScreenRect?: unknown;
+}) {
   const mesh = useRef<Mesh>(null);
   const [aspect, setAspect] = useState(9 / 16);
   const [texture, setTexture] = useState<VideoTexture | null>(null);
