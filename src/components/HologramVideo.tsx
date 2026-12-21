@@ -8,7 +8,7 @@ import { colors, fonts } from '@/theme/colors';
  * Fallback video hologram: plays the clip as a tinted overlay with scanlines.
  * Used where the clip cannot be chroma-keyed in the 3D scene (iOS and Android, or a clip
  * that fails to load on web), so the green background stays visible here.
- * For clean native playback, supply clips that are already keyed (transparent or black background).
+ * Native clips are black-background: the screen blend turns black see-through, so Luca floats over the kitchen.
  */
 export function HologramVideo({ clip }: { clip: HologramClip }) {
   const player = useVideoPlayer(clip.source, (instance) => {
@@ -46,7 +46,8 @@ const styles = StyleSheet.create({
   video: {
     width: '72%',
     height: '62%',
-    opacity: 0.72,
+    opacity: 0.9,
+    mixBlendMode: 'screen',
   },
   tint: {
     ...StyleSheet.absoluteFill,

@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 /**
  * Hologram integration points.
  *
@@ -77,9 +79,16 @@ export type HologramClip = {
   key?: Partial<typeof CHROMA_KEY>;
 };
 
-/** Played when a recipe or step has no clip of its own. Replace with Luca's real take. */
+/**
+ * Played when a recipe or step has no clip of its own: Luca's own talking take.
+ * Web keys the green copy inside the 3D scene; iOS and Android cannot, so they play the
+ * black-background copy as a screen-blended overlay (see HologramVideo).
+ */
 const DEFAULT_CLIP: HologramClip = {
-  source: require('../../assets/holograms/luca-greenscreen-placeholder.mp4'),
+  source:
+    Platform.OS === 'web'
+      ? require('../../assets/holograms/luca-talking-green.mp4')
+      : require('../../assets/hologram/chef-talking.mp4'),
 };
 
 /**
@@ -107,8 +116,8 @@ export function getHologramClip(recipeId: string | undefined, stepNumber: number
  * into assets/hologram/ first, then uncomment its line. A remote https URL string also works.
  */
 export const EXPLAINER_CLIPS: { idle: number | string | null; talking: number | string | null } = {
-  idle: null, // require('../../assets/hologram/chef-idle.mp4'),
-  talking: null, // require('../../assets/hologram/chef-talking.mp4'),
+  idle: require('../../assets/hologram/chef-idle.mp4'),
+  talking: require('../../assets/hologram/chef-talking.mp4'),
 };
 
 /** Still used for the Expo Go AR preview and Ask the Chef header. */
