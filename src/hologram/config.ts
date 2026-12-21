@@ -101,6 +101,16 @@ export function getHologramClip(recipeId: string | undefined, stepNumber: number
   return recipe?.steps?.[stepNumber] ?? recipe?.default ?? DEFAULT_CLIP;
 }
 
+/**
+ * Ingredient explainer clips (black-background, already keyed). `null` shows HOLOGRAM_STILL.
+ * Metro resolves require() at bundle time, so a missing file breaks the build: drop the file
+ * into assets/hologram/ first, then uncomment its line. A remote https URL string also works.
+ */
+export const EXPLAINER_CLIPS: { idle: number | string | null; talking: number | string | null } = {
+  idle: null, // require('../../assets/hologram/chef-idle.mp4'),
+  talking: null, // require('../../assets/hologram/chef-talking.mp4'),
+};
+
 /** Still used for the Expo Go AR preview and Ask the Chef header. */
 export const HOLOGRAM_STILL = require('../../assets/images/kitchen/hologram-chef.jpg');
 

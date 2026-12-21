@@ -31,12 +31,21 @@ import { colors, fonts } from '@/theme/colors';
 type Message = { id: string; role: 'user' | 'chef'; text: string };
 
 export default function AskChefScreen() {
-  const { recipeId, step } = useLocalSearchParams<{ recipeId?: string; step?: string }>();
+  const { recipeId, step, ingredient } = useLocalSearchParams<{
+    recipeId?: string;
+    step?: string;
+    ingredient?: string;
+  }>();
   const recipe = useRecipe(recipeId);
   const { isPro } = usePro();
   const [asked, setAsked] = useState(getAskedThisSession);
   const freeLeft = Math.max(0, FREE_ASK_CHEF_QUESTIONS - asked);
-  const [draft, setDraft] = useState('');
+  // Opened from an ingredient card: pre-fill a question the user can edit or send as is.
+  const [draft, setDraft] = useState(() =>
+    ingredient
+      ? `Chef Luca, tell me more about the ${ingredient}${recipe ? ` in ${recipe.name}` : ''}. What should I look for, and what can I swap it with?`
+      : '',
+  );
   const [listening, setListening] = useState(false);
   const [sending, setSending] = useState(false);
   const [muted, setMuted] = useState(false);

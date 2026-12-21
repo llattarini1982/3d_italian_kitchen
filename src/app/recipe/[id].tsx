@@ -70,6 +70,12 @@ export default function RecipeScreen() {
               ingredients={recipe.ingredients}
               recipeName={recipe.name}
               onStartStep1={() => router.push(`/steps/${recipe.id}`)}
+              onAskChef={(ingredient) =>
+                router.push({
+                  pathname: '/ask-chef',
+                  params: { recipeId: recipe.id, step: '1', ingredient: ingredient.name },
+                })
+              }
             />
           ) : null}
 

@@ -12,13 +12,14 @@ import {
   type ScrollViewInstance,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 
 import type { Ingredient } from '@/data/types';
-import { HOLOGRAM_STILL } from '@/hologram/config';
+import { EXPLAINER_CLIPS, HOLOGRAM_STILL } from '@/hologram/config';
 import { stopSpeaking } from '@/services/voice';
-import { colors, fonts, radius } from '@/theme/colors';
+import { colors, fonts, gutter, radius } from '@/theme/colors';
 
 // Warm dark-and-gold hologram palette, shared with the Italian Kitchen Pro paywall.
 const GOLD = '#E2B65A';
@@ -44,10 +45,11 @@ type Props = {
   idleClip?: ExplainerClip;
   /** Optional looping clip of Chef Luca talking (chef-talking.mp4), shown while he explains. */
   talkingClip?: ExplainerClip;
+  /** "Ask Chef Luca" on the active card: open Ask the Chef about this ingredient. */
+  onAskChef?: (ingredient: Ingredient) => void;
 };
 
 const READY_LINE = "Perfetto! Everything is on your counter — we're ready to cook!";
-const CARD_WIDTH = 232;
 const CARD_GAP = 12;
 
 function welcomeLine(recipeName: string) {
@@ -132,11 +134,13 @@ function ClipStage({
  * Hidden player for an ingredient's pre-generated voice clip (audioUrl, e.g. an ElevenLabs MP3).
  * Mounted only while that clip plays; calls onDone when it ends or cannot play.
  */
-function ClipAudio({ uri, onDone }: { uri: string; onDone: () => void }) {
+function ClipAudio({ uri, onDone, onError }: { uri: string; onDone: () => void; onError: () => void }) {
   const doneRef = useRef(onDone);
+  const errorRef = useRef(onError);
   useEffect(() => {
     doneRef.current = onDone;
-  }, [onDone]);
+    errorRef.current = onError;
+  }, [onDone, onError]);
   const player = useVideoPlayer(uri, (instance) => {
     instance.loop = false;
     instance.muted = false;
@@ -145,7 +149,7 @@ function ClipAudio({ uri, onDone }: { uri: string; onDone: () => void }) {
   useEffect(() => {
     const end = player.addListener('playToEnd', () => doneRef.current());
     const status = player.addListener('statusChange', ({ status: next }) => {
-      if (next === 'error') doneRef.current();
+      if (next === 'error') errorRef.current();
     });
     return () => {
       end.remove();
@@ -159,10 +163,16 @@ export function IngredientHologramExplainer({
   ingredients,
   recipeName,
   onStartStep1,
-  idleClip,
-  talkingClip,
+  idleClip = EXPLAINER_CLIPS.idle ?? undefined,
+  talkingClip = EXPLAINER_CLIPS.talking ?? undefined,
+  onAskChef,
 }: Props) {
   const reduceMotion = useReduceMotion();
+  // Size to the phone: ~68% of the width shows the next card peeking in, from iPhone SE to Pro Max.
+  const { width: screenWidth } = useWindowDimensions();
+  const cardWidth = Math.round(Math.min(280, Math.max(216, screenWidth * 0.68)));
+  const snap = cardWidth + CARD_GAP;
+  const compact = screenWidth < 380;
   const total = ingredients.length;
 
   const [selected, setSelected] = useState<number | null>(null);
@@ -182,6 +192,7 @@ export function IngredientHologramExplainer({
   const speechId = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingDone = useRef<(() => void) | null>(null);
+  const audioFallback = useRef<(() => void) | null>(null);
   const celebratedRef = useRef(false);
   const strip = useRef<ScrollViewInstance>(null);
   const [pulse] = useState(() => new Animated.Value(0));
@@ -230,32 +241,42 @@ export function IngredientHologramExplainer({
       timer.current = setTimeout(finish, readingMs);
       return;
     }
+    const speakLine = () => {
+      if (id !== speechId.current) return;
+      clearTimer();
+      let started = false;
+      Speech.stop();
+      Speech.speak(text, {
+        language: 'en-US',
+        rate: 0.95,
+        onStart: () => {
+          started = true;
+        },
+        onDone: finish,
+        onStopped: finish,
+        onError: finish,
+      });
+      // Some platforms never report speech events; keep the walk-through moving.
+      timer.current = setTimeout(() => {
+        if (!started) finish();
+      }, readingMs + 4000);
+    };
     if (audioUrl) {
+      // A missing or broken MP3 falls back to the phone voice.
+      audioFallback.current = () => {
+        setAudioUri(null);
+        speakLine();
+      };
       setAudioUri(audioUrl);
       // Safety net if the clip never reports that it ended.
       timer.current = setTimeout(finish, 30000);
       return;
     }
-    let started = false;
-    Speech.stop();
-    Speech.speak(text, {
-      language: 'en-US',
-      rate: 0.95,
-      onStart: () => {
-        started = true;
-      },
-      onDone: finish,
-      onStopped: finish,
-      onError: finish,
-    });
-    // Some platforms never report speech events; keep the walk-through moving.
-    timer.current = setTimeout(() => {
-      if (!started) finish();
-    }, readingMs + 4000);
+    speakLine();
   }
 
   function scrollToCard(index: number) {
-    strip.current?.scrollTo({ x: Math.max(0, index * (CARD_WIDTH + CARD_GAP) - 8), animated: !reduceMotion });
+    strip.current?.scrollTo({ x: index * snap, animated: !reduceMotion });
   }
 
   function explain(index: number, onDone?: () => void) {
@@ -393,6 +414,16 @@ export function IngredientHologramExplainer({
     pendingDone.current?.();
   }
 
+  function onAudioError() {
+    (audioFallback.current ?? pendingDone.current)?.();
+  }
+
+  function askChef(ingredient: Ingredient) {
+    stopTour();
+    halt();
+    onAskChef?.(ingredient);
+  }
+
   const hasClips = !!idleClip || !!talkingClip;
   const progressWidth = (((total ? preppedCount / total : 0) * 100).toFixed(1) + '%') as `${number}%`;
 
@@ -409,7 +440,7 @@ export function IngredientHologramExplainer({
         ) : null}
 
         <View style={styles.presenterRow}>
-          <View style={styles.figure}>
+          <View style={[styles.figure, compact && styles.figureCompact]}>
             {hasClips ? (
               <ClipStage idleClip={idleClip ?? talkingClip} talkingClip={talkingClip} talking={explaining} />
             ) : (
@@ -504,6 +535,10 @@ export function IngredientHologramExplainer({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.strip}
         style={styles.stripWrap}
+        snapToInterval={snap}
+        snapToAlignment="start"
+        decelerationRate="fast"
+        disableIntervalMomentum
       >
         {ingredients.map((ingredient, index) => {
           const active = selected === index;
@@ -512,7 +547,12 @@ export function IngredientHologramExplainer({
             <Pressable
               key={ingredient.name + index}
               onPress={() => onCardPress(index)}
-              style={({ pressed }) => [styles.card, active && styles.cardActive, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.card,
+                { width: cardWidth },
+                active && styles.cardActive,
+                pressed && styles.pressed,
+              ]}
               accessibilityRole="button"
               accessibilityLabel={'Hear Chef Luca explain ' + ingredient.name + ', ' + ingredient.amount}
               accessibilityState={{ selected: active }}
@@ -545,6 +585,17 @@ export function IngredientHologramExplainer({
                   {checked ? 'On counter' : 'Mark on counter'}
                 </Text>
               </Pressable>
+              {active && onAskChef ? (
+                <Pressable
+                  onPress={() => askChef(ingredient)}
+                  style={({ pressed }) => [styles.askButton, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel={'Ask Chef Luca about ' + ingredient.name}
+                >
+                  <Ionicons name="chatbubble-ellipses-outline" size={16} color={DARK} />
+                  <Text style={styles.askText}>Ask Chef Luca</Text>
+                </Pressable>
+              ) : null}
             </Pressable>
           );
         })}
@@ -580,7 +631,7 @@ export function IngredientHologramExplainer({
         </Pressable>
       </View>
 
-      {audioUri ? <ClipAudio uri={audioUri} onDone={onAudioDone} /> : null}
+      {audioUri ? <ClipAudio uri={audioUri} onDone={onAudioDone} onError={onAudioError} /> : null}
     </View>
   );
 }
@@ -606,6 +657,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: '#0E1A22',
   },
+  figureCompact: { width: 100, height: 148 },
   still: { width: '100%', height: '100%', opacity: 0.9 },
   clipStage: { ...StyleSheet.absoluteFill, backgroundColor: '#000000' },
   clip: { ...StyleSheet.absoluteFill },
@@ -675,10 +727,9 @@ const styles = StyleSheet.create({
   prepTitle: { fontFamily: fonts.serif, fontSize: 20, color: colors.ink },
   prepCount: { fontFamily: fonts.sansSemi, fontSize: 14, color: colors.terracotta },
   prepHint: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, color: colors.muted, marginTop: 2 },
-  stripWrap: { marginHorizontal: -20, marginTop: 10 },
-  strip: { paddingHorizontal: 20, gap: CARD_GAP },
+  stripWrap: { marginHorizontal: -gutter, marginTop: 10 },
+  strip: { paddingHorizontal: gutter, gap: CARD_GAP },
   card: {
-    width: CARD_WIDTH,
     backgroundColor: DARK_CARD,
     borderRadius: radius.md,
     borderCurve: 'continuous',
@@ -704,6 +755,17 @@ const styles = StyleSheet.create({
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, marginTop: 6 },
   checkLabel: { fontFamily: fonts.sansSemi, fontSize: 14, color: MUTED_TEXT },
   checkLabelDone: { color: GOLD_SOFT },
+  askButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 40,
+    marginTop: 6,
+    borderRadius: 20,
+    backgroundColor: GOLD,
+  },
+  askText: { fontFamily: fonts.sansSemi, fontSize: 14, color: DARK },
   progressTrack: {
     height: 6,
     borderRadius: 3,
