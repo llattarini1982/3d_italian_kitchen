@@ -54,8 +54,8 @@ let configured = false;
 function configurePurchases(): boolean {
   if (configured) return true;
   try {
-    // Only an App Store key exists for now; configuring another store with it would fail.
-    if (Platform.OS !== 'ios' && Platform.OS !== 'web') return false;
+    // Only an App Store key exists for now; Android and web (which needs an rcb_ key) reject it.
+    if (Platform.OS !== 'ios') return false;
     if (!IOS_KEY.startsWith('appl_')) return false;
     // Expo Go has no App Store: RevenueCat rejects appl_ keys there and logs a red error. Run as free.
     if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return false;
