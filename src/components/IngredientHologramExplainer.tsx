@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as Speech from 'expo-speech';
-import { useVideoPlayer, VideoView, type VideoSource } from 'expo-video';
+import { useVideoPlayer, VideoView, type VideoPlayer, type VideoSource } from 'expo-video';
 import { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -45,6 +45,8 @@ type Props = {
   idleClip?: ExplainerClip;
   /** Optional looping clip of Chef Luca talking (chef-talking.mp4), shown while he explains. */
   talkingClip?: ExplainerClip;
+  /** What Luca says in his welcome clip, shown in the speech bubble. Defaults to a generic greeting. */
+  welcomeText?: string;
   /** "Ask Chef Luca" on the active card: open Ask the Chef about this ingredient. */
   onAskChef?: (ingredient: Ingredient) => void;
 };
@@ -84,27 +86,64 @@ function useReduceMotion() {
   return reduceMotion;
 }
 
-/** Stacked looping players so the idle and talking clips switch without reloading. Both stay muted. */
+/** After the welcome: the talking clip keeps looping, silently. */
+function loopSilently(player: VideoPlayer) {
+  player.muted = true;
+  player.loop = true;
+}
+
+/**
+ * Stacked looping players so the idle and talking clips switch without reloading.
+ * The talking clip is Luca's welcome take: while `welcoming` it plays once with sound,
+ * then it loops muted under the spoken ingredient explanations.
+ */
 function ClipStage({
   idleClip,
   talkingClip,
   talking,
+  welcoming,
+  onWelcomeDone,
 }: {
   idleClip?: ExplainerClip;
   talkingClip?: ExplainerClip;
   talking: boolean;
+  welcoming: boolean;
+  onWelcomeDone: () => void;
 }) {
   const idlePlayer = useVideoPlayer(idleClip ?? null, (player) => {
     player.loop = true;
     player.muted = true;
-    player.play();
   });
   const talkingPlayer = useVideoPlayer(talkingClip ?? null, (player) => {
-    player.loop = true;
-    player.muted = true;
-    player.play();
+    player.loop = false;
+    player.muted = false;
   });
-  const showTalking = talking && !!talkingClip;
+  const doneRef = useRef(onWelcomeDone);
+  useEffect(() => {
+    doneRef.current = onWelcomeDone;
+  }, [onWelcomeDone]);
+
+  // Web: play() inside the player setup runs before the <video> is on the page, so start after mount.
+  useEffect(() => {
+    idlePlayer.play();
+    talkingPlayer.play();
+  }, [idlePlayer, talkingPlayer]);
+
+  useEffect(() => {
+    const end = talkingPlayer.addListener('playToEnd', () => {
+      loopSilently(talkingPlayer);
+      talkingPlayer.play();
+      doneRef.current();
+    });
+    return () => end.remove();
+  }, [talkingPlayer]);
+
+  // Welcome cut short (an ingredient was tapped, or voice turned off): silence it, keep it looping.
+  useEffect(() => {
+    if (!welcoming) loopSilently(talkingPlayer);
+  }, [welcoming, talkingPlayer]);
+
+  const showTalking = (talking || welcoming) && !!talkingClip;
   return (
     <View style={styles.clipStage} pointerEvents="none">
       {idleClip ? (
@@ -165,6 +204,7 @@ export function IngredientHologramExplainer({
   onStartStep1,
   idleClip = EXPLAINER_CLIPS.idle ?? undefined,
   talkingClip = EXPLAINER_CLIPS.talking ?? undefined,
+  welcomeText,
   onAskChef,
 }: Props) {
   const reduceMotion = useReduceMotion();
@@ -176,7 +216,7 @@ export function IngredientHologramExplainer({
   const total = ingredients.length;
 
   const [selected, setSelected] = useState<number | null>(null);
-  const [line, setLine] = useState(() => welcomeLine(recipeName));
+  const [line, setLine] = useState(() => welcomeText ?? welcomeLine(recipeName));
   const [explaining, setExplaining] = useState(false);
   const [voiceOn, setVoiceOn] = useState(true);
   const [tourActive, setTourActive] = useState(false);
@@ -184,6 +224,8 @@ export function IngredientHologramExplainer({
   const [prepped, setPrepped] = useState<boolean[]>(() => ingredients.map(() => false));
   const [celebrated, setCelebrated] = useState(false);
   const [audioUri, setAudioUri] = useState<string | null>(null);
+  // Luca opens the stage with his recorded welcome, once, with sound.
+  const [welcoming, setWelcoming] = useState(true);
 
   // Refs mirror state that timers and speech callbacks read later.
   const voiceOnRef = useRef(true);
@@ -208,6 +250,7 @@ export function IngredientHologramExplainer({
 
   /** Stops any voice, clip or pending advance. */
   function halt() {
+    setWelcoming(false);
     speechId.current += 1;
     clearTimer();
     pendingDone.current = null;
@@ -399,6 +442,7 @@ export function IngredientHologramExplainer({
     voiceOnRef.current = next;
     setVoiceOn(next);
     if (!next) {
+      setWelcoming(false);
       stopSpeaking();
       setAudioUri(null);
       // Let a walk-through carry on silently instead of waiting for a voice that stopped.
@@ -442,7 +486,13 @@ export function IngredientHologramExplainer({
         <View style={styles.presenterRow}>
           <View style={[styles.figure, compact && styles.figureCompact]}>
             {hasClips ? (
-              <ClipStage idleClip={idleClip ?? talkingClip} talkingClip={talkingClip} talking={explaining} />
+              <ClipStage
+                idleClip={idleClip ?? talkingClip}
+                talkingClip={talkingClip}
+                talking={explaining}
+                welcoming={welcoming}
+                onWelcomeDone={() => setWelcoming(false)}
+              />
             ) : (
               <>
                 <Image
@@ -589,7 +639,8 @@ export function IngredientHologramExplainer({
                 <Pressable
                   onPress={() => askChef(ingredient)}
                   style={({ pressed }) => [styles.askButton, pressed && styles.pressed]}
-                  accessibilityRole="button"
+                  // It opens another screen; "button" would also nest a <button> inside the card's on web.
+                  accessibilityRole="link"
                   accessibilityLabel={'Ask Chef Luca about ' + ingredient.name}
                 >
                   <Ionicons name="chatbubble-ellipses-outline" size={16} color={DARK} />
@@ -660,7 +711,8 @@ const styles = StyleSheet.create({
   figureCompact: { width: 100, height: 148 },
   still: { width: '100%', height: '100%', opacity: 0.9 },
   clipStage: { ...StyleSheet.absoluteFill, backgroundColor: '#000000' },
-  clip: { ...StyleSheet.absoluteFill },
+  // Explicit size: on web a <video> with only inset 0 keeps its 540 px width and shows its empty edge.
+  clip: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
   clipHidden: { opacity: 0 },
   figureTint: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(70, 180, 230, 0.14)' },
   bubble: {

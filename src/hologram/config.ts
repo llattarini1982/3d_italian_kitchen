@@ -129,6 +129,17 @@ export const EXPLAINER_CLIPS: { idle: number | string | null; talking: number | 
   talking: require('../../assets/hologram/chef-talking.mp4'),
 };
 
+/**
+ * Recipe-specific welcome takes for the ingredient explainer: Luca's clip (with his voice) and the
+ * words he says, shown in the speech bubble. Recipes without one use EXPLAINER_CLIPS.talking.
+ */
+export const EXPLAINER_WELCOMES: Record<string, { clip: number | string; line: string }> = {
+  'spaghetti-alla-carbonara': {
+    clip: require('../../assets/hologram/welcome-spaghetti-alla-carbonara.mp4'),
+    line: "Ciao! I am Chef Luca. Today we make Spaghetti alla Carbonara. Let's start cooking by putting all our ingredients on the counter. Let's go!",
+  },
+};
+
 /** Still used for the Expo Go AR preview and Ask the Chef header. */
 export const HOLOGRAM_STILL = require('../../assets/images/kitchen/hologram-chef.jpg');
 

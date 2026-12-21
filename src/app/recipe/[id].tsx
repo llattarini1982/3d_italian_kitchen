@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { IngredientHologramExplainer } from '@/components/IngredientHologramExplainer';
 import { IconButton, PrimaryButton, Segmented, TintedButton } from '@/components/ui';
 import { useRecipe } from '@/data/recipes';
+import { EXPLAINER_WELCOMES } from '@/hologram/config';
 import { useFavorites } from '@/state/FavoritesProvider';
 import { useProRecipeGate } from '@/state/useProRecipeGate';
 import { colors, fonts, gutter, radius, type } from '@/theme/colors';
@@ -69,6 +70,8 @@ export default function RecipeScreen() {
               key={recipe.id}
               ingredients={recipe.ingredients}
               recipeName={recipe.name}
+              talkingClip={EXPLAINER_WELCOMES[recipe.id]?.clip}
+              welcomeText={EXPLAINER_WELCOMES[recipe.id]?.line}
               onStartStep1={() => router.push(`/steps/${recipe.id}`)}
               onAskChef={(ingredient) =>
                 router.push({
