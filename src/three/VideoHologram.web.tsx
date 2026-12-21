@@ -98,9 +98,15 @@ export function VideoHologram({
   useEffect(() => {
     const video = document.createElement('video');
     video.crossOrigin = 'anonymous'; // Remote clips must be served with CORS headers to be read by WebGL.
-    video.loop = true;
-    video.muted = true;
+    // Luca says his welcome once with sound, then keeps looping silently.
+    video.loop = false;
+    video.muted = false;
     video.playsInline = true;
+    video.onended = () => {
+      video.muted = true;
+      video.loop = true;
+      video.play().catch(() => undefined);
+    };
     video.onerror = () => onUnavailable?.();
     const next = new VideoTexture(video);
     next.colorSpace = SRGBColorSpace;
@@ -109,10 +115,16 @@ export function VideoHologram({
       setTexture(next);
     };
     video.src = uri;
-    video.play().catch(() => undefined); // Autoplay of a muted clip is normally allowed.
+    // Browsers may block sound before the user has tapped the page: then play muted.
+    video.play().catch(() => {
+      video.muted = true;
+      video.loop = true;
+      video.play().catch(() => undefined);
+    });
     return () => {
       setTexture(null);
       video.onloadedmetadata = null;
+      video.onended = null;
       video.pause();
       video.removeAttribute('src');
       video.load();

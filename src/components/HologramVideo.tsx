@@ -1,4 +1,5 @@
 import { useVideoPlayer, VideoView } from 'expo-video';
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { HologramClip } from '@/hologram/config';
@@ -11,11 +12,21 @@ import type { ChefScreenRect } from '@/three/VideoHologram';
  * With no rect (a web clip that failed to key) it falls back to the middle of the screen.
  */
 export function HologramVideo({ clip, rect }: { clip: HologramClip; rect?: ChefScreenRect | null }) {
+  // Luca says his welcome once with sound, then keeps looping silently while the user cooks.
   const player = useVideoPlayer(clip.source, (instance) => {
-    instance.loop = true;
-    instance.muted = true;
+    instance.loop = false;
+    instance.muted = false;
     instance.play();
   });
+  useEffect(() => {
+    const subscription = player.addListener('playToEnd', () => {
+      player.muted = true;
+      player.loop = true;
+      player.currentTime = 0;
+      player.play();
+    });
+    return () => subscription.remove();
+  }, [player]);
 
   return (
     <View
