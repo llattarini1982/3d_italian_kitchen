@@ -25,7 +25,9 @@ export default function RootLayout() {
   // Chef Luca's hologram welcome covers the app each time it opens, until Start Cooking or Skip.
   const [introDone, setIntroDone] = useState(false);
   // A shared WebAR link goes straight to the counter, where Luca does his own welcome.
-  const isWebAR = usePathname().startsWith('/webar');
+  const path = usePathname();
+  // So does Chef Studio, where Luca himself is at work.
+  const skipsIntro = path.startsWith('/webar') || path.startsWith('/studio');
   const [loaded] = useFonts({
     LibreBaskerville_400Regular,
     LibreBaskerville_700Bold,
@@ -71,7 +73,7 @@ export default function RootLayout() {
           <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
           <Stack.Screen name="privacy-policy" options={{ presentation: 'modal' }} />
         </Stack>
-        {!introDone && !isWebAR && <WelcomeIntro onDone={() => setIntroDone(true)} />}
+        {!introDone && !skipsIntro && <WelcomeIntro onDone={() => setIntroDone(true)} />}
         </ProProvider>
       </FavoritesProvider>
     </GestureHandlerRootView>

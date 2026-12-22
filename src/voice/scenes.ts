@@ -1,0 +1,136 @@
+import type { Recipe } from '../data/types';
+import { findStation } from '../webar/stations';
+
+import { CARBONARA, CHEERS } from './scripts';
+
+/**
+ * What Luca can record for a recipe. A recording belongs to a scene id, never to a position in a list:
+ * the Carbonara has seven WebAR scenes but six recipe steps, and either can change without moving his voice.
+ */
+export type RecordingType = 'welcome' | 'cooking_step' | 'ingredient' | 'cooking_tip' | 'substitution' | 'encouragement' | 'conclusion';
+
+export type VoiceScene = {
+  id: string;
+  type: RecordingType;
+  title: string;
+  /** Cooking scenes: place in the running order, from 1. */
+  number?: number;
+  /** Cooking scenes: the recipe step they belong to, from 0. */
+  recipeStep?: number;
+  /** Ingredient scenes: the ingredient's name in the recipe. */
+  ingredient?: string;
+};
+
+export const LANGUAGES = [
+  { id: 'en', name: 'English' },
+  { id: 'it', name: 'Italiano' },
+] as const;
+// To add Spanish, French, German or Portuguese, add a line above. The database already accepts es, fr, de and pt.
+export type Language = (typeof LANGUAGES)[number]['id'];
+
+/** Played when a scene has no recording in the visitor's language. `null` turns this off. */
+export const FALLBACK_LANGUAGE: Language | null = 'en';
+
+type RecipeText = Pick<Recipe, 'id' | 'name' | 'description' | 'steps' | 'ingredients' | 'notes'>;
+
+export const slug = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+
+/** The recipe's cooking scenes: its WebAR scenes when it has them, otherwise its steps. */
+export function cookingScenes(recipe: Pick<Recipe, 'id' | 'steps'>): VoiceScene[] {
+  const station = findStation(recipe.id);
+  const scenes = station
+    ? station.steps.map(({ id, title, recipeStep }) => ({ id, title, recipeStep }))
+    : recipe.steps.map(({ id, title }, recipeStep) => ({ id: id ?? slug(title), title, recipeStep }));
+  const seen = new Map<string, number>();
+  return scenes.map((scene, index) => {
+    // Two steps called "Rest" stay apart: rest, rest-2.
+    const count = (seen.get(scene.id) ?? 0) + 1;
+    seen.set(scene.id, count);
+    return { ...scene, id: count > 1 ? `${scene.id}-${count}` : scene.id, type: 'cooking_step', number: index + 1 };
+  });
+}
+
+/** What makes a recipe complete: the welcome, every cooking scene and the goodbye. */
+export function coreScenes(recipe: Pick<Recipe, 'id' | 'steps'>): VoiceScene[] {
+  return [
+    { id: 'welcome', type: 'welcome', title: 'Recipe introduction' },
+    ...cookingScenes(recipe),
+    { id: 'conclusion', type: 'conclusion', title: 'Recipe conclusion' },
+  ];
+}
+
+export const ingredientScene = (name: string) => `ingredient-${slug(name)}`;
+
+export function extraScenes(recipe: Pick<Recipe, 'ingredients' | 'notes'>): VoiceScene[] {
+  return [
+    ...recipe.ingredients.map(({ name }): VoiceScene => ({ id: ingredientScene(name), type: 'ingredient', title: name, ingredient: name })),
+    ...recipe.notes.map((_, index): VoiceScene => ({ id: `tip-${index + 1}`, type: 'cooking_tip', title: `Cooking tip ${index + 1}` })),
+    { id: 'common-mistakes', type: 'cooking_tip', title: 'Common mistakes' },
+    { id: 'substitutions', type: 'substitution', title: 'Ingredient substitutions' },
+    ...CHEERS.map((_, index): VoiceScene => ({ id: `encouragement-${index + 1}`, type: 'encouragement', title: `Encouragement ${index + 1}` })),
+  ];
+}
+
+/** The 3D Kitchen shows recipe steps. One step can hold several scenes: they are heard one after the other. */
+export function scenesOfStep(recipe: Pick<Recipe, 'id' | 'steps'>, recipeStep: number): string[] {
+  const own = cookingScenes(recipe).filter((scene) => scene.recipeStep === recipeStep).map((scene) => scene.id);
+  return recipeStep === recipe.steps.length - 1 ? [...own, 'conclusion'] : own;
+}
+
+/** The words that ship with the app. `translate` is true when only English exists so far. */
+export function starterScript(recipe: RecipeText, scene: VoiceScene, language: Language): { text: string; translate: boolean } {
+  if (scene.type === 'encouragement') return { text: CHEERS[Number(scene.id.split('-')[1]) - 1]?.[language] ?? '', translate: false };
+  const written = recipe.id === 'spaghetti-alla-carbonara' ? CARBONARA[scene.id]?.[language] : undefined;
+  if (written) return { text: written, translate: false };
+  const english = fromRecipe(recipe, scene);
+  return { text: english, translate: language !== 'en' && !!english };
+}
+
+function fromRecipe(recipe: RecipeText, scene: VoiceScene): string {
+  switch (scene.type) {
+    case 'welcome':
+      return `Ciao, bella gente! Welcome to The Sound of Love. I'm Luca, and today we're going to prepare ${recipe.name}.\n${recipe.description}\nAre you ready? Andiamo!`;
+    case 'cooking_step':
+      return (recipe.steps[scene.recipeStep ?? -1]?.instruction ?? '').replace(/^\d+\.\s*/gm, '').trim();
+    case 'conclusion':
+      return `And that's our ${recipe.name}. Made with passion, served with love.\nBuon appetito!`;
+    case 'ingredient':
+      return recipe.ingredients.find((item) => item.name === scene.ingredient)?.chefTip ?? '';
+    case 'cooking_tip':
+      return recipe.notes[Number(scene.id.match(/^tip-(\d+)$/)?.[1]) - 1] ?? '';
+    default:
+      return '';
+  }
+}
+
+/** Trim in seconds, volume, and `clean` for the low-rumble filter. Applied while playing: the file never changes. */
+export type Edits = { start: number; end: number; gain: number; clean: boolean };
+
+export type Take = {
+  sceneId: string;
+  language: string;
+  path: string;
+  duration: number;
+  edits: Edits | null;
+  /** An unpublished recording, which needs the studio sign-in to load. */
+  preview?: boolean;
+};
+
+export function pickTake(takes: Take[], sceneId: string, language: string, fallback: string | null = FALLBACK_LANGUAGE): Take | undefined {
+  const of = (wanted: string | null) => takes.find((take) => take.sceneId === sceneId && take.language === wanted);
+  return of(language) ?? of(fallback);
+}
+
+/** Whose voice a scene uses. `wait` is silence while we still find out, so nobody starts talking and is cut off. */
+export function voiceSource({ loading, takes, failed, recorded }: { loading: boolean; takes: number; failed: boolean; recorded: boolean }): 'wait' | 'mine' | 'clip' | 'speech' {
+  if (loading) return 'wait';
+  if (takes > 0 && !failed) return 'mine';
+  return recorded ? 'clip' : 'speech';
+}

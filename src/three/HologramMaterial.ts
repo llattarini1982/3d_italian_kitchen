@@ -3,19 +3,23 @@ import { Color, DoubleSide, ShaderMaterial } from 'three';
 
 import { HOLOGRAM_LOOK } from '@/hologram/config';
 
-// Includes three's skinning chunks so the same material deforms with a rigged GLB.
+// Includes three's skinning and morph chunks so the same material deforms, and talks, with a rigged GLB.
 const vertexShader = /* glsl */ `
   #include <common>
+  #include <morphtarget_pars_vertex>
   #include <skinning_pars_vertex>
   varying vec3 vNormal;
   varying vec3 vViewDir;
   varying float vWorldY;
   void main() {
+    #include <morphinstance_vertex>
     #include <beginnormal_vertex>
+    #include <morphnormal_vertex>
     #include <skinbase_vertex>
     #include <skinnormal_vertex>
     #include <defaultnormal_vertex>
     #include <begin_vertex>
+    #include <morphtarget_vertex>
     #include <skinning_vertex>
     #include <project_vertex>
     vNormal = normalize(transformedNormal);

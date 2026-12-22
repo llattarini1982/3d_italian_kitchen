@@ -124,7 +124,9 @@ function ChefHologram({
   recipeId,
   stepNumber,
   pose = 'pasta',
-}: Pick<KitchenSceneProps, 'hologram' | 'clip' | 'replayKey' | 'onVideoUnavailable' | 'onChefScreenRect' | 'recipeId' | 'stepNumber' | 'pose'>) {
+  silent,
+  speaking,
+}: Pick<KitchenSceneProps, 'hologram' | 'clip' | 'replayKey' | 'onVideoUnavailable' | 'onChefScreenRect' | 'recipeId' | 'stepNumber' | 'pose' | 'silent' | 'speaking'>) {
   return (
     <group position={[KITCHEN_CHEF.x, 0, KITCHEN_CHEF.z]}>
       {hologram === 'video' ? (
@@ -134,13 +136,14 @@ function ChefHologram({
         </>
       ) : null}
       {hologram === 'avatar' && LUCA_AVATAR.model ? (
-        <LucaAvatar recipeId={recipeId} stepNumber={stepNumber} pose={pose} />
+        <LucaAvatar recipeId={recipeId} stepNumber={stepNumber} pose={pose} speaking={speaking} />
       ) : (
         <VideoHologram
           clip={clip}
           replayKey={replayKey}
           onUnavailable={onVideoUnavailable}
           onScreenRect={onChefScreenRect}
+          silent={silent}
         />
       )}
     </group>
@@ -159,6 +162,10 @@ export type KitchenSceneProps = {
   recipeId?: string;
   stepNumber: number;
   pose?: ChefPose;
+  /** Luca's separate voice recording is used, so his clip plays without its sound. */
+  silent?: boolean;
+  /** That recording is being heard now. */
+  speaking?: boolean;
 };
 
 export function KitchenScene({
@@ -172,6 +179,8 @@ export function KitchenScene({
   recipeId,
   stepNumber,
   pose = 'pasta',
+  silent,
+  speaking,
 }: KitchenSceneProps) {
   const environment = useReflectionEnvironment();
   return (
@@ -209,6 +218,8 @@ export function KitchenScene({
         recipeId={recipeId}
         stepNumber={stepNumber}
         pose={pose}
+        silent={silent}
+        speaking={speaking}
       />
       <StillShadows recipeId={recipeId} />
       <SceneMetrics />

@@ -1,0 +1,186 @@
+import { json, overLimit, preflight, sql } from '../lib/http.js';
+import { isAdmin, isSlug, isUuid, LANGUAGES, readEdits, signIn, sniffAudio, studioPassword, TYPES } from '../lib/studio.js';
+
+/** Vercel refuses request bodies over 4.5 MB. 4 MB is about five minutes of speech from an iPhone. */
+const MAX_BYTES = 4_000_000;
+const MAX_SECONDS = 600;
+const MAX_SCRIPT = 5000;
+const SIGN_INS_PER_MINUTE = 5;
+
+type Sql = NonNullable<typeof sql>;
+const fail = (error: string, status = 400) => json({ error }, status, { 'Cache-Control': 'no-store' });
+
+/** Everything the studio shows. Small enough to send whole, so the page never has to guess what changed. */
+async function overview(db: Sql) {
+  const [recordings, scripts, storage] = await db.transaction([
+    db`select id, recipe_id as "recipeId", scene_id as "sceneId", language, title, script, storage_path as "path", mime_type as "mime",
+         duration_seconds::float8 as "duration", file_size_bytes as "bytes", edits, version, status, is_active as "active",
+         created_at as "createdAt", updated_at as "updatedAt", published_at as "publishedAt"
+       from voice_recordings order by recipe_id, scene_id, language, version desc`,
+    db`select recipe_id as "recipeId", scene_id as "sceneId", language, script from voice_scripts`,
+    db`select coalesce(sum(size_bytes), 0)::float8 as bytes from voice_files`,
+  ]);
+  return json({ recordings, scripts, storageBytes: storage[0].bytes }, 200, { 'Cache-Control': 'no-store' });
+}
+
+async function upload(db: Sql, request: Request): Promise<Response> {
+  if (Number(request.headers.get('content-length')) > MAX_BYTES + 50_000) return fail('This recording is too large. Keep it under 4 MB.', 413);
+  let meta: Record<string, unknown>;
+  let file: unknown;
+  try {
+    const form = await request.formData();
+    meta = JSON.parse(String(form.get('meta')));
+    file = form.get('audio');
+  } catch {
+    return fail('The upload was incomplete. Try again.');
+  }
+  if (!(file instanceof Blob) || !file.size) return fail('No sound file was sent.');
+  if (file.size > MAX_BYTES) return fail('This recording is too large. Keep it under 4 MB.', 413);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const kind = sniffAudio(bytes);
+  if (!kind) return fail('This is not a sound file the kitchen can play.', 415);
+
+  const { recipeId, sceneId, language, type, title, script, duration, ingredientId, recipeStep, ready } = meta;
+  if (!isSlug(recipeId) || !isSlug(sceneId) || !LANGUAGES.includes(language as string) || !TYPES.includes(type as string)) return fail('Unknown recipe, scene or language.');
+  if (typeof title !== 'string' || !title || title.length > 200 || typeof script !== 'string' || script.length > MAX_SCRIPT) return fail('The title or script is missing or too long.');
+  if (typeof duration !== 'number' || !(duration > 0 && duration <= MAX_SECONDS)) return fail('The recording has no valid length.');
+  const edits = readEdits(meta.edits, duration);
+  if (edits === undefined) return fail('The trim is outside the recording.');
+
+  const folder = type === 'ingredient' ? `ingredients/${sceneId}` : sceneId;
+  const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
+  const path = `voice-recordings/${recipeId}/${language}/${folder}/${stamp}-${crypto.randomUUID().slice(0, 8)}.${kind.ext}`;
+  await db.transaction([
+    db`insert into voice_files (path, mime_type, size_bytes, bytes)
+       values (${path}, ${kind.mime}, ${bytes.length}, decode(${Buffer.from(bytes).toString('base64')}, 'base64'))`,
+    db`update voice_recordings set is_active = false where recipe_id = ${recipeId} and scene_id = ${sceneId} and language = ${language} and is_active`,
+    db`insert into voice_recordings
+         (recipe_id, scene_id, recipe_step_id, ingredient_id, recording_type, language, title, script, storage_path, mime_type, duration_seconds, file_size_bytes, edits, status, version)
+       select ${recipeId}, ${sceneId}, ${Number.isInteger(recipeStep) ? recipeStep : null}::int, ${isSlug(ingredientId) ? ingredientId : null}, ${type}, ${language}, ${title}, ${script},
+         ${path}, ${kind.mime}, ${duration}::numeric, ${bytes.length}::int, ${edits && JSON.stringify(edits)}::jsonb, ${ready === true ? 'ready' : 'draft'}, coalesce(max(version), 0) + 1
+       from voice_recordings where recipe_id = ${recipeId} and scene_id = ${sceneId} and language = ${language}`,
+  ]);
+  return overview(db);
+}
+
+async function act(db: Sql, body: Record<string, unknown>): Promise<Response> {
+  const { action, id } = body;
+  if (action === 'script') {
+    const { recipeId, sceneId, language, script } = body;
+    if (!isSlug(recipeId) || !isSlug(sceneId) || !LANGUAGES.includes(language as string) || typeof script !== 'string' || script.length > MAX_SCRIPT) return fail('This script cannot be saved.');
+    await db`insert into voice_scripts (recipe_id, scene_id, language, script) values (${recipeId}, ${sceneId}, ${language}, ${script})
+      on conflict (recipe_id, scene_id, language) do update set script = excluded.script, updated_at = now()`;
+    return overview(db);
+  }
+
+  if (action === 'publish') {
+    const { ids } = body;
+    if (!Array.isArray(ids) || !ids.length || ids.length > 200 || !ids.every(isUuid)) return fail('Nothing to publish.');
+    // The version that was live steps down and the new one goes live together, or neither does.
+    await db.transaction([
+      db`update voice_recordings old set
+           status = case when old.status = 'published' then 'archived' else old.status end, is_active = false, updated_at = now()
+         from voice_recordings new
+         where new.id = any(${ids}::uuid[]) and old.id <> new.id and (old.status = 'published' or old.is_active)
+           and (old.recipe_id, old.scene_id, old.language) = (new.recipe_id, new.scene_id, new.language)`,
+      db`update voice_recordings set status = 'published', is_active = true, published_at = now(), updated_at = now() where id = any(${ids}::uuid[])`,
+    ]);
+    return overview(db);
+  }
+
+  if (!isUuid(id)) return fail('Unknown recording.');
+  const [row] = await db`select *, duration_seconds::float8 as seconds from voice_recordings where id = ${id}`;
+  if (!row) return fail('This recording no longer exists.', 404);
+  const slot = [row.recipe_id, row.scene_id, row.language] as const;
+  const standDown = db`update voice_recordings set is_active = false where recipe_id = ${slot[0]} and scene_id = ${slot[1]} and language = ${slot[2]} and is_active`;
+
+  switch (action) {
+    case 'ready': {
+      if (row.status !== 'draft' && row.status !== 'ready') return fail('Only a draft can be marked as ready.', 409);
+      await db`update voice_recordings set status = ${body.ready === true ? 'ready' : 'draft'}, updated_at = now() where id = ${id}`;
+      break;
+    }
+    case 'unpublish': {
+      await db`update voice_recordings set status = 'ready', updated_at = now() where id = ${id} and status = 'published'`;
+      break;
+    }
+    case 'restore': {
+      await db.transaction([
+        standDown,
+        db`update voice_recordings set is_active = true, status = case when status = 'archived' then 'ready' else status end, updated_at = now() where id = ${id}`,
+      ]);
+      break;
+    }
+    case 'edit': {
+      const edits = readEdits(body.edits, row.seconds);
+      if (edits === undefined) return fail('The trim is outside the recording.');
+      const value = edits && JSON.stringify(edits);
+      if (row.status === 'draft' || row.status === 'ready') await db`update voice_recordings set edits = ${value}::jsonb, updated_at = now() where id = ${id}`;
+      else {
+        // What visitors hear only changes by publishing, so a live recording gets a new draft of the same file.
+        await db.transaction([
+          standDown,
+          db`insert into voice_recordings
+               (recipe_id, scene_id, recipe_step_id, ingredient_id, recording_type, language, title, script, storage_path, mime_type, duration_seconds, file_size_bytes, edits, version)
+             select recipe_id, scene_id, recipe_step_id, ingredient_id, recording_type, language, title, script, storage_path, mime_type, duration_seconds, file_size_bytes, ${value}::jsonb,
+               (select max(version) + 1 from voice_recordings where recipe_id = ${slot[0]} and scene_id = ${slot[1]} and language = ${slot[2]})
+             from voice_recordings where id = ${id}`,
+        ]);
+      }
+      break;
+    }
+    case 'delete': {
+      if (row.status === 'published') return fail('This recording is live. Take it offline first.', 409);
+      await db.transaction([
+        db`delete from voice_recordings where id = ${id} and status <> 'published'`,
+        db`delete from voice_files f where path = ${row.storage_path} and not exists (select 1 from voice_recordings r where r.storage_path = f.path)`,
+        db`update voice_recordings set is_active = true where id = (
+             select id from voice_recordings where recipe_id = ${slot[0]} and scene_id = ${slot[1]} and language = ${slot[2]} order by status = 'published' desc, version desc limit 1)
+           and not exists (select 1 from voice_recordings where recipe_id = ${slot[0]} and scene_id = ${slot[1]} and language = ${slot[2]} and is_active)`,
+      ]);
+      break;
+    }
+    default:
+      return fail('Unknown action.');
+  }
+  return overview(db);
+}
+
+export function OPTIONS() {
+  return preflight();
+}
+
+async function guarded(run: (db: Sql) => Promise<Response>): Promise<Response> {
+  if (!sql) return fail('DATABASE_URL is not configured on the server.', 503);
+  try {
+    return await run(sql);
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code === '42P01') return fail('The voice tables do not exist yet. Run "npm run migrate" in backend/.', 503);
+    if (code === '23505') return fail('Somebody saved this scene at the same moment. Try again.', 409);
+    console.error(error);
+    return fail('The server had a problem. Nothing was changed.', 500);
+  }
+}
+
+export function GET(request: Request): Promise<Response> {
+  return guarded(async (db) => (isAdmin(request) ? overview(db) : fail('Please sign in.', 401)));
+}
+
+/** JSON is an action, form data is a recording. Signing in is the only action open to everybody. */
+export function POST(request: Request): Promise<Response> {
+  return guarded(async (db) => {
+    if (request.headers.get('content-type')?.startsWith('multipart/form-data')) {
+      return isAdmin(request) ? upload(db, request) : fail('Please sign in.', 401);
+    }
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') return fail('Body must be JSON.');
+    if (body.action === 'login') {
+      if (!studioPassword()) return fail('Set STUDIO_PASSWORD (12 characters or more) on the server first.', 503);
+      if (await overLimit(request, SIGN_INS_PER_MINUTE, 'studio:')) return fail('Too many tries. Wait a minute.', 429);
+      const token = signIn(body.password);
+      return token ? json({ token }, 200, { 'Cache-Control': 'no-store' }) : fail('That password is not right.', 401);
+    }
+    return isAdmin(request) ? act(db, body) : fail('Please sign in.', 401);
+  });
+}

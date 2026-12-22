@@ -7,17 +7,22 @@ import { useRecipe, useRecipes } from '@/data/recipes';
 import { scaleAmount } from '@/data/scaleAmount';
 import { stepMinutes } from '@/data/stepDuration';
 import type { Recipe, Station } from '@/data/types';
-import { getARClip, LUCA_AVATAR } from '@/hologram/config';
+import { hasFilmedVoice, LUCA_AVATAR } from '@/hologram/config';
+import { API_URL } from '@/runtime/environment';
 import { answerQuestion, type ChefTurn } from '@/services/chefService';
 import { canListen, listen } from '@/services/voice';
 import { usePro } from '@/state/ProContext';
 import { isAskChefLimitReached, recordAskChefQuestion } from '@/state/proAccess';
 import { pauseTimer, resetTimer, startTimer, timerKey, useTimer } from '@/state/timers';
 import { useProRecipeGate } from '@/state/useProRecipeGate';
+import { playTake, stopVoice, unlockVoice } from '@/voice/player';
+import { extraScenes, ingredientScene, LANGUAGES, voiceSource, type Language, type Take } from '@/voice/scenes';
+import { getLanguage, setLanguage } from '@/voice/session';
+import { useNarration, useRecordings } from '@/voice/useNarration';
 
 import { ASSETS } from './assets';
 import { interpret, MAX_SERVINGS, type AssistantAction } from './assistant';
-import { silenceLuca, unlockLuca, type ChefChoice, type ChefCue } from './Chef';
+import { muteLuca, silenceLuca, unlockLuca, type ChefChoice, type ChefCue } from './Chef';
 import { canSpeak, chime, hush, speak } from './speech.web';
 import Stage, { type Mode, type Playback, type StageHandle } from './Stage';
 import { findStation, STATIONS, stepText } from './stations';
@@ -166,7 +171,7 @@ export default function WebAR({ recipeId }: { recipeId: string }) {
 }
 
 function Experience({ station, recipe }: { station: Station; recipe: Recipe }) {
-  const params = useLocalSearchParams<{ mode?: string; step?: string; people?: string }>();
+  const params = useLocalSearchParams<{ mode?: string; step?: string; people?: string; preview?: string }>();
   const view: Mode | 'landing' = params.mode === 'cook' || params.mode === 'explore' || params.mode === 'practice' ? params.mode : 'landing';
   const mode: Mode = view === 'landing' ? 'explore' : view;
   const { isPro } = usePro();
@@ -204,9 +209,33 @@ function Experience({ station, recipe }: { station: Station; recipe: Recipe }) {
     detectAR().then(setSupport);
     return () => {
       hush();
+      stopVoice();
       silenceLuca();
     };
   }, []);
+
+  /** Everything said outside the running order goes through these two, so only one voice is ever heard. */
+  const say = useCallback(
+    (line: string) => {
+      stopVoice();
+      muteLuca();
+      speak(line, onSpeaking);
+    },
+    [onSpeaking],
+  );
+  const playOne = useCallback(
+    (recording: Take) => {
+      muteLuca();
+      playTake(recording, { onStart: () => onSpeaking(true), onEnd: () => onSpeaking(false), onError: () => onSpeaking(false) });
+    },
+    [onSpeaking],
+  );
+  const quiet = () => {
+    hush();
+    stopVoice();
+    muteLuca();
+    onSpeaking(false);
+  };
 
   const go = useCallback(
     (next: Mode | 'landing') => {
@@ -221,21 +250,39 @@ function Experience({ station, recipe }: { station: Station; recipe: Recipe }) {
   // ---------------------------------------------------------------- what Luca says and does
   const scene = station.steps[step];
   const text = stepText(recipe, scene);
-  /** His own recording exists for this scene, and it is the first scene of that recipe step. */
-  const recorded =
-    chef === 'luca' &&
-    !LUCA_AVATAR.model &&
-    station.steps.findIndex((item) => item.recipeStep === scene.recipeStep) === step &&
-    getARClip(recipe.id, scene.recipeStep + 1) !== getARClip(undefined, 0);
   const inAR = !!session;
   const ready = progress.loaded >= progress.total;
   const canRun = !inAR || placed;
 
+  // Whose voice: Luca's studio recording, then the sound of his filmed clip, then the browser's reading voice.
+  const recordings = useRecordings(recipe.id, !!params.preview);
+  const greeting = mode === 'explore' && welcome > 0;
+  const last = step === station.steps.length - 1;
+  const narration = useNarration({
+    recordings,
+    // His goodbye follows the last scene, but only in the same voice as that scene.
+    scenes: view === 'cook' ? (last && recordings.find(scene.id) ? [scene.id, 'conclusion'] : [scene.id]) : greeting ? ['welcome'] : [],
+    next: view === 'cook' ? station.steps[step + 1]?.id : station.steps[0].id,
+    on: voice && (view === 'cook' ? canRun : greeting),
+    take: view === 'cook' ? take : welcome,
+    paused: view === 'cook' && status === 'paused',
+    onSpeaking,
+  });
+  const source = voiceSource({
+    loading: recordings.loading,
+    takes: narration.takes,
+    failed: narration.failed,
+    // Filmed sound belongs to the filmed Luca: a 3D avatar has none.
+    recorded: chef === 'luca' && !LUCA_AVATAR.model && (mode === 'explore' || hasFilmedVoice(recipe.id, scene.id)),
+  });
+  const saidIt = source === 'mine' && narration.finished;
+
   const cue: ChefCue = {
     recipeId: recipe.id,
-    clip: mode === 'cook' ? scene.recipeStep + 1 : welcome > 0 && mode === 'explore' ? 0 : 99,
-    take: mode === 'cook' ? take : welcome,
-    voice: voice && (mode === 'cook' ? recorded : mode === 'explore'),
+    clip: saidIt ? 99 : mode === 'cook' ? scene.recipeStep + 1 : greeting ? 0 : 99,
+    // Counts up as well when his filmed sound takes over, so that clip starts from its first word.
+    take: (mode === 'cook' ? take : welcome) * 2 + (source === 'clip' ? 1 : 0),
+    voice: voice && source === 'clip' && mode !== 'practice',
     playing: mode !== 'cook' || status !== 'paused',
   };
 
@@ -250,16 +297,16 @@ function Experience({ station, recipe }: { station: Station; recipe: Recipe }) {
 
   // The browser's voice reads only what Luca has not recorded.
   useEffect(() => {
-    if (view !== 'cook' || !voice || !canRun) return hush();
-    if (recorded) hush();
-    else speak([scene.intro, text].filter(Boolean).join(' '), onSpeaking);
+    if (view !== 'cook' || !voice || !canRun || source !== 'speech') return hush();
+    speak([scene.intro, text].filter(Boolean).join(' '), onSpeaking);
     return hush;
     // `take` makes Replay speak again.
-  }, [view, voice, recorded, scene, text, take, canRun, onSpeaking]);
+  }, [view, voice, source, scene, text, take, canRun, onSpeaking]);
 
   const goStep = useCallback(
     (next: number) => {
       const index = Math.min(station.steps.length - 1, Math.max(0, next));
+      unlockVoice();
       playback.current.time = 0;
       setStep(index);
       setTake((value) => value + 1);
@@ -272,6 +319,7 @@ function Experience({ station, recipe }: { station: Station; recipe: Recipe }) {
   const replay = () => goStep(step);
 
   const startCooking = () => {
+    unlockVoice();
     unlockLuca(recipe.id, scene.recipeStep + 1);
     go('cook');
     goStep(step);
@@ -353,6 +401,8 @@ function Experience({ station, recipe }: { station: Station; recipe: Recipe }) {
     }
     return out;
   }, [station, amounts]);
+  /** Recorded extras that belong to no scene: tips, common mistakes, substitutions. */
+  const advice = extraScenes(recipe).filter((item) => (item.type === 'cooking_tip' || item.type === 'substitution') && recordings.find(item.id));
   const chosen = selected ? station.objects.find((object) => object.id === selected) : undefined;
   const chosenIngredient = chosen?.ingredient ? recipe.ingredients.find((item) => item.name === chosen.ingredient) : undefined;
   const select = useCallback(
@@ -385,7 +435,11 @@ function Experience({ station, recipe }: { station: Station; recipe: Recipe }) {
       Object.assign(playback.current, { done: next, time: 0 });
       setDone(next);
       setFeedback({ good: true, text: task.praise });
-      if (voice) speak(task.praise, onSpeaking);
+      if (voice) {
+        const cheer = recordings.find(`encouragement-${((next - 1) % 3) + 1}`);
+        if (cheer) playOne(cheer);
+        else say(task.praise);
+      }
       if (next === tasks.length) {
         const all = [...new Set([...readBadges(), recipe.id])];
         try {
@@ -396,7 +450,7 @@ function Experience({ station, recipe }: { station: Station; recipe: Recipe }) {
         setBadges(all);
       }
     },
-    [tasks, station, recipe.id, voice, onSpeaking],
+    [tasks, station, recipe.id, voice, recordings, say, playOne],
   );
   const onStepEnd = useCallback(() => {
     if (playback.current.mode === 'cook') setStatus('ended');
@@ -471,11 +525,11 @@ function Experience({ station, recipe }: { station: Station; recipe: Recipe }) {
     }
     setChat((turns) => [...turns, { role: 'assistant', content: reply }]);
     // A step change is already spoken, by Luca or the narrator.
-    if (voice && command?.action?.type !== 'step' && command?.action?.type !== 'replay') speak(reply, onSpeaking);
+    if (voice && command?.action?.type !== 'step' && command?.action?.type !== 'replay') say(reply);
   };
   const toggleMic = async () => {
     if (listening) return stopListening.current?.();
-    hush();
+    quiet();
     setListening(true);
     stopListening.current = await listen({
       onResult: (heard, final) => {
@@ -576,11 +630,13 @@ function Experience({ station, recipe }: { station: Station; recipe: Recipe }) {
           onServings={setServings}
           onStart={startCooking}
           onExplore={() => {
+            unlockVoice();
             unlockLuca(recipe.id, 0);
             setWelcome((value) => value + 1);
             go('explore');
           }}
           onHear={() => {
+            unlockVoice();
             unlockLuca(recipe.id, 0);
             setWelcome((value) => value + 1);
           }}
@@ -608,6 +664,7 @@ function Experience({ station, recipe }: { station: Station; recipe: Recipe }) {
           <div className="webar-floats">
             <TimerChip id={stepTimer} label={scene.title} />
             <TimerChip id={askTimer} />
+            {recordings.preview ? <p className="webar-pill">Studio preview, with your unpublished recordings</p> : null}
             {!works3D ? null : !ready ? (
               <p className="webar-pill" role="status">
                 Setting the counter… {Math.round((100 * progress.loaded) / Math.max(1, progress.total))}%
@@ -633,8 +690,9 @@ function Experience({ station, recipe }: { station: Station; recipe: Recipe }) {
                 <h2>Settings</h2>
                 <label className="webar-row">
                   <span>Voice{canSpeak ? '' : ' (Luca’s recordings only)'}</span>
-                  <input type="checkbox" role="switch" checked={voice} onChange={(event) => setVoice(event.target.checked)} />
+                  <input type="checkbox" role="switch" checked={voice} onChange={(event) => { if (!event.target.checked) quiet(); setVoice(event.target.checked); }} />
                 </label>
+                {API_URL ? <LanguageRow /> : null}
                 <label className="webar-row">
                   <span>Ingredient labels</span>
                   <input type="checkbox" role="switch" checked={showLabels} onChange={(event) => setShowLabels(event.target.checked)} />
@@ -734,8 +792,15 @@ function Experience({ station, recipe }: { station: Station; recipe: Recipe }) {
                       <button type="button" onClick={() => setSelected(null)}>
                         <Icon name="chevron-back" size={18} /> All
                       </button>
-                      {chosenIngredient?.chefTip && canSpeak ? (
-                        <button type="button" onClick={() => speak(chosenIngredient.chefTip!, onSpeaking)}>
+                      {chosenIngredient && (recordings.find(ingredientScene(chosenIngredient.name)) || (chosenIngredient.chefTip && canSpeak)) ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            unlockVoice();
+                            const mine = recordings.find(ingredientScene(chosenIngredient.name));
+                            if (mine) playOne(mine);
+                            else say(chosenIngredient.chefTip!);
+                          }}>
                           <Icon name="volume-high-outline" size={18} /> Listen
                         </button>
                       ) : null}
@@ -763,6 +828,15 @@ function Experience({ station, recipe }: { station: Station; recipe: Recipe }) {
                         );
                       })}
                     </ul>
+                    {advice.length ? (
+                      <div className="webar-chips" role="group" aria-label="Luca’s advice">
+                        {advice.map((item) => (
+                          <button key={item.id} type="button" onClick={() => { unlockVoice(); playOne(recordings.find(item.id)!); }}>
+                            <Icon name="volume-high-outline" size={16} /> {item.title}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
                   </>
                 )}
               </section>
@@ -796,7 +870,7 @@ function Experience({ station, recipe }: { station: Station; recipe: Recipe }) {
                     <Icon name="refresh" size={20} />
                   </button>
                   {status === 'ended' ? null : (
-                    <button type="button" aria-label={status === 'paused' ? 'Play' : 'Pause'} onClick={() => { if (status === 'playing') hush(); setStatus(status === 'paused' ? 'playing' : 'paused'); }}>
+                    <button type="button" aria-label={status === 'paused' ? 'Play' : 'Pause'} onClick={() => { if (status === 'playing') hush(); else unlockVoice(); setStatus(status === 'paused' ? 'playing' : 'paused'); }}>
                       <Icon name={status === 'paused' ? 'play' : 'pause'} size={20} />
                     </button>
                   )}
@@ -863,6 +937,29 @@ function Experience({ station, recipe }: { station: Station; recipe: Recipe }) {
         </>
       )}
     </main>
+  );
+}
+
+function LanguageRow() {
+  const [value, setValue] = useState(getLanguage);
+  return (
+    <label className="webar-row">
+      <span>
+        Luca speaks<small>English where he has not recorded yours</small>
+      </span>
+      <select
+        value={value}
+        onChange={(event) => {
+          setValue(event.target.value as Language);
+          setLanguage(event.target.value as Language);
+        }}>
+        {LANGUAGES.map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.name}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

@@ -12,6 +12,8 @@ export type Ingredient = {
 };
 
 export type RecipeStep = {
+  /** Optional fixed name for Luca's recording of this step. Without one it is made from the title, so set it before renaming a recorded step. */
+  id?: string;
   title: string;
   instruction: string;
   /** Timer length. When absent, the app reads a duration from the instruction text. */

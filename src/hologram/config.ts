@@ -236,6 +236,18 @@ export function getARClip(recipeId: string | undefined, stepNumber: number): num
   return (recipeId ? AR_CLIPS[recipeId]?.[stepNumber] : undefined) ?? AR_IDLE;
 }
 
+/**
+ * WebAR scenes in which Luca's filmed clip is heard. A clip covers a whole recipe step, so of two scenes that share
+ * one step only the scene named here plays its sound. Keys are scene ids from src/webar/stations/.
+ */
+const FILMED_SCENES: Record<string, readonly string[]> = {
+  'spaghetti-alla-carbonara': ['prepare', 'cut-guanciale', 'mix-eggs', 'cook-pasta', 'emulsify'],
+};
+
+export function hasFilmedVoice(recipeId: string, sceneId: string): boolean {
+  return FILMED_SCENES[recipeId]?.includes(sceneId) ?? false;
+}
+
 /** Close-up how-to videos for the Step-by-Step page (1-based steps), square. Not holograms: they play in a normal player. */
 export const STEP_VIDEOS: Record<string, Record<number, { source: number; label: string }>> = {
   'spaghetti-alla-carbonara': {

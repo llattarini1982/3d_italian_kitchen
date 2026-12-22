@@ -15,6 +15,8 @@ import {
 
 import type { StationClip } from '@/data/types';
 import { AR_CLIP, getARClip, LUCA_AVATAR } from '@/hologram/config';
+import { createFace } from '@/voice/face';
+import { voiceLevel } from '@/voice/player';
 
 import { STAND_IN_CHEF } from './assets';
 import { loadModel } from './models';
@@ -82,6 +84,11 @@ export function unlockLuca(recipeId: string, clip: number) {
   video.src = Asset.fromModule(getARClip(recipeId, clip)).uri;
   video.muted = false;
   video.play().catch(() => undefined);
+}
+
+/** Lets his clip go on without its sound, because another voice is about to speak. */
+export function muteLuca() {
+  if (player) player.muted = true;
 }
 
 export function silenceLuca() {
@@ -194,40 +201,28 @@ function RiggedChef({ url, height, clip, speaking }: { url: string; height: numb
     if (!rig) return null;
     const mixer = new AnimationMixer(rig.scene);
     const actions = new Map<string, AnimationAction>(rig.animations.map((item) => [item.name.toLowerCase(), mixer.clipAction(item)]));
-    const morphs: { mesh: Mesh; blink: number[]; mouth: number[]; smile: number[] }[] = [];
     rig.scene.traverse((object) => {
       if (!(object instanceof Mesh)) return;
       object.castShadow = true;
       object.frustumCulled = false; // Posed outside its rest bounds.
-      const names = Object.entries(object.morphTargetDictionary ?? {}) as [string, number][];
-      if (!names.length) return;
-      // Matches this rig, ARKit (eyeBlinkLeft, jawOpen) and Oculus/Ready Player Me (viseme_aa) names.
-      const find = (pattern: RegExp) => names.filter(([name]) => pattern.test(name)).map(([, index]) => index);
-      morphs.push({ mesh: object, blink: find(/blink/i), mouth: find(/mouthOpen|jawOpen|viseme_aa/i), smile: find(/^(mouth)?smile/i) });
     });
-    return { mixer, actions, morphs };
+    return { mixer, actions, face: createFace(rig.scene) };
   }, [rig]);
   useEffect(() => () => void parts?.mixer.stopAllAction(), [parts]);
 
   const current = useRef('');
   useFrame(({ clock }, delta) => {
     if (!parts) return;
-    const wanted = [clip.current, speaking.current ? 'talk' : 'idle', 'idle'].find((name) => parts.actions.has(name));
+    // Cooking movements go on while he talks. Only when his hands are free does he gesture.
+    const cooking = clip.current === 'idle' && speaking.current ? 'talk' : clip.current;
+    const wanted = [cooking, speaking.current ? 'talk' : 'idle', 'idle'].find((name) => parts.actions.has(name));
     if (wanted && wanted !== current.current) {
       parts.actions.get(current.current)?.fadeOut(0.4);
       parts.actions.get(wanted)!.reset().fadeIn(current.current ? 0.4 : 0).play();
       current.current = wanted;
     }
     parts.mixer.update(Math.min(delta, 0.1));
-    const t = clock.getElapsedTime();
-    const blink = Math.max(0, 1 - Math.abs((t % 3.7) - 0.12) / 0.09);
-    const mouth = speaking.current ? Math.max(0, 0.35 + 0.35 * Math.sin(t * 17) + 0.3 * Math.sin(t * 7.3)) : 0;
-    for (const { mesh, blink: b, mouth: m, smile } of parts.morphs) {
-      const values = mesh.morphTargetInfluences!;
-      b.forEach((index) => (values[index] = blink));
-      m.forEach((index) => (values[index] = mouth));
-      smile.forEach((index) => (values[index] = 0.45));
-    }
+    parts.face(clock.getElapsedTime(), Math.min(delta, 0.1), speaking.current, voiceLevel());
   });
 
   if (!rig) return null;

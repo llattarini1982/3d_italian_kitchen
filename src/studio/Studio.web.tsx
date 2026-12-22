@@ -1,0 +1,326 @@
+import { Ionicons } from '@expo/vector-icons';
+import { Asset } from 'expo-asset';
+import { router, type Href } from 'expo-router';
+import { useEffect, useMemo, useState, useSyncExternalStore, type ComponentProps, type FormEvent, type ReactNode } from 'react';
+
+import { useRecipes } from '@/data/recipes';
+import type { Recipe } from '@/data/types';
+import { API_URL } from '@/runtime/environment';
+import { playTake, stopVoice, unlockVoice } from '@/voice/player.web';
+import { LANGUAGES, type VoiceScene } from '@/voice/scenes';
+import { getLanguage, onLanguage, setLanguage } from '@/voice/session';
+
+import { act, refresh, signIn, signOut, useStudio, type Recording, type StudioData } from './api';
+import Booth from './Booth.web';
+import { draftSlots } from './drafts';
+import { clock, day, heardSeconds, previewPath, progressOf, size, slotOf, takesOf, type Progress } from './progress';
+import './studio.css';
+
+export type IconName = ComponentProps<typeof Ionicons>['name'];
+export function Icon({ name, size: px = 20 }: { name: IconName; size?: number }) {
+  return <Ionicons name={name} size={px} color="currentColor" aria-hidden />;
+}
+
+export const photoOf = (recipe: Recipe) => (typeof recipe.image === 'number' ? Asset.fromModule(recipe.image).uri : recipe.image);
+const PORTRAIT = Asset.fromModule(require('../../assets/images/kitchen/luca-portrait.jpg')).uri;
+const LETTERING = Asset.fromModule(require('../../assets/images/kitchen/sign-letters.png')).uri;
+
+export const useStudioLanguage = () => useSyncExternalStore(onLanguage, getLanguage, getLanguage);
+
+export function LanguageTabs({ disabled }: { disabled?: boolean }) {
+  const language = useStudioLanguage();
+  return (
+    <div className="studio-tabs" role="group" aria-label="Recording language">
+      {LANGUAGES.map((item) => (
+        <button key={item.id} type="button" aria-pressed={item.id === language} disabled={disabled} onClick={() => setLanguage(item.id)}>
+          {item.name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Opens the kitchen as visitors will see it, with the unpublished recordings. The tap also lets the sound start. */
+export function openPreview(recipe: Recipe, scene?: VoiceScene) {
+  unlockVoice();
+  router.push(previewPath(recipe, scene) as Href);
+}
+
+export function StatusChip({ active, live, waiting }: { active?: Recording; live?: Recording; waiting?: boolean }) {
+  if (waiting) return <span className="studio-chip is-waiting">Not saved yet</span>;
+  if (!active) return <span className="studio-chip">Missing</span>;
+  if (active.status === 'published') return <span className="studio-chip is-live">Live</span>;
+  const name = active.status === 'ready' ? 'Ready' : 'Draft';
+  return <span className={`studio-chip is-${active.status}`}>{live ? `${name}, older one live` : name}</span>;
+}
+
+/** Runs a studio action and shows what went wrong in plain words. */
+export function useAction() {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const run = async (work: () => Promise<unknown>) => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await work();
+      return true;
+    } catch (error) {
+      setProblem((error as Error).message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, problem, run };
+}
+
+export default function Studio({ recipeId, sceneId }: { recipeId?: string; sceneId?: string }) {
+  const { signedIn, data, problem } = useStudio();
+  const recipes = useRecipes();
+  useEffect(() => {
+    if (signedIn) void refresh();
+  }, [signedIn]);
+
+  if (!API_URL) {
+    return (
+      <Page>
+        <section className="studio-gate">
+          <h1>Chef Studio needs its kitchen</h1>
+          <p>The website does not know the address of your server yet. Set EXPO_PUBLIC_API_URL, as explained in docs/studio/README.md.</p>
+        </section>
+      </Page>
+    );
+  }
+  if (!signedIn) return <Page><SignIn /></Page>;
+  if (!data) {
+    return (
+      <Page>
+        <section className="studio-gate" role="status">
+          <h1>{problem ? 'The studio could not open' : 'Un momento…'}</h1>
+          {problem ? <p>{problem}</p> : null}
+          {problem ? <button type="button" className="studio-main" onClick={() => void refresh()}>Try again</button> : null}
+        </section>
+      </Page>
+    );
+  }
+  const recipe = recipes.find((item) => item.id === recipeId);
+  if (recipeId && !recipe) return <Page><section className="studio-gate"><h1>No such recipe</h1><button type="button" className="studio-main" onClick={() => router.replace('/studio' as Href)}>All recipes</button></section></Page>;
+  if (recipe && sceneId) return <Page plain><Booth recipe={recipe} sceneId={sceneId} data={data} /></Page>;
+  return <Page>{recipe ? <RecipePage recipe={recipe} data={data} /> : <Dashboard recipes={recipes} data={data} />}</Page>;
+}
+
+function Page({ children, plain }: { children: ReactNode; plain?: boolean }) {
+  return <main className={`studio ${plain ? 'is-booth' : ''}`}>{children}</main>;
+}
+
+function SignIn() {
+  const [password, setPassword] = useState('');
+  const { busy, problem, run } = useAction();
+  return (
+    <section className="studio-gate">
+      <span className="studio-lettering" style={{ maskImage: `url(${LETTERING})`, WebkitMaskImage: `url(${LETTERING})` }} role="img" aria-label="The Sound of Love, cooking with Luca" />
+      <img className="studio-portrait" src={PORTRAIT} alt="Luca" />
+      <h1>Chef Studio</h1>
+      <p>Your voice, for every recipe.</p>
+      <form
+        onSubmit={(event: FormEvent) => {
+          event.preventDefault();
+          void run(() => signIn(password));
+        }}>
+        {/* Lets password managers file it under a name. */}
+        <input type="text" name="username" autoComplete="username" value="chef" readOnly hidden />
+        <label htmlFor="studio-password">Password</label>
+        <input id="studio-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+        {problem ? <p className="studio-problem" role="alert">{problem}</p> : null}
+        <button type="submit" className="studio-main" disabled={busy || !password}>{busy ? 'Opening…' : 'Open the studio'}</button>
+      </form>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------- all recipes
+const FILTERS = {
+  all: ['All recipes', () => true],
+  new: ['Not started', (p) => p.recorded === 0],
+  going: ['In progress', (p) => p.recorded > 0 && p.missing.length > 0],
+  complete: ['Completed', (p) => !p.missing.length],
+  live: ['Published', (p) => p.live === p.core.length],
+  missing: ['Missing recordings', (p) => p.missing.length > 0],
+} satisfies Record<string, [string, (progress: Progress) => boolean]>;
+
+function useWaiting(data: StudioData) {
+  const [waiting, setWaiting] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    draftSlots().then(setWaiting, () => undefined);
+  }, [data]);
+  return waiting;
+}
+
+function Dashboard({ recipes, data }: { recipes: Recipe[]; data: StudioData }) {
+  const language = useStudioLanguage();
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<keyof typeof FILTERS>('all');
+  const waiting = useWaiting(data);
+  const all = useMemo(() => recipes.map((recipe) => ({ recipe, progress: progressOf(recipe, language, data) })), [recipes, language, data]);
+  const shown = all.filter(({ recipe, progress }) => FILTERS[filter][1](progress) && recipe.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const total = (pick: (progress: Progress) => number) => all.reduce((sum, { progress }) => sum + pick(progress), 0);
+  const facts: [string, string | number][] = [
+    ['Recipes', recipes.length],
+    ['Recordings', total((p) => p.recorded + p.extrasRecorded)],
+    ['Missing', total((p) => p.missing.length)],
+    ['Completed recipes', total((p) => (p.missing.length ? 0 : 1))],
+    ['Recorded time', clock(total((p) => p.seconds))],
+    ['Storage, all languages', size(data.storageBytes)],
+  ];
+  return (
+    <>
+      <header className="studio-head">
+        <img className="studio-portrait is-small" src={PORTRAIT} alt="" />
+        <div>
+          <p>The Sound of Love</p>
+          <h1>Chef Studio</h1>
+        </div>
+        <button type="button" className="studio-round" aria-label="Sign out" onClick={signOut}><Icon name="log-out-outline" /></button>
+      </header>
+      <LanguageTabs />
+      <dl className="studio-facts">
+        {facts.map(([name, value]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="studio-find">
+        <input type="search" placeholder="Find a recipe" aria-label="Find a recipe" value={search} onChange={(event) => setSearch(event.target.value)} />
+        <div className="studio-filters" role="group" aria-label="Show">
+          {(Object.keys(FILTERS) as (keyof typeof FILTERS)[]).map((key) => (
+            <button key={key} type="button" aria-pressed={key === filter} onClick={() => setFilter(key)}>{FILTERS[key][0]}</button>
+          ))}
+        </div>
+      </div>
+      {shown.length ? null : <p className="studio-empty">No recipe matches. Change the search or choose All recipes.</p>}
+      <ul className="studio-cards">
+        {shown.map(({ recipe, progress }) => {
+          const next = progress.missing[0];
+          const unsaved = [...waiting].filter((slot) => slot.startsWith(`${recipe.id}|`)).length;
+          const status = progress.live === progress.core.length ? 'Published' : progress.live ? `${progress.live} of ${progress.core.length} published` : progress.recorded ? 'Draft' : 'Not started';
+          return (
+            <li key={recipe.id} className="studio-card">
+              <button type="button" className="studio-cover" onClick={() => router.push(`/studio/voice/${recipe.id}` as Href)}>
+                <img src={photoOf(recipe)} alt="" loading="lazy" />
+                <h2>{recipe.name}</h2>
+                <span className={`studio-chip ${progress.live === progress.core.length ? 'is-live' : progress.recorded ? 'is-draft' : ''}`}>{status}</span>
+              </button>
+              <Bar percent={progress.percent} />
+              <p>
+                {progress.recorded} of {progress.core.length} recorded{progress.missing.length ? `, ${progress.missing.length} missing` : ''}. {progress.cooking} cooking scenes.
+              </p>
+              <p className="studio-quiet">
+                {progress.languages.length ? `In ${progress.languages.map((item) => item.name).join(' and ')}. ` : ''}
+                {progress.updated ? `Updated ${day(progress.updated)}.` : 'Nothing recorded yet.'}
+              </p>
+              {unsaved ? <p className="studio-note">{unsaved === 1 ? 'One recording is' : `${unsaved} recordings are`} waiting on this device, not saved yet.</p> : null}
+              <div className="studio-row">
+                <button type="button" className="studio-main" onClick={() => router.push((next ? `/studio/voice/${recipe.id}/${next.id}` : `/studio/voice/${recipe.id}`) as Href)}>
+                  <Icon name="mic" size={18} /> {next ? (progress.recorded ? 'Continue recording' : 'Start recording') : 'See recordings'}
+                </button>
+                <button type="button" className="studio-second" onClick={() => openPreview(recipe)}><Icon name="eye-outline" size={18} /> Preview</button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
+function Bar({ percent }: { percent: number }) {
+  return (
+    <div className="studio-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label="Recorded">
+      <span style={{ width: `${percent}%` }} />
+      <b>{percent}%</b>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- one recipe
+function RecipePage({ recipe, data }: { recipe: Recipe; data: StudioData }) {
+  const language = useStudioLanguage();
+  const progress = progressOf(recipe, language, data);
+  const waiting = useWaiting(data);
+  const { busy, problem, run } = useAction();
+  const [playing, setPlaying] = useState<string | null>(null);
+  useEffect(() => stopVoice, []);
+
+  const play = (take: Recording) => {
+    if (playing === take.id) {
+      stopVoice();
+      return setPlaying(null);
+    }
+    unlockVoice();
+    setPlaying(take.id);
+    const over = () => setPlaying((now) => (now === take.id ? null : now));
+    playTake({ ...take, preview: true }, { onEnd: over, onError: over });
+  };
+  const { ready } = progress;
+  const publishAll = () => {
+    if (!confirm(`Publish ${ready.length} ${ready.length === 1 ? 'recording' : 'recordings'} of ${recipe.name}?\n\n${ready.map((item) => item.title).join('\n')}\n\nEverybody who cooks this recipe will hear them.`)) return;
+    void run(() => act({ action: 'publish', ids: ready.map((item) => item.id) }));
+  };
+
+  const groups: [string, VoiceScene[]][] = [
+    ['Welcome', progress.core.slice(0, 1)],
+    ['Cooking steps', progress.core.slice(1, -1)],
+    ['Goodbye', progress.core.slice(-1)],
+    ['Ingredients', progress.extras.filter((scene) => scene.type === 'ingredient')],
+    ['Tips and encouragement', progress.extras.filter((scene) => scene.type !== 'ingredient')],
+  ];
+  return (
+    <>
+      <header className="studio-head">
+        <button type="button" className="studio-round" aria-label="All recipes" onClick={() => router.dismissTo('/studio' as Href)}><Icon name="chevron-back" size={22} /></button>
+        <div>
+          <p>Chef Studio</p>
+          <h1>{recipe.name}</h1>
+        </div>
+      </header>
+      <LanguageTabs />
+      <Bar percent={progress.percent} />
+      <div className="studio-row">
+        <button type="button" className="studio-main" disabled={busy || !ready.length} onClick={publishAll}>
+          <Icon name="cloud-upload-outline" size={18} /> {ready.length ? `Publish ${ready.length} ready` : 'Nothing ready to publish'}
+        </button>
+        <button type="button" className="studio-second" onClick={() => openPreview(recipe)}><Icon name="eye-outline" size={18} /> Preview</button>
+      </div>
+      {problem ? <p className="studio-problem" role="alert">{problem}</p> : null}
+      {groups.map(([name, scenes]) => (
+        <section key={name} className="studio-group">
+          <h2>{name}</h2>
+          <ul>
+            {scenes.map((scene) => {
+              const { active, live } = takesOf(data, recipe.id, scene.id, language);
+              const unsaved = waiting.has(slotOf(recipe.id, scene.id, language));
+              return (
+                <li key={scene.id}>
+                  {active ? (
+                    <button type="button" className="studio-round" aria-label={`${playing === active.id ? 'Stop' : 'Play'} ${scene.title}`} onClick={() => play(active)}>
+                      <Icon name={playing === active.id ? 'stop' : 'play'} size={18} />
+                    </button>
+                  ) : (
+                    <span className="studio-number" aria-hidden><Icon name="mic-outline" /></span>
+                  )}
+                  <button type="button" className="studio-scene" onClick={() => router.push(`/studio/voice/${recipe.id}/${scene.id}` as Href)}>
+                    <b>{scene.number ? `${scene.number}. ` : ''}{scene.title}</b>
+                    <span>{active ? `${clock(heardSeconds(active))}, ${day(active.createdAt)}` : 'Tap to record'}</span>
+                  </button>
+                  <StatusChip active={active} live={live} waiting={unsaved} />
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </>
+  );
+}

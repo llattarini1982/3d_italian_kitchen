@@ -1,0 +1,141 @@
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+
+import { API_URL } from '@/runtime/environment';
+
+import { pauseVoice, playTake, preloadTake, resumeVoice, stopVoice } from './player';
+import { pickTake, type Take } from './scenes';
+import { getLanguage, onLanguage, studioToken } from './session';
+
+/** Longer than this and the kitchen goes on with its other voices. */
+const PATIENCE = 4000;
+
+async function fetchTakes(recipeId: string, preview: boolean): Promise<Take[]> {
+  const giveUp = new AbortController();
+  const timer = setTimeout(() => giveUp.abort(), PATIENCE);
+  try {
+    const response = await fetch(`${API_URL}/api/voice?recipe=${encodeURIComponent(recipeId)}${preview ? '&preview=1' : ''}`, {
+      headers: preview ? { Authorization: `Bearer ${studioToken()}` } : undefined,
+      signal: giveUp.signal,
+    });
+    if (!response.ok) throw new Error(String(response.status));
+    const { takes } = (await response.json()) as { takes: Take[] };
+    return preview ? takes.map((take) => ({ ...take, preview })) : takes;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export type Recordings = {
+  loading: boolean;
+  /** Showing unpublished recordings. Only ever true after the server has accepted the studio sign-in. */
+  preview: boolean;
+  find: (sceneId: string) => Take | undefined;
+};
+
+/** Which scenes of a recipe Luca has recorded, in the visitor's language. Empty when offline or not set up. */
+export function useRecordings(recipeId: string | undefined, wantPreview = false): Recordings {
+  const language = useSyncExternalStore(onLanguage, getLanguage, getLanguage);
+  const [answer, setAnswer] = useState<{ key: string; takes: Take[]; preview: boolean } | null>(null);
+  const asking = wantPreview && !!studioToken();
+  const key = `${recipeId}:${asking}`;
+
+  useEffect(() => {
+    if (!API_URL || !recipeId) return;
+    let alive = true;
+    const done = (takes: Take[], preview: boolean) => alive && setAnswer({ key, takes, preview });
+    fetchTakes(recipeId, asking)
+      .then((takes) => done(takes, asking))
+      // A studio sign-in that has run out still gets what everybody gets.
+      .catch(() => (asking ? fetchTakes(recipeId, false).then((takes) => done(takes, false)) : Promise.reject()))
+      .catch(() => done([], false));
+    return () => {
+      alive = false;
+    };
+  }, [recipeId, asking, key]);
+
+  const known = answer?.key === key ? answer : null;
+  return useMemo(
+    () => ({
+      loading: !!API_URL && !!recipeId && !known,
+      preview: known?.preview ?? false,
+      find: (sceneId: string) => pickTake(known?.takes ?? [], sceneId, language),
+    }),
+    [known, language, recipeId],
+  );
+}
+
+/**
+ * Says the given scenes in Luca's recorded voice, one after the other, while `on`.
+ * `take` changes to say them again. Changing scenes, turning it off or leaving stops him at once.
+ */
+export function useNarration({
+  recordings,
+  scenes,
+  next,
+  on,
+  take,
+  paused = false,
+  onSpeaking,
+}: {
+  recordings: Recordings;
+  scenes: string[];
+  /** Scene to get ready while this one plays. */
+  next?: string;
+  on: boolean;
+  take: number;
+  paused?: boolean;
+  onSpeaking?: (speaking: boolean) => void;
+}) {
+  const wanted = scenes.join();
+  const queue = useMemo(() => (wanted ? wanted.split(',') : []).flatMap((id) => recordings.find(id) ?? []), [wanted, recordings]);
+  const key = `${take}:${queue.map((item) => item.path).join()}`;
+  const [ended, setEnded] = useState<{ key: string; failed: boolean } | null>(null);
+  const [speaking, setSpeaking] = useState(false);
+  const tell = useRef(onSpeaking);
+  useEffect(() => {
+    tell.current = onSpeaking;
+  }, [onSpeaking]);
+  const say = useCallback((value: boolean) => {
+    setSpeaking(value);
+    tell.current?.(value);
+  }, []);
+  const following = next ? recordings.find(next) : undefined;
+
+  useEffect(() => {
+    if (!on || !queue.length) return;
+    let started = false;
+    const play = (index: number) => {
+      if (index === queue.length) {
+        say(false);
+        return setEnded({ key, failed: false });
+      }
+      playTake(queue[index], {
+        onStart: () => {
+          started = true;
+          say(true);
+          preloadTake(queue[index + 1] ?? following);
+        },
+        onEnd: () => play(index + 1),
+        onError: () => {
+          say(false);
+          // Only when nothing was heard may another voice take over: never half of one and then the other.
+          setEnded({ key, failed: !started });
+        },
+      });
+    };
+    play(0);
+    return () => {
+      stopVoice();
+      say(false);
+    };
+  }, [on, queue, key, following, say]);
+
+  useEffect(() => {
+    if (!on) return;
+    if (paused) pauseVoice();
+    else resumeVoice();
+  }, [on, paused]);
+
+  const over = ended?.key === key ? ended : null;
+  return { takes: queue.length, failed: over?.failed ?? false, finished: !!over && !over.failed && !speaking, speaking };
+}

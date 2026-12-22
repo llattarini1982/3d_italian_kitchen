@@ -11,11 +11,20 @@ import type { ChefScreenRect } from '@/three/VideoHologram';
  * Native clips are blue on black: the screen blend turns black see-through, so Luca floats in the kitchen.
  * With no rect (a web clip that failed to key) it falls back to the middle of the screen.
  */
-export function HologramVideo({ clip, rect }: { clip: HologramClip; rect?: ChefScreenRect | null }) {
+export function HologramVideo({
+  clip,
+  rect,
+  silent = false,
+}: {
+  clip: HologramClip;
+  rect?: ChefScreenRect | null;
+  /** Never play the clip's own sound: Luca's separate recording is used instead. */
+  silent?: boolean;
+}) {
   // Luca says his welcome once with sound, then keeps looping silently while the user cooks.
   const player = useVideoPlayer(clip.source, (instance) => {
     instance.loop = false;
-    instance.muted = false;
+    instance.muted = silent;
     instance.play();
   });
   useEffect(() => {
