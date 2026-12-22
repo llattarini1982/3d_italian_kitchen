@@ -3,11 +3,12 @@ import { Asset } from 'expo-asset';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Color, DoubleSide, ShaderMaterial, SRGBColorSpace, VideoTexture, type Mesh } from 'three';
 
-import { CHROMA_KEY, HOLOGRAM_LOOK, type HologramClip } from '@/hologram/config';
+import { CHROMA_KEY, HOLOGRAM_LOOK, KITCHEN_CHEF, KITCHEN_FRAME, type HologramClip } from '@/hologram/config';
 
 export const videoHologramInScene = true;
 
-const HEIGHT = 1.9;
+/** Seconds to melt from one clip into the next. */
+const FADE = 0.4;
 
 const vertexShader = /* glsl */ `
   varying vec2 vUv;
@@ -20,6 +21,9 @@ const vertexShader = /* glsl */ `
 // Keys in chroma (CbCr) space so shadows and highlights on the screen are removed too.
 const fragmentShader = /* glsl */ `
   uniform sampler2D uMap;
+  uniform sampler2D uFrom;
+  uniform float uFade;
+  uniform float uPacked;
   uniform vec3 uKey;
   uniform vec3 uTint;
   uniform vec3 uRim;
@@ -36,7 +40,30 @@ const fragmentShader = /* glsl */ `
     return vec2((c.b - y) * 0.565, (c.r - y) * 0.713);
   }
 
+  // Picture in the top half, mask in the bottom half. Kept a pixel apart so they never bleed together.
+  vec4 packedClip(sampler2D map) {
+    float y = clamp(vUv.y, 0.004, 0.996) * 0.5;
+    return vec4(texture2D(map, vec2(vUv.x, y + 0.5)).rgb, smoothstep(0.1, 0.9, texture2D(map, vec2(vUv.x, y)).g));
+  }
+
   void main() {
+    if (uPacked > 0.5) {
+      vec4 to = packedClip(uMap);
+      vec4 from = packedClip(uFrom);
+      float shown = mix(from.a, to.a, uFade);
+      if (shown < 0.01) discard;
+      // Weight by the masks: a hidden pixel has no colour to give.
+      vec3 body = mix(from.rgb * from.a, to.rgb * to.a, uFade) / shown;
+      // Late sun from the window side, and shade where he stands close behind the worktop.
+      body *= mix(vec3(1.07, 1.02, 0.95), vec3(0.99, 0.98, 0.98), vUv.x) * mix(0.72, 1.0, smoothstep(0.26, 0.42, vUv.y));
+      float light = dot(body, vec3(0.299, 0.587, 0.114));
+      float lines = 0.5 + 0.5 * sin(vUv.y * 260.0 - uTime * 2.5);
+      vec3 ghost = (mix(uTint, uRim, light * 0.45) * (0.42 + light * 1.3) + uRim * shown * (1.0 - shown) * 2.0) * (0.86 + 0.14 * lines);
+      // Video pixels are already display colours, so they skip the colour-space step below.
+      gl_FragColor = vec4(mix(body, ghost, uHologram), shown * mix(1.0, 0.88 + 0.08 * lines, step(0.01, uHologram)));
+      return;
+    }
+
     vec3 color = texture2D(uMap, vUv).rgb;
     float alpha = smoothstep(uSimilarity, uSimilarity + uSmoothness, distance(chroma(color), chroma(uKey)));
     // Black-background clips: brightness is the mask, like the native screen blend.
@@ -59,8 +86,21 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
+type Playing = { video: HTMLVideoElement; texture: VideoTexture; uri: string };
+
+function release({ video, texture }: Playing) {
+  video.onloadeddata = video.onended = video.onerror = null;
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+  texture.dispose();
+}
+
+const uriOf = (source: number | string) => (typeof source === 'number' ? Asset.fromModule(source).uri : source);
+
 /**
- * Green-screen clip keyed in WebGL and stood up in the kitchen as a hologram.
+ * Luca, cut out of his clip and stood behind the counter. He says each take once with sound, then rests
+ * and repeats it silently (packed clips), or loops silently. Clips melt into each other, so he never blinks out.
  * Calls `onUnavailable` if the clip cannot be played, so the screen can show its fallback.
  */
 export function VideoHologram({
@@ -75,9 +115,13 @@ export function VideoHologram({
   onScreenRect?: unknown;
 }) {
   const mesh = useRef<Mesh>(null);
-  const [aspect, setAspect] = useState(9 / 16);
-  const [texture, setTexture] = useState<VideoTexture | null>(null);
-  const uri = typeof clip.source === 'number' ? Asset.fromModule(clip.source).uri : clip.source;
+  const shown = useRef<Playing | null>(null);
+  const leaving = useRef<Playing | null>(null);
+  const fade = useRef(1);
+  const [ready, setReady] = useState(false);
+  const take = uriOf(clip.source);
+  const rest = clip.rest === undefined ? null : uriOf(clip.rest);
+  const { packed = false, repeat = false } = clip;
 
   const material = useMemo(
     () =>
@@ -89,6 +133,9 @@ export function VideoHologram({
         side: DoubleSide,
         uniforms: {
           uMap: { value: null },
+          uFrom: { value: null },
+          uFade: { value: 1 },
+          uPacked: { value: 0 },
           uKey: { value: new Color() },
           uTint: { value: new Color(HOLOGRAM_LOOK.color) },
           uRim: { value: new Color(HOLOGRAM_LOOK.rim) },
@@ -104,47 +151,84 @@ export function VideoHologram({
   );
 
   useEffect(() => {
-    const video = document.createElement('video');
-    video.crossOrigin = 'anonymous'; // Remote clips must be served with CORS headers to be read by WebGL.
-    // Luca says his welcome once with sound, then keeps looping silently.
-    video.loop = false;
-    video.muted = false;
-    video.playsInline = true;
-    video.onended = () => {
-      video.muted = true;
-      video.loop = true;
-      video.play().catch(() => undefined);
+    let loading: Playing | null = null;
+    const start = (uri: string, muted: boolean) => {
+      const video = document.createElement('video');
+      video.crossOrigin = 'anonymous'; // Remote clips must be served with CORS headers to be read by WebGL.
+      video.playsInline = true;
+      video.muted = muted;
+      const texture = new VideoTexture(video);
+      texture.colorSpace = SRGBColorSpace;
+      const next = { video, texture, uri };
+      loading = next;
+      video.onerror = () => onUnavailable?.();
+      video.onloadeddata = () => {
+        loading = null;
+        if (leaving.current) release(leaving.current);
+        leaving.current = shown.current;
+        shown.current = next;
+        fade.current = leaving.current ? 0 : 1;
+        setReady(true);
+      };
+      video.onended = () => {
+        if (rest && (uri === take || repeat)) {
+          start(uri === take ? rest : take, true);
+          return;
+        }
+        // Nothing else to do: keep going silently.
+        video.muted = true;
+        video.loop = true;
+        video.play().catch(() => undefined);
+      };
+      video.src = uri;
+      // Browsers may block sound before the user has tapped the page: then play muted.
+      video.play().catch(() => {
+        video.muted = true;
+        video.play().catch(() => undefined);
+      });
     };
-    video.onerror = () => onUnavailable?.();
-    const next = new VideoTexture(video);
-    next.colorSpace = SRGBColorSpace;
-    video.onloadedmetadata = () => {
-      setAspect(video.videoWidth / video.videoHeight || 9 / 16);
-      setTexture(next);
-    };
-    video.src = uri;
-    // Browsers may block sound before the user has tapped the page: then play muted.
-    video.play().catch(() => {
-      video.muted = true;
-      video.loop = true;
-      video.play().catch(() => undefined);
-    });
+    start(take, false);
     return () => {
-      setTexture(null);
-      video.onloadedmetadata = null;
-      video.onended = null;
-      video.pause();
-      video.removeAttribute('src');
-      video.load();
-      next.dispose();
+      if (loading) release(loading);
+      // The clip on screen stays, without its voice or its follow-ups, until the next one is ready.
+      if (shown.current) {
+        shown.current.video.muted = true;
+        shown.current.video.onended = null;
+      }
     };
-  }, [uri, onUnavailable, replayKey]);
+  }, [take, rest, repeat, onUnavailable, replayKey]);
 
-  useFrame(({ camera, clock }) => {
+  // A new kind of clip has another frame shape, so it cannot melt from the old one.
+  useEffect(
+    () => () => {
+      for (const playing of [shown, leaving]) {
+        if (playing.current) release(playing.current);
+        playing.current = null;
+      }
+      setReady(false);
+    },
+    [packed],
+  );
+
+  const frame = KITCHEN_FRAME[packed ? 'packed' : 'full'];
+  const base = frame.top - KITCHEN_CHEF.drop - frame.height / 2;
+
+  useFrame(({ camera, clock }, delta) => {
+    if (!mesh.current || !shown.current) return;
     const key = { ...CHROMA_KEY, ...clip.key };
-    const uniforms = mesh.current ? (mesh.current.material as ShaderMaterial).uniforms : null;
-    if (!uniforms || !mesh.current) return;
-    uniforms.uMap.value = texture;
+    const uniforms = (mesh.current.material as ShaderMaterial).uniforms;
+    fade.current = Math.min(1, fade.current + delta / FADE);
+    if (fade.current === 1 && leaving.current) {
+      release(leaving.current);
+      leaving.current = null;
+    }
+    // Eased with the melt, so it reads as him shifting his weight.
+    const lift = shown.current.uri === take ? (clip.lift ?? 0) : 0;
+    mesh.current.position.y += (base + lift - mesh.current.position.y) * (1 - Math.exp(-delta * 9));
+    uniforms.uMap.value = shown.current.texture;
+    uniforms.uFrom.value = (leaving.current ?? shown.current).texture;
+    uniforms.uFade.value = fade.current;
+    uniforms.uPacked.value = packed ? 1 : 0;
     uniforms.uKey.value.set(key.color);
     uniforms.uSimilarity.value = key.similarity;
     uniforms.uSmoothness.value = key.smoothness;
@@ -152,14 +236,15 @@ export function VideoHologram({
     uniforms.uHologram.value = key.hologramTint;
     uniforms.uBlackKey.value = key.blackKey;
     uniforms.uTime.value = clock.getElapsedTime();
-    // Billboard around the vertical axis so the flat clip always faces the viewer.
-    mesh.current.rotation.y = Math.atan2(camera.position.x, camera.position.z);
+    // Turn around the vertical axis so the flat clip always faces the viewer.
+    mesh.current.rotation.y = Math.atan2(camera.position.x - KITCHEN_CHEF.x, camera.position.z - KITCHEN_CHEF.z);
   });
 
-  if (!texture) return null;
+  if (!ready) return null;
   return (
-    <mesh ref={mesh} position={[0, HEIGHT / 2 + 0.02, 0]} material={material}>
-      <planeGeometry args={[HEIGHT * aspect, HEIGHT]} />
+    // Drawn after the see-through things behind him (the wall sign), whatever the angle.
+    <mesh ref={mesh} position-y={base} material={material} renderOrder={2}>
+      <planeGeometry args={[frame.width, frame.height]} />
     </mesh>
   );
 }

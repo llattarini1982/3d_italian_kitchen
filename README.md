@@ -175,6 +175,8 @@ The app keeps the model's shape and animation and replaces its materials with th
    A step with no clip uses the recipe's `default`, then the placeholder clip.
 4. Tune the key in `CHROMA_KEY` (or per clip with `key`): `color` is your screen's green, raise `similarity` if green remains, raise `smoothness` for softer edges, raise `spill` if Luca has a green fringe, and set `hologramTint` to 0 to keep natural colours.
 
+On web the 3D Kitchen shows Luca with real cut-out masks from `assets/hologram-kitchen/` (his black cap stays solid). Rebuild them with `python scripts/make-kitchen-clips.py` after changing a clip, and list new ones in `PACKED` in the config. The wall sign is drawn by `python scripts/make-sign.py`. `node scripts/check-kitchen-framing.mjs` checks that the camera keeps him clear of the header and the recipe card.
+
 On web the green is removed inside the 3D scene by a WebGL shader. On iOS and Android, expo-gl cannot read video frames, so the clip plays as a tinted overlay and the green stays visible. For a keyed result on phones today, export the clips with the background already removed.
 
 ### 3. Backend: Vercel API URL and Neon connection string
