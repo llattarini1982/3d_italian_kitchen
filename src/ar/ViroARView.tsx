@@ -11,6 +11,8 @@ export function ViroARView(props: ARChefProps) {
     <ViroARSceneNavigator
       style={styles.fill}
       autofocus
+      // Flat clips and photos: HDR tone mapping would only wash out their colours.
+      hdrEnabled={false}
       // Scenes read these from `sceneNavigator.viroAppProps`, so step changes flow into AR.
       viroAppProps={props}
       initialScene={{

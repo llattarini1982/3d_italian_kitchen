@@ -149,7 +149,7 @@ export default function RecipeScreen() {
         />
         <View style={styles.secondaryRow}>
           <TintedButton label="Step-by-Step" icon="list-outline" onPress={() => router.push(`/steps/${recipe.id}`)} />
-          <TintedButton label="AR Chef" icon="scan-outline" onPress={() => router.push(`/ar/${recipe.id}`)} />
+          <TintedButton label="AR Chef" icon="scan-outline" onPress={() => router.push({ pathname: '/ar/[id]', params: { id: recipe.id, people } })} />
           <TintedButton
             label="Ask the Chef"
             icon="chatbubble-ellipses-outline"

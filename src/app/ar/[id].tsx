@@ -8,17 +8,42 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ARChefExperience } from '@/ar/ARChefExperience';
 import { StepTimer } from '@/components/StepTimer';
 import { Tap } from '@/components/ui';
+import { INGREDIENT_PHOTOS } from '@/data/ingredientPhotos';
 import { useRecipe } from '@/data/recipes';
+import { scaleAmount } from '@/data/scaleAmount';
 import { useProRecipeGate } from '@/state/useProRecipeGate';
 import { colors, fonts } from '@/theme/colors';
 
 export default function ARChefScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, people } = useLocalSearchParams<{ id: string; people?: string }>();
   const recipe = useRecipe(id, 'fresh-pasta');
-  const [index, setIndex] = useState(Math.min(2, recipe.steps.length - 1));
+  // -1 is setting out the ingredients, before the first step.
+  const [index, setIndex] = useState(-1);
+  const [placed, setPlaced] = useState<ReadonlySet<number>>(new Set());
   const [panel, setPanel] = useState<'place' | 'view' | 'tips'>('view');
   const [resetKey, setResetKey] = useState(0);
-  const step = recipe.steps[index];
+  const step = index >= 0 ? recipe.steps[index] : undefined;
+  const ingredients = recipe.ingredients.map((item, i) => ({
+    name: item.name,
+    amount: scaleAmount(item.amount, recipe.servings, Number(people) || recipe.servings),
+    photo: INGREDIENT_PHOTOS[item.name]?.source,
+    placed: placed.has(i),
+  }));
+  const nextIndex = ingredients.findIndex((item) => !item.placed);
+  const next = nextIndex >= 0 ? ingredients[nextIndex] : undefined;
+  const credits = recipe.ingredients.flatMap((item) => INGREDIENT_PHOTOS[item.name]?.credit ?? []);
+  const tip = step ? recipe.notes[0] : recipe.ingredients[nextIndex]?.chefTip;
+  const copy = step
+    ? step.instruction
+    : next
+      ? `Next: ${next.name}, ${next.amount}. Put it on the counter, then tap “It’s there”.`
+      : 'Everything is on the counter. Tap Next to start cooking!';
+  const toggleIngredient = (i: number) =>
+    setPlaced((current) => {
+      const changed = new Set(current);
+      if (!changed.delete(i)) changed.add(i);
+      return changed;
+    });
   const blocked = useProRecipeGate(recipe.id);
 
   if (blocked) {
@@ -30,7 +55,9 @@ export default function ARChefScreen() {
       <ARChefExperience
         recipeId={recipe.id}
         stepNumber={index + 1}
-        pose={index % 2 === 0 ? 'stir' : 'pasta'}
+        pose={!step ? 'talk' : index % 2 === 0 ? 'stir' : 'pasta'}
+        ingredients={ingredients}
+        onToggleIngredient={toggleIngredient}
         resetKey={resetKey}
       />
       <SafeAreaView style={styles.overlay} edges={['top', 'bottom']} pointerEvents="box-none">
@@ -38,7 +65,9 @@ export default function ARChefScreen() {
           <Tap style={styles.round} onPress={() => router.back()} accessibilityLabel="Go back">
             <Ionicons name="chevron-back" size={20} color={colors.white} />
           </Tap>
-          <Text style={styles.headerTitle}>AR Chef: {recipe.name}</Text>
+          <Text style={styles.headerTitle} numberOfLines={1}>
+            {recipe.name}
+          </Text>
           <Tap style={styles.round} onPress={() => setPanel('tips')} accessibilityLabel="More">
             <Ionicons name="ellipsis-vertical" size={18} color={colors.white} />
           </Tap>
@@ -49,21 +78,28 @@ export default function ARChefScreen() {
             <View style={styles.cardTop}>
               <View style={styles.badge}>
                 <Text style={styles.badgeText}>
-                  {index + 1}/{recipe.steps.length}
+                  {step ? `${index + 1}/${recipe.steps.length}` : `${placed.size}/${ingredients.length}`}
                 </Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.stepTitle}>{step.title}</Text>
+                <Text style={styles.stepTitle}>{step ? step.title : 'Set out the ingredients'}</Text>
                 <Text style={styles.stepCopy}>
-                  {panel === 'tips' ? recipe.notes[0] ?? step.instruction : step.instruction}
+                  {(panel === 'tips' && tip) || copy}
                 </Text>
+                {!step && credits.length ? <Text style={styles.credit}>Photos: {credits.join(', ')}</Text> : null}
               </View>
-              <Image source={recipe.image} style={styles.thumb} contentFit="cover" />
+              <Image source={(!step && next?.photo) || recipe.image} style={styles.thumb} contentFit="cover" />
             </View>
-            <StepTimer recipeId={recipe.id} stepIndex={index} step={step} onDark />
+            {step ? <StepTimer recipeId={recipe.id} stepIndex={index} step={step} onDark /> : null}
+            {!step && next ? (
+              <Tap style={styles.there} onPress={() => toggleIngredient(nextIndex)} accessibilityLabel={`${next.name} is on the counter`}>
+                <Ionicons name="checkmark" size={18} color={colors.white} />
+                <Text style={styles.thereLabel}>It’s there</Text>
+              </Tap>
+            ) : null}
             <View style={styles.cardNav}>
-              <Tap disabled={index === 0} onPress={() => setIndex((value) => Math.max(0, value - 1))}>
-                <Text style={[styles.nav, index === 0 && styles.navDisabled]}>Previous</Text>
+              <Tap disabled={!step} onPress={() => setIndex((value) => Math.max(-1, value - 1))}>
+                <Text style={[styles.nav, !step && styles.navDisabled]}>Previous</Text>
               </Tap>
               <Tap
                 disabled={index === recipe.steps.length - 1}
@@ -137,6 +173,18 @@ const styles = StyleSheet.create({
   badgeText: { color: colors.white, fontFamily: fonts.sansBold, fontSize: 12 },
   stepTitle: { color: colors.white, fontFamily: fonts.serif, fontSize: 20 },
   stepCopy: { color: '#f4ebe2', fontFamily: fonts.sans, marginTop: 4, lineHeight: 20 },
+  credit: { color: 'rgba(255,255,255,0.6)', fontFamily: fonts.sans, fontSize: 11, marginTop: 4 },
+  there: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 44,
+    marginTop: 12,
+    borderRadius: 12,
+    backgroundColor: colors.terracotta,
+  },
+  thereLabel: { color: colors.white, fontFamily: fonts.sansBold, fontSize: 16 },
   thumb: { width: 64, height: 64, borderRadius: 12 },
   cardNav: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 },
   nav: { color: colors.white, fontFamily: fonts.sansSemi },
