@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useAssets } from 'expo-asset';
 import { bundledRecipes } from '@/data/recipes';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import {
   AdditiveBlending,
   BoxGeometry,
@@ -19,9 +19,13 @@ import {
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 import { CarbonaraCounter } from './CarbonaraCounter';
+import { ContactShadow } from './ContactShadow';
+import { WallSign } from './WallSign';
 import {
+  createBasilGeometry,
   createBottleGeometry,
   createHandleGeometry,
+  createPierGeometry,
   createPlantGeometry,
   createRaisedPanelGeometry,
   mergeAll,
@@ -57,14 +61,6 @@ function Box({
   return (
     <mesh position={position} rotation={rotation} material={material} castShadow={castShadow} receiveShadow={receiveShadow}>
       <boxGeometry args={size} />
-    </mesh>
-  );
-}
-
-function ContactShadow({ materials, scale, position }: { materials: KitchenMaterials; scale: Vec3; position: Vec3 }) {
-  return (
-    <mesh position={position} rotation={[-Math.PI / 2, 0, 0]} scale={scale} material={materials.shadow} renderOrder={1}>
-      <planeGeometry args={[1, 1]} />
     </mesh>
   );
 }
@@ -117,39 +113,67 @@ function CabinetRun({
 
 const TUSCANY = require('../../assets/images/tuscany.jpg');
 
-// The photograph ends at the worktop. Real cabinets project forward so the
-// countertop and cupboard fronts retain depth when the camera orbits.
+const PHOTO = { width: ROOM.width - 0.18, bottom: 0.97 };
+/** Left edge of the photographed window frame, as a fraction of the photo. */
+const WINDOW_EDGE = 575 / 1970;
+/** The brick pier carries the sign. Phones see about 0.85 m either side of centre at this depth. */
+const PIER = { left: -1.3, right: -0.2, front: ROOM.back + 0.32 };
+
+// The photograph is parted at the window's left edge to make room for the pier, and ends at the worktop.
+// Real cabinets project forward so the countertop and cupboard fronts retain depth when the camera orbits.
 function TuscanWall() {
   const [assets] = useAssets([TUSCANY]);
   const uri = assets?.[0]?.localUri ?? assets?.[0]?.uri;
-  const [wall, setWall] = useState<Texture | null>(null);
+  const [parts, setParts] = useState<{ map: Texture; x: number; width: number }[] | null>(null);
   useEffect(() => {
     if (!uri) return;
     let active = true;
     const texture = new TextureLoader().load(uri, (map) => {
       if (!active) return;
-      map.colorSpace = SRGBColorSpace;
-      map.repeat.y = 0.71;
-      map.offset.y = 1 - map.repeat.y;
-      map.needsUpdate = true;
-      setWall(map);
+      const part = (from: number, to: number, x: number) => {
+        const piece = map.clone();
+        piece.colorSpace = SRGBColorSpace;
+        piece.repeat.set(to - from, 0.71);
+        piece.offset.set(from, 0.29);
+        piece.needsUpdate = true;
+        return { map: piece, x, width: (to - from) * PHOTO.width };
+      };
+      const shelf = part(0.023, WINDOW_EDGE, 0);
+      shelf.x = PIER.left - shelf.width / 2;
+      const view = part(WINDOW_EDGE, WINDOW_EDGE + (PHOTO.width / 2 - PIER.right) / PHOTO.width, (PHOTO.width / 2 + PIER.right) / 2);
+      setParts([shelf, view]);
     }, undefined, () => {
-      if (active) setWall(null);
+      if (active) setParts(null);
     });
     return () => {
       active = false;
       texture.dispose();
     };
   }, [uri]);
+  useEffect(() => () => parts?.forEach(({ map }) => map.dispose()), [parts]);
 
-  const sill = 0.97;
-  const height = ROOM.height - sill;
-  return wall ? (
-    <mesh position={[0, sill + height / 2, ROOM.back + 0.1]}>
-      <planeGeometry args={[ROOM.width - 0.18, height]} />
-      <meshBasicMaterial map={wall} toneMapped={false} />
+  const height = ROOM.height - PHOTO.bottom;
+  return parts?.map(({ map, x, width }) => (
+    <mesh key={x} position={[x, PHOTO.bottom + height / 2, ROOM.back + 0.1]}>
+      <planeGeometry args={[width, height]} />
+      <meshBasicMaterial map={map} toneMapped={false} />
     </mesh>
-  ) : null;
+  ));
+}
+
+function SignPier({ materials }: { materials: KitchenMaterials }) {
+  const narrow = useNarrow();
+  const width = PIER.right - PIER.left;
+  const depth = PIER.front - ROOM.back;
+  const height = ROOM.height - PHOTO.bottom;
+  const geometry = useMemo(() => createPierGeometry(width, height, depth), [width, height, depth]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return (
+    <>
+      <mesh geometry={geometry} material={materials.brick} position={[(PIER.left + PIER.right) / 2, PHOTO.bottom + height / 2, PIER.front - depth / 2]} castShadow receiveShadow />
+      <WallSign position={[narrow ? -0.5 : (PIER.left + PIER.right) / 2, narrow ? 1.66 : 1.52, PIER.front + 0.004]} width={narrow ? 0.66 : 0.8} />
+    </>
+  );
 }
 
 function Room({ materials }: { materials: KitchenMaterials }) {
@@ -164,6 +188,7 @@ function Room({ materials }: { materials: KitchenMaterials }) {
       <Box size={[ROOM.width, 0.12, ROOM.depth]} position={[0, ROOM.height + 0.05, 1.35]} material={materials.walnut} castShadow={false} receiveShadow />
       <Box size={[ROOM.width, 0.12, 0.1]} position={[0, 0.08, ROOM.back + 0.15]} material={materials.cabinet} />
       <TuscanWall />
+      <SignPier materials={materials} />
       {[-1, 1].map((side) => (
         <group key={side}>
           <Box size={[0.14, ROOM.height, 0.17]} position={[3.93 * side, ROOM.height / 2, -2.84]} material={materials.walnut} />
@@ -197,13 +222,18 @@ function Steam() {
   return (
     <group ref={group}>
       {[0, 1, 2].map((index) => (
-        <mesh key={index}>
+        <mesh key={index} renderOrder={3}>
           <sphereGeometry args={[0.055, 8, 6]} />
           <meshBasicMaterial color="#f5ead7" transparent depthWrite={false} blending={AdditiveBlending} />
         </mesh>
       ))}
     </group>
   );
+}
+
+/** Phones held upright see a much narrower stretch of counter. */
+function useNarrow() {
+  return useThree(({ size }) => size.width / size.height < 0.8);
 }
 
 function lathe(profile: [number, number][], segments = 40) {
@@ -243,7 +273,7 @@ function PanIngredients() {
   );
 }
 
-function FryingPan({ materials }: { materials: KitchenMaterials }) {
+function FryingPan({ materials, garlic }: { materials: KitchenMaterials; garlic: boolean }) {
   const body = useMemo(() => lathe([
     [0, 0], [0.12, 0], [0.19, 0.018], [0.232, 0.075], [0.24, 0.1],
     [0.229, 0.108], [0.218, 0.087], [0.18, 0.04], [0.11, 0.018], [0, 0.018],
@@ -255,7 +285,7 @@ function FryingPan({ materials }: { materials: KitchenMaterials }) {
       <mesh material={materials.oil} position={[0, 0.059, 0]}>
         <cylinderGeometry args={[0.192, 0.182, 0.009, 40]} />
       </mesh>
-      <PanIngredients />
+      {garlic ? <PanIngredients /> : null}
       <mesh material={materials.steel} position={[-0.34, 0.064, 0]} castShadow>
         <boxGeometry args={[0.29, 0.035, 0.055]} />
       </mesh>
@@ -291,7 +321,11 @@ function Stockpot({ materials }: { materials: KitchenMaterials }) {
   );
 }
 
-function CookingStation({ materials }: { materials: KitchenMaterials }) {
+function CookingStation({ materials, garlic }: { materials: KitchenMaterials; garlic: boolean }) {
+  const narrow = useNarrow();
+  // Phones see 1.1 m of the hob: bring both pans in, kept low so Luca's hands stay in view.
+  const pan = narrow ? -0.5 : -0.82;
+  const pot = narrow ? 0.52 : 0.78;
   const hob = useMemo(() => new RoundedBoxGeometry(2.28, 0.026, 0.46, 3, 0.022), []);
   const grille = useMemo(() => mergeAll(Array.from({ length: 9 }, (_, index) =>
     new BoxGeometry(0.19, 0.009, 0.009).translate(0, 0, -0.16 + index * 0.04),
@@ -303,7 +337,7 @@ function CookingStation({ materials }: { materials: KitchenMaterials }) {
   return (
     <group>
       <mesh geometry={hob} material={materials.blackGlass} position={[0, 0.99, -1]} castShadow receiveShadow />
-      {[-0.82, 0.78].map((x) => (
+      {[pan, pot].map((x) => (
         <mesh key={x} position={[x, 1.005, -1]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[0.215, 0.218, 48]} />
           <meshStandardMaterial envMapIntensity={0.3} color="#53605f" roughness={0.32} metalness={0.5} />
@@ -311,8 +345,8 @@ function CookingStation({ materials }: { materials: KitchenMaterials }) {
       ))}
       <Box size={[0.25, 0.014, 0.4]} position={[0, 1.007, -1]} material={materials.iron} />
       <mesh geometry={grille} material={materials.steel} position={[0, 1.017, -1]} />
-      <group position={[-0.82, 1.008, -1]}><FryingPan materials={materials} /></group>
-      <group position={[0.78, 1.008, -1.01]} scale={0.84}><Stockpot materials={materials} /></group>
+      <group position={[pan, 1.008, -1]} scale={narrow ? 0.72 : 1}><FryingPan materials={materials} garlic={garlic} /></group>
+      <group position={[pot, 1.008, -1.01]} scale={narrow ? 0.56 : 0.84}><Stockpot materials={materials} /></group>
     </group>
   );
 }
@@ -459,8 +493,9 @@ function IngredientProp({ kind, color, materials }: { kind: PropKind; color: str
           <mesh position={[0, r * 0.3, 0]} material={materials.ceramic} castShadow>
             <cylinderGeometry args={[r, r * 0.65, r * 0.6, 24]} />
           </mesh>
-          <mesh position={[0, r * 0.55, 0]}>
-            <cylinderGeometry args={[r * 0.9, r * 0.9, 0.008, 24]} />
+          {/* Heaped a little over the rim, so it shows from across the counter. */}
+          <mesh position={[0, r * 0.55, 0]} scale={[1, 0.3, 1]}>
+            <sphereGeometry args={[r * 0.93, 24, 12]} />
             <Food color={color} roughness={0.7} />
           </mesh>
         </>
@@ -531,22 +566,74 @@ function IngredientProp({ kind, color, materials }: { kind: PropKind; color: str
 /** The recipe's own ingredients laid out on the island: one row, or two for long lists. */
 function IslandIngredients({ materials, recipeId }: { materials: KitchenMaterials; recipeId?: string }) {
   const names = bundledRecipes.find((recipe) => recipe.id === recipeId)?.ingredients.map((item) => item.name) ?? [];
-  const perRow = names.length > 6 ? Math.ceil(names.length / 2) : names.length;
+  const narrow = useNarrow();
+  const rows = narrow ? Math.ceil(names.length / 4) : names.length > 6 ? 2 : 1;
+  const perRow = Math.ceil(names.length / rows);
+  const spread = narrow ? 0.62 : 1.7;
   return (
     <group>
       {names.map((name, index) => {
         const row = Math.floor(index / perRow);
-        const inRow = row === 0 ? Math.min(perRow, names.length) : names.length - perRow;
+        const inRow = row === 0 ? perRow : Math.min(perRow, names.length - row * perRow);
         const column = index - row * perRow;
-        const x = inRow > 1 ? -0.85 + (1.7 * column) / (inRow - 1) : 0;
+        const x = inRow > 1 ? -spread / 2 + (spread * column) / (inRow - 1) : 0;
         const [kind, color] = propFor(name);
         return (
-          // ponytail: props are life size x1.7 so they read from the default camera 4.8 m away.
-          <group key={name} position={[x, 0.978, row === 0 ? -0.32 : -0.67]} scale={1.7}>
+          // ponytail: props are drawn larger than life on wide screens so they read from across the room.
+          <group key={name} position={[x, 0.978, narrow ? -0.27 - row * 0.2 : -0.32 - row * 0.35]} scale={narrow ? 0.95 : 1.7}>
+            <ContactShadow materials={materials} position={[0, 0.002, 0]} scale={[0.34, 0.3, 1]} />
             <IngredientProp kind={kind} color={color} materials={materials} />
           </group>
         );
       })}
+    </group>
+  );
+}
+
+const TRICOLOUR = ['#2f7d43', '#f3efe4', '#b9322b'];
+
+/** Fresh basil, olive oil, lemons and a tricolour cloth at the end of the island. */
+function ItalianTouches({ materials }: { materials: KitchenMaterials }) {
+  const narrow = useNarrow();
+  const shapes = useMemo(() => ({
+    basil: createBasilGeometry(),
+    pot: lathe([[0, 0], [0.043, 0], [0.056, 0.082], [0.063, 0.082], [0.064, 0.102], [0.055, 0.102], [0.052, 0.088], [0, 0.088]], 32),
+    glass: createBottleGeometry(0.27, 0.034),
+    cork: lathe([[0, 0], [0.011, 0], [0.012, 0.022], [0, 0.022]], 14),
+    lemon: lathe([[0, 0], [0.006, 0.002], [0.012, 0.009], [0.027, 0.025], [0.03, 0.04], [0.026, 0.056], [0.011, 0.071], [0.005, 0.078], [0, 0.079]], 24),
+  }), []);
+  useEffect(() => () => Object.values(shapes).forEach((shape) => shape.dispose()), [shapes]);
+  return (
+    <group position={narrow ? [0.33, 0.978, -0.68] : [1.12, 0.978, -0.7]} scale={narrow ? 0.9 : 1.15}>
+      <group rotation={[0, -0.25, 0]}>
+        {TRICOLOUR.map((color, index) => (
+          <mesh key={color} position={[(index - 1) * 0.075, 0.004, 0]} receiveShadow>
+            <boxGeometry args={[0.075, 0.008, 0.2]} />
+            <meshStandardMaterial color={color} roughness={0.95} />
+          </mesh>
+        ))}
+      </group>
+      <group position={[0.03, 0.008, -0.01]}>
+        <ContactShadow materials={materials} position={[0, 0.002, 0]} scale={[0.24, 0.22, 1]} />
+        <mesh geometry={shapes.pot} material={materials.terracotta} castShadow receiveShadow />
+        <mesh geometry={shapes.basil} material={materials.basil} position={[0, 0.075, 0]} castShadow receiveShadow />
+      </group>
+      <group position={[-0.125, 0, -0.02]}>
+        <ContactShadow materials={materials} position={[0, 0.002, 0]} scale={[0.15, 0.14, 1]} />
+        <mesh geometry={shapes.glass} material={materials.oliveOil} castShadow />
+        <mesh geometry={shapes.cork} material={materials.board} position={[0, 0.268, 0]} />
+        <mesh material={materials.linen} position={[0, 0.09, 0]}>
+          <cylinderGeometry args={[0.0345, 0.0345, 0.06, 24, 1, true]} />
+        </mesh>
+      </group>
+      {[[-0.05, 0.09, 0.4], [-0.115, 0.075, 2.2]].map(([x, z, turn]) => (
+        <group key={x} position={[x, 0, z]}>
+          <ContactShadow materials={materials} position={[0, 0.0095, 0]} scale={[0.13, 0.1, 1]} />
+          <mesh geometry={shapes.lemon} position={[0, 0.038, 0]} rotation={[Math.PI / 2, 0, turn]} castShadow>
+            <meshPhysicalMaterial color="#efc22d" roughness={0.48} clearcoat={0.3} clearcoatRoughness={0.4} />
+          </mesh>
+        </group>
+      ))}
     </group>
   );
 }
@@ -583,7 +670,7 @@ export function KitchenSet({ recipeId, environment }: { recipeId?: string; envir
       <ContactShadow materials={materials} position={[0, 0.006, -2.25]} scale={[7.2, 1.5, 1]} />
 
       <group position={[0, 0, -0.2]} scale={[0.85, 1, 0.85]}>
-        <CookingStation materials={materials} />
+        <CookingStation materials={materials} garlic={recipeId !== 'spaghetti-alla-carbonara'} />
       </group>
 
       <CabinetRun materials={materials} width={2.68} doors={3} depth={1.05} position={[0, 0, -0.68]} />
@@ -592,6 +679,7 @@ export function KitchenSet({ recipeId, environment }: { recipeId?: string; envir
       ) : (
         <IslandIngredients materials={materials} recipeId={recipeId} />
       )}
+      <ItalianTouches materials={materials} />
       <ContactShadow materials={materials} position={[0, 0.008, -0.68]} scale={[3.2, 2.1, 1]} />
 
       <group position={[-2.7, 0, 1.35]} rotation={[0, 0.08, 0]}>

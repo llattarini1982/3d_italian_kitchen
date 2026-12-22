@@ -2,8 +2,11 @@ import {
   BoxGeometry,
   BufferGeometry,
   CatmullRomCurve3,
+  Color,
   CylinderGeometry,
+  Float32BufferAttribute,
   LatheGeometry,
+  PlaneGeometry,
   Shape,
   ShapeGeometry,
   SphereGeometry,
@@ -181,4 +184,49 @@ export function createFruitGeometry(count: number, seed: number, spread: number)
     pieces.push(fruit);
   }
   return mergeAll(pieces);
+}
+
+/** A bushy basil plant: cupped, pointed leaves in fresh greens, each on its own tilt. Base at y = 0. */
+export function createBasilGeometry(seed = 23) {
+  const random = seededRandom(seed);
+  const pieces = Array.from({ length: 72 }, (_, index) => {
+    const length = 0.052 + random() * 0.026;
+    const leaf = new PlaneGeometry(1, 1, 4, 5);
+    const positions = leaf.attributes.position;
+    const colors: number[] = [];
+    const green = new Color().setHSL(0.27 + random() * 0.035, 0.62 + random() * 0.14, 0.1 + random() * 0.08);
+    for (let vertex = 0; vertex < positions.count; vertex += 1) {
+      const along = positions.getY(vertex) + 0.5;
+      const across = positions.getX(vertex) * 2;
+      const width = Math.pow(Math.sin(Math.PI * Math.pow(along, 0.85)), 0.55) * 0.4;
+      positions.setXYZ(
+        vertex,
+        across * width * length,
+        (-Math.pow(across, 2) * 0.45 * width + along * along * 0.3) * length,
+        along * length,
+      );
+      const vein = across === 0 ? 1.35 : 1;
+      colors.push(green.r * vein, green.g * vein, green.b * vein);
+    }
+    leaf.setAttribute('color', new Float32BufferAttribute(colors, 3));
+    const level = index / 72;
+    const angle = index * 2.4 + random() * 0.6;
+    const reach = (1 - level * 0.7) * (0.02 + random() * 0.045);
+    leaf.rotateX(1.2 - level * 0.75 + (random() - 0.5) * 0.6); // Leaves open outwards, showing their faces.
+    leaf.rotateY(angle);
+    leaf.translate(Math.sin(angle) * reach, 0.03 + level * 0.12 + random() * 0.015, Math.cos(angle) * reach);
+    return leaf;
+  });
+  return mergeAll(pieces);
+}
+
+/** The brick pier beside the window. Texture runs in metres, so bricks keep their size on every face. */
+export function createPierGeometry(width: number, height: number, depth: number) {
+  const geometry = new BoxGeometry(width, height, depth);
+  const { position, normal, uv } = geometry.attributes;
+  for (let index = 0; index < position.count; index += 1) {
+    const along = Math.abs(normal.getX(index)) > 0.5 ? position.getZ(index) : position.getX(index);
+    uv.setXY(index, along / 0.74, position.getY(index) / 0.5);
+  }
+  return geometry;
 }

@@ -1,0 +1,34 @@
+/** Camera framing for the 3D Kitchen: fits Luca and the worktop between the header and the recipe card. */
+
+/** Vertical field of view, in degrees. */
+export const FOV = 40;
+/** Eye height of a guest standing across the counter from Luca. */
+export const EYE = 1.6;
+/** Everything that must stay in view, in metres: his cap, and the front row of ingredients. */
+const CAP = 1.77;
+const WORKTOP = 0.98;
+/** From Luca to the front row of the worktop. */
+const REACH = 1.24;
+/** Width around Luca that his gestures need. */
+const ELBOW_ROOM = 1.16;
+const NEAREST = 2.5;
+const FARTHEST = 5.2;
+/** How far to step back from the closest fit, so the room shows and the ingredients do not crowd the picture. */
+const STEP_BACK = 1.2;
+
+/**
+ * `top` and `bottom` are the free part of the screen in pixels. Returns the camera's distance from Luca and
+ * the screen row of its horizon. The picture is shifted, not tilted, so walls stay upright like in a TV studio.
+ */
+export function frameChef(width: number, height: number, top: number, bottom: number, zoom = 1) {
+  const focal = height / 2 / Math.tan((FOV * Math.PI) / 360);
+  const spread = (distance: number) => focal * ((CAP - EYE) / distance + (EYE - WORKTOP) / (distance - REACH));
+  let distance = Math.max(NEAREST, (ELBOW_ROOM * focal) / width);
+  while (distance < FARTHEST && spread(distance) > bottom - top) distance += 0.02;
+  distance = Math.min(distance * STEP_BACK, FARTHEST);
+  // Spare height goes above and below him, never over the ingredients.
+  const spare = Math.max(0, bottom - top - spread(distance));
+  distance *= zoom;
+  // Zoomed in, his face stays put and the worktop slides down.
+  return { distance, horizon: top + spare * 0.4 + (focal * (CAP - EYE)) / distance };
+}

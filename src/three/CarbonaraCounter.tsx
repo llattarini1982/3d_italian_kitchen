@@ -1,5 +1,5 @@
 import { useThree } from '@react-three/fiber';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import {
   BoxGeometry,
   BufferGeometry,
@@ -17,6 +17,7 @@ import {
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
+import { ContactShadow } from './ContactShadow';
 import { mergeAll } from './kitchenGeometry';
 import { seededRandom, type KitchenMaterials } from './kitchenMaterials';
 import { PepperPouch } from './PepperPouch';
@@ -253,18 +254,31 @@ function Cut({
   );
 }
 
-function Slate({ x, radius }: { x: number; radius: number }) {
+function Slate({ radius }: { radius: number }) {
   return (
-    <mesh position={[x, 0.006, 0]} castShadow receiveShadow>
+    <mesh position={[0, 0.006, 0]} castShadow receiveShadow>
       <cylinderGeometry args={[radius, radius, 0.012, 40]} />
-      <meshStandardMaterial envMapIntensity={0.3} color="#79533a" roughness={0.87} />
+      <meshStandardMaterial color="#79533a" roughness={0.72} />
     </mesh>
   );
 }
 
+type Spot = 'board' | 'pepper' | 'eggs' | 'guanciale' | 'pecorino' | 'spaghetti';
+
+const ROW: Record<Spot, Vec3> = {
+  board: [-0.86, 0, -0.46], pepper: [-0.5, 0, -0.46], eggs: [-0.23, 0, -0.44],
+  guanciale: [0.13, 0, -0.3], pecorino: [0.54, 0, -0.46], spaghetti: [0.89, 0, -0.45],
+};
+/** Phones: guanciale, cheese and pasta in front, pepper and eggs behind them. */
+const PHONE: Record<Spot, Vec3> = {
+  board: [-0.25, 0, -0.29], pepper: [-0.29, 0, -0.63], eggs: [-0.06, 0, -0.6],
+  guanciale: [0.015, 0, -0.29], pecorino: [0.255, 0, -0.29], spaghetti: [-0.25, 0.02, -0.28],
+};
+/** Close to life size, and low enough to leave Luca's hands in view. */
+const SCALE = { row: 0.8, phone: 0.62 };
+
 /** The Carbonara mise en place, left to right: board, pepper, eggs, guanciale, pecorino, spaghetti. */
 export function CarbonaraCounter({ materials }: { materials: KitchenMaterials }) {
-  // Phones see a narrower stretch of counter, with the Rotate/Zoom buttons over its right end.
   const narrow = useThree(({ size }) => size.width / size.height < 0.8);
   const shapes = useMemo(
     () => ({
@@ -285,51 +299,77 @@ export function CarbonaraCounter({ materials }: { materials: KitchenMaterials })
   );
   useEffect(() => () => Object.values(shapes).forEach((shape) => shape.dispose()), [shapes]);
 
+  const spots = narrow ? PHONE : ROW;
+  const spot = (name: Spot, shadow: number, children: ReactNode) => (
+    <group position={spots[name]} scale={narrow ? SCALE.phone : SCALE.row}>
+      {shadow ? <ContactShadow materials={materials} position={[0, 0.002, 0]} scale={[shadow, shadow * 0.9, 1]} /> : null}
+      {children}
+    </group>
+  );
+
   return (
-    <group position={[narrow ? -0.035 : 0, 0.978, -0.46]} scale={narrow ? 0.8 : 1}>
-      <mesh geometry={shapes.board} position={[-0.86, 0.016, 0]} rotation={[0, 0.06, 0]} material={materials.board} castShadow receiveShadow />
-      {!narrow ? (
+    <group position={[0, 0.978, 0]}>
+      {spot('board', 0.66, (
         <>
-          <Cut geometry={shapes.cut} materials={materials} position={[-0.91, 0.061, 0.035]} rotation={[0, 0.2, 0]} size={[0.095, 0.057, 0.075]} />
-          <Cut geometry={shapes.cut} materials={materials} position={[-0.79, 0.058, -0.035]} rotation={[0, -0.22, 0.04]} size={[0.085, 0.052, 0.07]} />
+          <mesh geometry={shapes.board} position={[0, 0.016, 0]} rotation={[0, 0.06, 0]} material={materials.board} castShadow receiveShadow />
+          {!narrow ? (
+            <>
+              <Cut geometry={shapes.cut} materials={materials} position={[-0.05, 0.061, 0.035]} rotation={[0, 0.2, 0]} size={[0.095, 0.057, 0.075]} />
+              <Cut geometry={shapes.cut} materials={materials} position={[0.07, 0.058, -0.035]} rotation={[0, -0.22, 0.04]} size={[0.085, 0.052, 0.07]} />
+            </>
+          ) : null}
         </>
-      ) : null}
+      ))}
 
-      <group position={[-0.5, 0, 0]}>
-        <mesh geometry={shapes.mortar} material={materials.mortar} castShadow receiveShadow />
-        <mesh geometry={shapes.pestle} material={materials.mortar} position={[-0.055, 0.055, -0.01]} rotation={[0.15, 0, 0.55]} castShadow />
-        <mesh geometry={shapes.peppercorns} castShadow receiveShadow>
-          <meshStandardMaterial envMapIntensity={0.3} color="#ffffff" vertexColors roughness={0.94} />
-        </mesh>
-        <PepperPouch />
-      </group>
+      {spot('pepper', 0.34, (
+        <>
+          <mesh geometry={shapes.mortar} material={materials.mortar} castShadow receiveShadow />
+          <mesh geometry={shapes.pestle} material={materials.mortar} position={[-0.055, 0.055, -0.01]} rotation={[0.15, 0, 0.55]} castShadow />
+          <mesh geometry={shapes.peppercorns} castShadow receiveShadow>
+            <meshStandardMaterial color="#ffffff" vertexColors roughness={0.8} />
+          </mesh>
+          <PepperPouch />
+        </>
+      ))}
 
-      <group position={[-0.23, 0, 0.02]}>
-        <mesh geometry={shapes.eggBowl} castShadow receiveShadow>
-          <meshStandardMaterial envMapIntensity={0.3} color="#ac7948" roughness={0.34} metalness={0.08} />
-        </mesh>
-        <mesh geometry={shapes.eggs} material={materials.eggShell} castShadow receiveShadow />
-      </group>
+      {spot('eggs', 0.34, (
+        <>
+          <mesh geometry={shapes.eggBowl} castShadow receiveShadow>
+            <meshPhysicalMaterial color="#ac7948" roughness={0.4} clearcoat={0.7} clearcoatRoughness={0.15} />
+          </mesh>
+          <mesh geometry={shapes.eggs} material={materials.eggShell} castShadow receiveShadow />
+        </>
+      ))}
 
-      <Slate x={0.13} radius={0.2} />
-      <Cut geometry={shapes.cut} materials={materials} position={[0.13, 0.067, -0.03]} rotation={[0, 0.05, 0]} size={[0.34, 0.11, 0.2]} />
-      <Cut geometry={shapes.cut} materials={materials} position={[0.055, 0.143, -0.02]} rotation={[-0.28, 0.15, 0.08]} size={[0.19, 0.09, 0.075]} />
-      <Cut geometry={shapes.cut} materials={materials} position={[0.215, 0.137, 0.02]} rotation={[-0.3, -0.2, -0.06]} size={[0.18, 0.09, 0.07]} />
+      {spot('guanciale', 0.54, (
+        <>
+          <Slate radius={0.2} />
+          <Cut geometry={shapes.cut} materials={materials} position={[0, 0.067, -0.03]} rotation={[0, 0.05, 0]} size={[0.34, 0.11, 0.2]} />
+          <Cut geometry={shapes.cut} materials={materials} position={[-0.075, 0.143, -0.02]} rotation={[-0.28, 0.15, 0.08]} size={[0.19, 0.09, 0.075]} />
+          <Cut geometry={shapes.cut} materials={materials} position={[0.085, 0.137, 0.02]} rotation={[-0.3, -0.2, -0.06]} size={[0.18, 0.09, 0.07]} />
+        </>
+      ))}
 
-      <Slate x={0.54} radius={0.18} />
-      <group position={[0.48, 0.114, -0.025]} rotation={[0, 0, -0.08]}>
-        <mesh geometry={shapes.pecorino} material={materials.pecorino} castShadow receiveShadow />
-        <mesh geometry={shapes.rind} material={materials.cheeseRind} castShadow receiveShadow />
-      </group>
-      <mesh geometry={shapes.grated} material={materials.pecorino} position={[0.635, 0.012, 0.065]} castShadow receiveShadow />
+      {spot('pecorino', 0.5, (
+        <>
+          <Slate radius={0.18} />
+          <group position={[-0.06, 0.114, -0.025]} rotation={[0, 0, -0.08]}>
+            <mesh geometry={shapes.pecorino} material={materials.pecorino} castShadow receiveShadow />
+            <mesh geometry={shapes.rind} material={materials.cheeseRind} castShadow receiveShadow />
+          </group>
+          <mesh geometry={shapes.grated} material={materials.pecorino} position={[0.095, 0.012, 0.065]} castShadow receiveShadow />
+        </>
+      ))}
 
       {/* On a phone the plate sits on the board. */}
-      <group position={narrow ? [-0.86, 0.032, 0.01] : [0.89, 0, 0.01]} rotation={[0, narrow ? 0.06 : -0.12, 0]}>
-        <mesh geometry={shapes.plate} material={materials.ceramic} scale={[1.15, 1, 0.78]} castShadow receiveShadow />
-        <mesh geometry={shapes.spaghetti} castShadow receiveShadow>
-          <meshStandardMaterial envMapIntensity={0.3} color="#ffffff" vertexColors roughness={0.58} />
-        </mesh>
-      </group>
+      {spot('spaghetti', narrow ? 0 : 0.56, (
+        <group rotation={[0, narrow ? 0.06 : -0.12, 0]}>
+          <mesh geometry={shapes.plate} material={materials.ceramic} scale={[1.15, 1, 0.78]} castShadow receiveShadow />
+          <mesh geometry={shapes.spaghetti} castShadow receiveShadow>
+            <meshPhysicalMaterial color="#d8b67c" vertexColors roughness={0.5} clearcoat={0.15} />
+          </mesh>
+        </group>
+      ))}
     </group>
   );
 }

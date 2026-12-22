@@ -10,6 +10,7 @@ import {
   useSimultaneousGestures,
 } from 'react-native-gesture-handler';
 
+import { EYE, FOV } from './framing';
 import { clampOrbit, KitchenScene } from './KitchenScene';
 
 /** The 3D kitchen. Drag to orbit, drag up/down to change height, pinch to zoom. */
@@ -41,7 +42,7 @@ export function KitchenCanvas(props: ComponentProps<typeof KitchenScene>) {
     <GestureDetector gesture={gesture}>
       <View style={styles.fill}>
         <Canvas
-          camera={{ position: [0.58, 1.7, 4.8], fov: 50, near: 0.05, far: 60 }}
+          camera={{ position: [0, EYE, 2], fov: FOV, near: 0.1, far: 60 }}
           dpr={[1, 1.75]}
           shadows
           gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}

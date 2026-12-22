@@ -82,6 +82,13 @@ export type HologramClip = {
   source: number | string;
   /** Per-clip overrides of CHROMA_KEY. */
   key?: Partial<typeof CHROMA_KEY>;
+  /** Picture on top, cut-out mask below (scripts/make-kitchen-clips.py). Web kitchen only. */
+  packed?: boolean;
+  /** Packed clips: what Luca does between takes. Without `repeat` he stays with it after one take. */
+  rest?: number;
+  repeat?: boolean;
+  /** Metres to raise Luca during this take, so a pan he holds low still clears the worktop. */
+  lift?: number;
 };
 
 /**
@@ -153,6 +160,55 @@ const NATURAL_CLIPS: Record<string, Record<number, HologramClip>> = {
 /** Natural-colour clip for a step, falling back to Luca's welcome take. */
 export function getNaturalClip(recipeId: string | undefined, stepNumber: number): HologramClip {
   return (recipeId ? NATURAL_CLIPS[recipeId]?.[stepNumber] : undefined) ?? AVATAR_CLIP;
+}
+
+/**
+ * Where Luca stands in the 3D Kitchen, in metres: behind the island (its top ends at z -1.22),
+ * a little right of centre. `drop` seats the pans he holds just above the worktop's back edge.
+ */
+export const KITCHEN_CHEF = { x: 0.12, z: -1.42, height: 1.82, drop: 0.07 };
+
+/** Size of a clip's frame and how far its top edge is above the floor, with Luca at his real height. */
+export const KITCHEN_FRAME = {
+  /** scripts/make-kitchen-clips.py: 496x624, he is 729 px tall with his cap at row 100. */
+  packed: { width: (KITCHEN_CHEF.height * 496) / 729, height: (KITCHEN_CHEF.height * 624) / 729, top: (KITCHEN_CHEF.height * 829) / 729 },
+  /** The full-body 9:16 clips: he fills 76% of the frame, with 10% of it below his feet. */
+  full: { width: (KITCHEN_CHEF.height * 9) / 16 / 0.76, height: KITCHEN_CHEF.height / 0.76, top: (KITCHEN_CHEF.height * 0.9) / 0.76 },
+};
+
+// Metro only bundles the branch for the platform it builds, so native apps do not carry these.
+const PACKED =
+  Platform.OS === 'web'
+    ? {
+        idle: require('../../assets/hologram-kitchen/idle.mp4') as number,
+        welcome: require('../../assets/hologram-kitchen/welcome.mp4') as number,
+        recipes: {
+          // Index 0 is the welcome, then one clip per step.
+          'spaghetti-alla-carbonara': [
+            require('../../assets/hologram-kitchen/carbonara-welcome.mp4'),
+            require('../../assets/hologram-kitchen/carbonara-step1.mp4'),
+            require('../../assets/hologram-kitchen/carbonara-step2.mp4'),
+            require('../../assets/hologram-kitchen/carbonara-step3.mp4'),
+            require('../../assets/hologram-kitchen/carbonara-step4.mp4'),
+            require('../../assets/hologram-kitchen/carbonara-step5.mp4'),
+          ],
+        } as Record<string, number[]>,
+        lifts: { 'spaghetti-alla-carbonara': { 2: 0.07, 5: 0.06 } } as Record<string, Record<number, number>>,
+      }
+    : null;
+
+/**
+ * What Luca does in the 3D Kitchen. Step 0 is his welcome. On web he cooks the step, rests, and cooks it
+ * again without sound; a step with no clip of its own shows him waiting at the counter.
+ */
+export function getKitchenClip(recipeId: string | undefined, stepNumber: number, natural: boolean): HologramClip {
+  const own = recipeId ? HOLOGRAM_CLIPS[recipeId]?.steps?.[stepNumber] : undefined;
+  // A green-screen clip added to HOLOGRAM_CLIPS (no black key) still wins over the built-in ones.
+  if (!PACKED || (own && !own.key?.blackKey)) return (natural ? getNaturalClip : getHologramClip)(recipeId, stepNumber || 1);
+  const key = { hologramTint: natural ? 0 : CHROMA_KEY.hologramTint };
+  const take = (recipeId ? PACKED.recipes[recipeId]?.[stepNumber] : undefined) ?? (stepNumber === 0 ? PACKED.welcome : null);
+  if (take === null) return { source: PACKED.idle, packed: true, key };
+  return { source: take, packed: true, key, rest: PACKED.idle, repeat: stepNumber > 0, lift: PACKED.lifts[recipeId ?? '']?.[stepNumber] };
 }
 
 /**
