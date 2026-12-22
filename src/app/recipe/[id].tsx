@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { IngredientHologramExplainer } from '@/components/IngredientHologramExplainer';
@@ -12,6 +12,7 @@ import { EXPLAINER_WELCOMES } from '@/hologram/config';
 import { useFavorites } from '@/state/FavoritesProvider';
 import { useProRecipeGate } from '@/state/useProRecipeGate';
 import { colors, fonts, gutter, radius, type } from '@/theme/colors';
+import { findStation } from '@/webar/stations';
 
 const tabs = ['Ingredients', 'Steps', 'Notes'] as const;
 type Tab = (typeof tabs)[number];
@@ -149,7 +150,16 @@ export default function RecipeScreen() {
         />
         <View style={styles.secondaryRow}>
           <TintedButton label="Step-by-Step" icon="list-outline" onPress={() => router.push(`/steps/${recipe.id}`)} />
-          <TintedButton label="AR Chef" icon="scan-outline" onPress={() => router.push({ pathname: '/ar/[id]', params: { id: recipe.id, people } })} />
+          <TintedButton
+            label="AR Chef"
+            icon="scan-outline"
+            onPress={() =>
+              // Browsers have their own AR kitchen; the apps keep the native one.
+              Platform.OS === 'web' && findStation(recipe.id)
+                ? router.push({ pathname: '/webar/recipe/[id]', params: { id: recipe.id, people } })
+                : router.push({ pathname: '/ar/[id]', params: { id: recipe.id, people } })
+            }
+          />
           <TintedButton
             label="Ask the Chef"
             icon="chatbubble-ellipses-outline"

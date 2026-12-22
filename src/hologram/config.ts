@@ -10,9 +10,12 @@ import { Platform } from 'react-native';
 /**
  * Luca's rigged avatar. `null` shows the procedural hologram chef.
  *
- * To enable: put the file at `assets/models/luca.glb` and set
- *   model: require('../../assets/models/luca.glb'),
- * A remote `https://...glb` URL string also works.
+ * To enable: put the file at `assets/models/chef/luca.glb` and set
+ *   model: require('../../assets/models/chef/luca.glb'),
+ * The older place, `assets/models/luca.glb`, and a remote `https://...glb` URL string also work.
+ *
+ * The web AR kitchen (/webar) plays these clips when the file has them, and "idle" otherwise:
+ * idle, talk, wave, point, stir, pasta, chop, pour, mix, serve, celebrate.
  */
 export const LUCA_AVATAR = {
   model: null as number | string | null,

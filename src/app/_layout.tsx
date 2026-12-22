@@ -8,7 +8,7 @@ import {
   SourceSans3_700Bold,
 } from '@expo-google-fonts/source-sans-3';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -24,6 +24,8 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   // Chef Luca's hologram welcome covers the app each time it opens, until Start Cooking or Skip.
   const [introDone, setIntroDone] = useState(false);
+  // A shared WebAR link goes straight to the counter, where Luca does his own welcome.
+  const isWebAR = usePathname().startsWith('/webar');
   const [loaded] = useFonts({
     LibreBaskerville_400Regular,
     LibreBaskerville_700Bold,
@@ -69,7 +71,7 @@ export default function RootLayout() {
           <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
           <Stack.Screen name="privacy-policy" options={{ presentation: 'modal' }} />
         </Stack>
-        {!introDone && <WelcomeIntro onDone={() => setIntroDone(true)} />}
+        {!introDone && !isWebAR && <WelcomeIntro onDone={() => setIntroDone(true)} />}
         </ProProvider>
       </FavoritesProvider>
     </GestureHandlerRootView>

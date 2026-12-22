@@ -107,33 +107,40 @@ src/app/                 Expo Router screens
   recipe/[id].tsx        Recipe detail
   steps/[id].tsx         Step-by-step
   ar/[id].tsx            AR Chef
+  webar/                 Cook with Luca in the browser (web AR)
   ask-chef.tsx           Ask the Chef
 src/data/recipes.json    Bundled recipe text (also seeds the database)
 src/data/recipes.ts      Recipe data layer: bundled, cached, then fetched
 src/three/               3D kitchen, GLB avatar loader, hologram shader, chroma-key video
+src/webar/               Web AR kitchen: recipe stations, animation engine, page
+public/webar-assets/     Its 3D models and phone AR files (made by scripts/blender/)
 src/ar/                  Expo Go camera fallback and the ViroReact scene
 src/hologram/config.ts   Where you plug in Luca's model and video clips
 src/services/chefService.ts   The one call site for Ask the Chef
 src/services/voice.ts    Speech-to-text (guarded)
 src/state/timers.ts      Step timers
 backend/                 Vercel functions + Neon Postgres (separate project)
-assets/models/           Put luca.glb here
+assets/models/           Put chef/luca.glb here
 assets/holograms/        Green-screen clips
 eas.json
 ```
 
 The app works with none of the optional pieces below. Each one replaces a placeholder when you add it.
 
+## Cook with Luca in the browser
+
+Open `/webar` on the web version. See [setup and deploy](docs/webar/README.md), [models](docs/webar/ASSETS.md) and the [testing report](docs/webar/TESTING.md).
+
 ## Plug in your assets
 
 ### 1. Luca's `.glb` avatar
 
-1. Export a rigged, animated model as a single binary glTF file and save it as `assets/models/luca.glb`. Stand it upright, feet at the origin, about 1.8 m tall. Keep it small (aim under 10 MB) because it ships inside the app.
+1. Export a rigged, animated model as a single binary glTF file and save it as `assets/models/chef/luca.glb` (`assets/models/luca.glb` also works). Stand it upright, feet at the origin, about 1.8 m tall. Keep it small (aim under 10 MB) because it ships inside the app.
 2. In `src/hologram/config.ts`, change `LUCA_AVATAR`:
 
    ```ts
    export const LUCA_AVATAR = {
-     model: require('../../assets/models/luca.glb') as number | string | null,
+     model: require('../../assets/models/chef/luca.glb') as number | string | null,
      scale: 1,       // raise or lower until he stands about 1.8 units tall
      rotationY: 0,   // radians; Math.PI turns him around
      arScale: 0.25,  // size on a real counter in AR
@@ -237,6 +244,7 @@ In AR: move the phone until a surface is highlighted, tap it to place the chef, 
 npm run typecheck
 npx expo lint
 node scripts/check-step-duration.mjs
+node scripts/check-webar.mjs
 cd backend; npm run typecheck
 ```
 
