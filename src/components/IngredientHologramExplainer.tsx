@@ -65,7 +65,8 @@ function welcomeLine(recipeName: string) {
 /** What Chef Luca says about an ingredient: its chef tip, or a simple line when none is written yet. */
 function explanationFor(ingredient: Ingredient) {
   const tip = typeof ingredient.chefTip === 'string' ? ingredient.chefTip.trim() : '';
-  return tip || ingredient.name + ', ' + ingredient.amount + '. Put it on your counter when you have it ready.';
+  // No amount here: the bubble would keep an old one after the number of people changes.
+  return tip || ingredient.name + '. Put it on your counter when you have it ready.';
 }
 
 function useReduceMotion() {
