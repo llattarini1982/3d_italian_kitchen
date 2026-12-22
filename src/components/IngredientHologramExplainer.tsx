@@ -15,6 +15,7 @@ import {
   View,
 } from 'react-native';
 
+import { INGREDIENT_PHOTOS } from '@/data/ingredientPhotos';
 import type { Ingredient } from '@/data/types';
 import { EXPLAINER_CLIPS, HOLOGRAM_STILL } from '@/hologram/config';
 import { colors, fonts, gutter, radius } from '@/theme/colors';
@@ -65,7 +66,8 @@ function welcomeLine(recipeName: string) {
 /** What Chef Luca says about an ingredient: its chef tip, or a simple line when none is written yet. */
 function explanationFor(ingredient: Ingredient) {
   const tip = typeof ingredient.chefTip === 'string' ? ingredient.chefTip.trim() : '';
-  return tip || ingredient.name + ', ' + ingredient.amount + '. Put it on your counter when you have it ready.';
+  // No amount here: the bubble would keep an old one after the number of people changes.
+  return tip || ingredient.name + '. Put it on your counter when you have it ready.';
 }
 
 function useReduceMotion() {
@@ -213,6 +215,7 @@ export function IngredientHologramExplainer({
   const { width: screenWidth } = useWindowDimensions();
   const cardWidth = Math.round(Math.min(280, Math.max(216, screenWidth * 0.68)));
   const snap = cardWidth + CARD_GAP;
+  const photoCredits = ingredients.flatMap(({ name }) => INGREDIENT_PHOTOS[name]?.credit ?? []).join(', ');
   const compact = screenWidth < 380;
   const total = ingredients.length;
 
@@ -220,8 +223,6 @@ export function IngredientHologramExplainer({
   const [line, setLine] = useState(() => welcomeText ?? welcomeLine(recipeName));
   const [explaining, setExplaining] = useState(false);
   const [voiceOn, setVoiceOn] = useState(true);
-  const [tourActive, setTourActive] = useState(false);
-  const [tourPaused, setTourPaused] = useState(false);
   const [prepped, setPrepped] = useState<boolean[]>(() => ingredients.map(() => false));
   const [celebrated, setCelebrated] = useState(false);
   const [audioUri, setAudioUri] = useState<string | number | null>(null);
@@ -230,8 +231,6 @@ export function IngredientHologramExplainer({
 
   // Refs mirror state that timers and speech callbacks read later.
   const voiceOnRef = useRef(true);
-  const tourRef = useRef({ active: false, paused: false });
-  const tourNext = useRef(0);
   const speechId = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingDone = useRef<(() => void) | null>(null);
@@ -311,49 +310,7 @@ export function IngredientHologramExplainer({
     say(explanationFor(ingredient), onDone, ingredient.audioUrl);
   }
 
-  function stopTour() {
-    tourRef.current = { active: false, paused: false };
-    setTourActive(false);
-    setTourPaused(false);
-  }
-
-  function tourStep(index: number) {
-    if (!tourRef.current.active) return;
-    if (index >= total) {
-      stopTour();
-      setExplaining(false);
-      return;
-    }
-    tourNext.current = index;
-    explain(index, () => {
-      if (!tourRef.current.active || tourRef.current.paused) return;
-      tourNext.current = index + 1;
-      timer.current = setTimeout(() => tourStep(index + 1), 700);
-    });
-  }
-
-  function onWalkPress() {
-    if (!tourActive) {
-      tourRef.current = { active: true, paused: false };
-      setTourActive(true);
-      setTourPaused(false);
-      tourStep(0);
-      return;
-    }
-    if (!tourPaused) {
-      // Pause. If the current ingredient was cut off mid-sentence, Resume repeats it.
-      tourRef.current.paused = true;
-      setTourPaused(true);
-      halt();
-      return;
-    }
-    tourRef.current.paused = false;
-    setTourPaused(false);
-    tourStep(tourNext.current);
-  }
-
   function onCardPress(index: number) {
-    stopTour();
     explain(index);
   }
 
@@ -366,8 +323,7 @@ export function IngredientHologramExplainer({
     if (allPrepped && !celebratedRef.current) {
       celebratedRef.current = true;
       setCelebrated(true);
-      stopTour();
-      say(READY_LINE, undefined, READY_VOICE);
+        say(READY_LINE, undefined, READY_VOICE);
     } else if (!allPrepped && celebratedRef.current) {
       celebratedRef.current = false;
       setCelebrated(false);
@@ -442,7 +398,6 @@ export function IngredientHologramExplainer({
   }
 
   function askChef(ingredient: Ingredient) {
-    stopTour();
     halt();
     onAskChef?.(ingredient);
   }
@@ -510,33 +465,6 @@ export function IngredientHologramExplainer({
 
         <View style={styles.controls}>
           <Pressable
-            onPress={onWalkPress}
-            style={({ pressed }) => [styles.control, styles.controlPrimary, pressed && styles.pressed]}
-            accessibilityRole="button"
-            accessibilityLabel={
-              !tourActive ? 'Walk me through all ingredients' : tourPaused ? 'Resume walk-through' : 'Pause walk-through'
-            }
-          >
-            <Ionicons name={!tourActive ? 'play-circle' : tourPaused ? 'play' : 'pause'} size={18} color={DARK} />
-            <Text style={styles.controlPrimaryText}>
-              {!tourActive ? 'Walk me through all' : tourPaused ? 'Resume' : 'Pause'}
-            </Text>
-          </Pressable>
-          {tourActive ? (
-            <Pressable
-              onPress={() => {
-                stopTour();
-                halt();
-              }}
-              style={({ pressed }) => [styles.control, pressed && styles.pressed]}
-              accessibilityRole="button"
-              accessibilityLabel="Stop walk-through"
-            >
-              <Ionicons name="stop" size={16} color={GOLD_SOFT} />
-              <Text style={styles.controlText}>Stop</Text>
-            </Pressable>
-          ) : null}
-          <Pressable
             onPress={toggleVoice}
             style={({ pressed }) => [styles.control, pressed && styles.pressed]}
             accessibilityRole="switch"
@@ -572,6 +500,7 @@ export function IngredientHologramExplainer({
         {ingredients.map((ingredient, index) => {
           const active = selected === index;
           const checked = prepped[index];
+          const photo = INGREDIENT_PHOTOS[ingredient.name];
           return (
             <Pressable
               key={ingredient.name + index}
@@ -586,6 +515,8 @@ export function IngredientHologramExplainer({
               accessibilityLabel={'Hear Chef Luca explain ' + ingredient.name + ', ' + ingredient.amount}
               accessibilityState={{ selected: active }}
             >
+              {/* Decorative: the card's own label already names the ingredient. */}
+              {photo ? <Image source={photo.source} style={styles.cardPhoto} contentFit="cover" accessible={false} /> : null}
               <View style={styles.cardTop}>
                 <Text style={styles.cardIndex}>{index + 1}</Text>
                 <Ionicons
@@ -630,6 +561,9 @@ export function IngredientHologramExplainer({
           );
         })}
       </ScrollView>
+      {photoCredits ? (
+        <Text style={styles.photoCredits}>Photos: {photoCredits}. CC BY 2.0 (creativecommons.org/licenses/by/2.0), cropped.</Text>
+      ) : null}
 
       <View style={styles.progressTrack}>
         <View style={[styles.progressFill, { width: progressWidth }]} />
@@ -750,8 +684,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(226,182,90,0.45)',
   },
-  controlPrimary: { backgroundColor: GOLD, borderColor: GOLD },
-  controlPrimaryText: { fontFamily: fonts.sansSemi, fontSize: 14, color: DARK },
   controlText: { fontFamily: fonts.sansSemi, fontSize: 14, color: GOLD_SOFT },
   pressed: { opacity: 0.75 },
   prepHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 18 },
@@ -777,6 +709,17 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 0 },
   },
+  // Reaches the card's edges, past its 14 padding.
+  cardPhoto: {
+    height: 130,
+    marginTop: -14,
+    marginHorizontal: -14,
+    marginBottom: 8,
+    borderTopLeftRadius: radius.md - 1.5,
+    borderTopRightRadius: radius.md - 1.5,
+    backgroundColor: DARK_CARD_ACTIVE,
+  },
+  photoCredits: { fontFamily: fonts.sans, fontSize: 11, lineHeight: 15, color: colors.muted, marginTop: 6 },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   cardIndex: { fontFamily: fonts.sansBold, fontSize: 12, color: MUTED_TEXT },
   cardName: { fontFamily: fonts.serif, fontSize: 17, lineHeight: 22, color: CREAM_TEXT, marginTop: 4 },

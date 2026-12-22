@@ -14,6 +14,11 @@ export const colors = {
   white: '#FFFFFF',
   chip: '#F6E7D8',
   danger: '#8C2F2F',
+  // Welcome intro (dark hologram stage)
+  night: '#07090C',
+  gold: '#F2B63C',
+  goldBright: '#FFD166',
+  goldInk: '#2A1A00',
 } as const;
 
 export const fonts = {

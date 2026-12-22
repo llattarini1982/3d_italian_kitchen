@@ -1,8 +1,10 @@
 import {
   DataTexture,
+  DoubleSide,
   LinearFilter,
   LinearMipmapLinearFilter,
   MeshBasicMaterial,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
   RepeatWrapping,
   SRGBColorSpace,
@@ -73,10 +75,24 @@ function woodTexture(base: Rgb, repeat: [number, number], seed: number) {
   });
 }
 
+function endGrainTexture() {
+  return textureFrom(256, [1, 1], (x, y, _size, random) => {
+    const blockX = Math.floor(x / 32);
+    const blockY = Math.floor(y / 32);
+    const seam = x % 32 < 1 || y % 32 < 1 ? -19 : 0;
+    const localX = (x % 32) - 15.5;
+    const localY = (y % 32) - 15.5;
+    const rings = Math.sin(Math.hypot(localX, localY) * (0.65 + (blockX % 3) * 0.13) + blockY) * 10;
+    const tone = ((blockX * 17 + blockY * 29) % 23) - 11;
+    return [...vary([190, 145, 94], rings + tone + seam + (random() - 0.5) * 5), 255];
+  });
+}
+
 export function createKitchenTextures() {
   const walnut = woodTexture([91, 51, 29], [1.5, 1.5], 3);
   const darkWood = woodTexture([56, 32, 20], [2, 1], 7);
   const tealWood = woodTexture([31, 78, 70], [1, 1], 11);
+  const board = endGrainTexture();
 
   const brick = textureFrom(256, [6, 3.2], (x, y) => {
     const row = Math.floor(y / 32);
@@ -91,29 +107,28 @@ export function createKitchenTextures() {
     return [...color, 255];
   });
 
-  const floor = textureFrom(256, [8, 9], (x, y) => {
-    const tileX = Math.floor(x / 64);
+  const floor = textureFrom(256, [5, 6], (x, y) => {
+    const tileX = Math.floor(x / 128);
     const tileY = Math.floor(y / 64);
-    const index = tileX + tileY * 5;
-    const grout = x % 64 < 1 || y % 64 < 1;
-    const edge = Math.min(x % 64, y % 64, 63 - (x % 64), 63 - (y % 64));
-    const wear = edge < 4 ? -6 : 0;
+    const index = tileX + tileY * 3;
+    const grout = x % 128 < 1 || y % 64 < 1;
+    const cloud = Math.sin(x * 0.037 + y * 0.025) * 3 + Math.cos(y * 0.061) * 2;
     const grain = ((x * 23 + y * 7 + index * 31) % 21) - 10;
-    const color: Rgb = grout ? [130, 99, 73] : vary([151, 91, 60], ((index * 19) % 15) - 7 + grain * 0.28 + wear);
+    const color: Rgb = grout ? [174, 171, 161] : vary([202, 197, 184], cloud + grain * 0.22);
     return [...color, 255];
   });
 
   const stone = textureFrom(256, [2.4, 1.4], (x, y) => {
-    const broad = Math.sin(x * 0.034 + y * 0.048 + Math.sin(y * 0.021) * 3);
-    const vein = Math.pow(Math.max(0, 1 - Math.abs(broad) * 5), 3) * -25;
+    const broad = Math.sin(x * 0.025 + y * 0.036 + Math.sin(y * 0.018) * 3);
+    const vein = Math.pow(Math.max(0, 1 - Math.abs(broad) * 7), 4) * -11;
     const grain = ((x * 7 + y * 11) % 13) - 6;
-    return [...vary([198, 185, 158], vein + grain * 0.7), 255];
+    return [...vary([231, 230, 222], vein + grain * 0.35), 255];
   });
 
   const plaster = textureFrom(128, [3, 2], (x, y) => {
-    const cloud = Math.sin(x * 0.09) * Math.cos(y * 0.07) * 4;
+    const cloud = Math.sin(x * 0.09) * Math.cos(y * 0.07) * 1.5;
     const grain = ((x * 11 + y * 17) % 15) - 7;
-    return [...vary([207, 190, 160], cloud + grain * 0.32), 255];
+    return [...vary([239, 240, 234], cloud + grain * 0.12), 255];
   });
 
   const backsplash = textureFrom(256, [3.4, 1], (x, y) => {
@@ -125,15 +140,18 @@ export function createKitchenTextures() {
     return [...color, 255];
   });
 
-  const sky = textureFrom(128, [1, 1], (x, y, size) => {
+  const sky = textureFrom(256, [1, 1], (x, y, size, random) => {
     const t = y / size;
-    const glow = Math.exp(-((x - size * 0.68) ** 2 + (y - size * 0.28) ** 2) / 950) * 25;
-    const horizon = size * 0.61 + Math.sin(x * 0.075) * 5 + Math.sin(x * 0.023) * 8;
-    const oliveHill = size * 0.73 + Math.sin(x * 0.04 + 1.8) * 7;
-    let color: Rgb = [151 + t * 52 + glow, 190 + t * 30 + glow, 199 + t * 19 + glow];
-    if (y > horizon) color = [134, 153, 128];
-    if (y > oliveHill) color = [103, 127, 91];
-    if (y > size * 0.9) color = [157, 151, 105];
+    const glow = Math.exp(-((x - size * 0.72) ** 2 + (y - size * 0.82) ** 2) / 3200) * 30;
+    const foliage = Math.sin(x * 0.037 + Math.sin(y * 0.043) * 1.7) * 0.8 + Math.cos(y * 0.057 - x * 0.019) * 0.55;
+    const fine = Math.sin(x * 0.21 + Math.sin(y * 0.13) * 2.2) * Math.cos(y * 0.17 + Math.sin(x * 0.11));
+    const canopy = size * 0.56 + Math.sin(x * 0.034) * 14 + Math.sin(x * 0.09 + 1.2) * 6;
+    let color: Rgb = [190 + (1 - t) * 28 + glow, 218 + (1 - t) * 18 + glow, 229 + (1 - t) * 10 + glow];
+    if (y < canopy) {
+      const light = foliage * 28 + fine * 12 + (random() - 0.5) * 15;
+      color = vary([99, 142, 77], light);
+    }
+    if (y < size * 0.13) color = vary([139, 157, 91], foliage * 14 + fine * 5);
     return [...color, 255];
   });
 
@@ -144,18 +162,75 @@ export function createKitchenTextures() {
   });
   shadow.wrapS = shadow.wrapT = RepeatWrapping;
 
-  return { walnut, darkWood, tealWood, brick, floor, stone, plaster, backsplash, sky, shadow };
+  // Guanciale: creamy fat with uneven ribbons and fine veins of cured lean meat.
+  const guanciale = textureFrom(128, [1, 1], (x, y, size, random) => {
+    const v = y / size;
+    const primary = 0.43 + Math.sin(x * 0.045) * 0.1 + Math.sin(x * 0.13 + 0.7) * 0.035;
+    const secondary = 0.76 + Math.sin(x * 0.063 + 1.4) * 0.055;
+    const broad = Math.max(0, Math.min(1, (0.2 + Math.sin(x * 0.17) * 0.025 - Math.abs(v - primary)) * 12));
+    const small = Math.max(0, Math.min(1, (0.075 - Math.abs(v - secondary)) * 18));
+    const vein =
+      Math.sin(x * 0.21 + y * 0.13 + Math.sin(y * 0.17) * 2.3) +
+      Math.sin(y * 0.37 - x * 0.09 + Math.sin(x * 0.11) * 1.9) +
+      Math.sin(x * 0.053 + y * 0.29) * 0.7;
+    const marbling = Math.max(0, Math.min(0.38, (vein - 1.25) * 0.22));
+    const lean = Math.max(broad * Math.max(0.3, Math.min(1, 1.2 - vein * 0.45)), small * 0.88, marbling);
+    const mix = (fat: number, meat: number) => fat + (meat - fat) * lean;
+    return [...vary([mix(246, 194), mix(229, 91), mix(211, 82)], (random() - 0.5) * 9), 255];
+  });
+  // ...and a crust of cracked black pepper outside.
+  const pepperCrust = textureFrom(64, [2, 1], (_x, _y, _size, random) => {
+    const speck = random();
+    return [...vary(speck > 0.85 ? [168, 132, 92] : speck > 0.4 ? [74, 52, 36] : [38, 27, 20], (random() - 0.5) * 16), 255];
+  });
+
+  const eggShell = textureFrom(128, [2, 1], (x, y, _size, random) => {
+    const pore = random() > 0.965 ? -19 : 0;
+    const cloudy = Math.sin(x * 0.16 + Math.sin(y * 0.08)) * 1.8 + Math.cos(y * 0.21) * 1.2;
+    return [...vary([250, 244, 228], cloudy + pore + (random() - 0.5) * 4), 255];
+  });
+
+  const pecorino = textureFrom(128, [1.4, 1.4], (x, y, _size, random) => {
+    const cell = Math.sin(x * 0.39 + Math.sin(y * 0.17)) * Math.cos(y * 0.31) * 3;
+    const eye = random() > 0.986 ? -32 : 0;
+    return [...vary([239, 218, 161], cell + eye + (random() - 0.5) * 7), 255];
+  });
+
+  const cheeseRind = textureFrom(128, [2, 1], (x, y, _size, random) => {
+    const ridges = Math.sin(x * 0.43 + Math.sin(y * 0.08) * 2) * 10;
+    return [...vary([157, 116, 61], ridges + (random() - 0.5) * 18), 255];
+  });
+
+  const mortar = textureFrom(128, [1.5, 1], (x, y, _size, random) => {
+    const cloudy = Math.sin(x * 0.075 + y * 0.11) * 9 + Math.cos(y * 0.19 - x * 0.06) * 5;
+    const mica = random() > 0.97 ? 24 : 0;
+    return [...vary([93, 94, 91], cloudy + mica + (random() - 0.5) * 12), 255];
+  });
+
+  return {
+    walnut, darkWood, tealWood, board, brick, floor, stone, plaster, backsplash, sky, shadow,
+    guanciale, pepperCrust, eggShell, pecorino, cheeseRind, mortar,
+  };
 }
 
 export type KitchenTextures = ReturnType<typeof createKitchenTextures>;
 
-export function createKitchenMaterials(textures: KitchenTextures) {
+export function createKitchenMaterials(textures: KitchenTextures, environment?: Texture) {
   const standard = (map: Texture, roughness: number, bumpScale: number) =>
     new MeshStandardMaterial({ map, bumpMap: map, bumpScale, roughness, metalness: 0.02 });
-  return {
+  const materials = {
     walnut: standard(textures.walnut, 0.57, 0.016),
     darkWood: standard(textures.darkWood, 0.66, 0.02),
     tealWood: standard(textures.tealWood, 0.58, 0.015),
+    board: standard(textures.board, 0.58, 0.009),
+    cabinet: new MeshStandardMaterial({ color: '#f1f2ed', roughness: 0.34, metalness: 0.015 }),
+    cabinetShadow: new MeshStandardMaterial({ color: '#d7dad3', roughness: 0.58 }),
+    toeKick: new MeshStandardMaterial({ color: '#8e938d', roughness: 0.5, metalness: 0.35 }),
+    steel: new MeshStandardMaterial({ color: '#d3d8d5', roughness: 0.25, metalness: 0.78 }),
+    blackGlass: new MeshPhysicalMaterial({ color: '#111718', roughness: 0.12, metalness: 0.38, clearcoat: 0.7, clearcoatRoughness: 0.13 }),
+    clearGlass: new MeshPhysicalMaterial({ color: '#e7f0eb', roughness: 0.08, metalness: 0.02, transparent: true, opacity: 0.3, side: DoubleSide, depthWrite: false }),
+    oil: new MeshPhysicalMaterial({ color: '#b59a36', roughness: 0.16, metalness: 0.05, transparent: true, opacity: 0.82, clearcoat: 0.6 }),
+    water: new MeshPhysicalMaterial({ color: '#8fa9aa', roughness: 0.13, metalness: 0.18, transparent: true, opacity: 0.72, clearcoat: 0.8 }),
     brick: standard(textures.brick, 0.92, 0.055),
     floor: standard(textures.floor, 0.84, 0.028),
     stone: standard(textures.stone, 0.3, 0.012),
@@ -164,20 +239,46 @@ export function createKitchenMaterials(textures: KitchenTextures) {
     iron: new MeshStandardMaterial({ color: '#282723', roughness: 0.38, metalness: 0.78 }),
     brass: new MeshStandardMaterial({ color: '#a47b3f', roughness: 0.3, metalness: 0.82 }),
     copper: new MeshStandardMaterial({ color: '#a65f32', roughness: 0.3, metalness: 0.72 }),
-    ceramic: new MeshStandardMaterial({ color: '#d9d0b9', roughness: 0.28, metalness: 0.01 }),
+    ceramic: new MeshStandardMaterial({ color: '#eeeee7', roughness: 0.24, metalness: 0.01 }),
     terracotta: new MeshStandardMaterial({ color: '#9c4f31', roughness: 0.88 }),
     glass: new MeshStandardMaterial({ color: '#b8d3c8', roughness: 0.12, metalness: 0.08, transparent: true, opacity: 0.48 }),
     bottle: new MeshStandardMaterial({ color: '#243b25', roughness: 0.22, metalness: 0.06 }),
     leaves: new MeshStandardMaterial({ color: '#315d36', roughness: 0.78 }),
     leavesLight: new MeshStandardMaterial({ color: '#567849', roughness: 0.76 }),
-    linen: new MeshStandardMaterial({ color: '#c5b18b', roughness: 0.96 }),
+    linen: new MeshStandardMaterial({ color: '#d9ddd4', roughness: 0.96 }),
     foodRed: new MeshStandardMaterial({ color: '#a92f20', roughness: 0.42 }),
     foodYellow: new MeshStandardMaterial({ color: '#d5ad35', roughness: 0.5 }),
     dough: new MeshStandardMaterial({ color: '#d7b779', roughness: 0.9 }),
-    sky: new MeshBasicMaterial({ map: textures.sky, color: '#fff5df' }),
-    shadow: new MeshBasicMaterial({ map: textures.shadow, transparent: true, depthWrite: false, opacity: 0.75 }),
-    bulb: new MeshBasicMaterial({ color: '#ffd18a' }),
+    guanciale: new MeshPhysicalMaterial({
+      map: textures.guanciale,
+      bumpMap: textures.guanciale,
+      bumpScale: 0.007,
+      roughness: 0.4,
+      clearcoat: 0.1,
+      clearcoatRoughness: 0.65,
+    }),
+    pepperCrust: standard(textures.pepperCrust, 0.95, 0.05),
+    eggShell: new MeshStandardMaterial({
+      map: textures.eggShell,
+      bumpMap: textures.eggShell,
+      bumpScale: 0.003,
+      roughness: 0.58,
+      vertexColors: true,
+    }),
+    pecorino: standard(textures.pecorino, 0.8, 0.009),
+    cheeseRind: standard(textures.cheeseRind, 0.92, 0.018),
+    mortar: standard(textures.mortar, 0.88, 0.016),
+    sky: new MeshBasicMaterial({ map: textures.sky, color: '#ffffff' }),
+    shadow: new MeshBasicMaterial({ map: textures.shadow, transparent: true, depthWrite: false, opacity: 0.55 }),
+    bulb: new MeshBasicMaterial({ color: '#fff3d5' }),
   };
+  Object.values(materials).forEach((material) => {
+    if (material instanceof MeshStandardMaterial) {
+      material.envMap = environment ?? null;
+      material.envMapIntensity = 0.3;
+    }
+  });
+  return materials;
 }
 
 export type KitchenMaterials = ReturnType<typeof createKitchenMaterials>;

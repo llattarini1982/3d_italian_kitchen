@@ -11,9 +11,10 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { WelcomeIntro } from '@/components/WelcomeIntro';
 import { FavoritesProvider } from '@/state/FavoritesProvider';
 import { ProProvider } from '@/state/ProContext';
 import { colors, fonts } from '@/theme/colors';
@@ -21,6 +22,8 @@ import { colors, fonts } from '@/theme/colors';
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  // Chef Luca's hologram welcome covers the app each time it opens, until Start Cooking or Skip.
+  const [introDone, setIntroDone] = useState(false);
   const [loaded] = useFonts({
     LibreBaskerville_400Regular,
     LibreBaskerville_700Bold,
@@ -66,6 +69,7 @@ export default function RootLayout() {
           <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
           <Stack.Screen name="privacy-policy" options={{ presentation: 'modal' }} />
         </Stack>
+        {!introDone && <WelcomeIntro onDone={() => setIntroDone(true)} />}
         </ProProvider>
       </FavoritesProvider>
     </GestureHandlerRootView>

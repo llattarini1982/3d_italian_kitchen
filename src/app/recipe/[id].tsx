@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { IngredientHologramExplainer } from '@/components/IngredientHologramExplainer';
 import { IconButton, PrimaryButton, Segmented, TintedButton } from '@/components/ui';
 import { useRecipe } from '@/data/recipes';
+import { scaleAmount } from '@/data/scaleAmount';
 import { EXPLAINER_WELCOMES } from '@/hologram/config';
 import { useFavorites } from '@/state/FavoritesProvider';
 import { useProRecipeGate } from '@/state/useProRecipeGate';
@@ -14,12 +15,15 @@ import { colors, fonts, gutter, radius, type } from '@/theme/colors';
 
 const tabs = ['Ingredients', 'Steps', 'Notes'] as const;
 type Tab = (typeof tabs)[number];
+const MAX_PEOPLE = 12;
 
 export default function RecipeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const recipe = useRecipe(id);
   const { isFavorite, toggleFavorite } = useFavorites();
   const [tab, setTab] = useState<Tab>('Ingredients');
+  // null until changed: the recipe is shown for the number of people it was written for.
+  const [chosenPeople, setPeople] = useState<number | null>(null);
   const blocked = useProRecipeGate(recipe?.id);
 
   if (blocked) {
@@ -35,6 +39,8 @@ export default function RecipeScreen() {
   }
 
   const saved = isFavorite(recipe.id);
+  const people = chosenPeople ?? recipe.servings;
+  const peopleLabel = `${people} ${people === 1 ? 'person' : 'people'}`;
 
   return (
     <View style={styles.safe}>
@@ -58,7 +64,7 @@ export default function RecipeScreen() {
           </Text>
           <Text style={styles.description}>{recipe.description}</Text>
           <Text style={styles.meta}>
-            {recipe.timeMinutes} min · {recipe.difficulty} · {recipe.servings} servings · {recipe.regionName}
+            {recipe.timeMinutes} min · {recipe.difficulty} · {peopleLabel} · {recipe.regionName}
           </Text>
 
           <View style={styles.tabs}>
@@ -66,9 +72,35 @@ export default function RecipeScreen() {
           </View>
 
           {tab === 'Ingredients' ? (
+            <View style={styles.people}>
+              <Text style={type.headline}>How many people?</Text>
+              <View style={styles.stepper}>
+                <IconButton
+                  name="remove"
+                  label="Fewer people"
+                  color={people > 1 ? colors.terracotta : colors.line}
+                  onPress={() => setPeople(Math.max(1, people - 1))}
+                />
+                <Text style={styles.peopleCount} accessibilityLabel={peopleLabel} accessibilityLiveRegion="polite">
+                  {people}
+                </Text>
+                <IconButton
+                  name="add"
+                  label="More people"
+                  color={people < MAX_PEOPLE ? colors.terracotta : colors.line}
+                  onPress={() => setPeople(Math.max(people, Math.min(MAX_PEOPLE, people + 1)))}
+                />
+              </View>
+            </View>
+          ) : null}
+
+          {tab === 'Ingredients' ? (
             <IngredientHologramExplainer
               key={recipe.id}
-              ingredients={recipe.ingredients}
+              ingredients={recipe.ingredients.map((item) => ({
+                ...item,
+                amount: scaleAmount(item.amount, recipe.servings, people),
+              }))}
               recipeName={recipe.name}
               talkingClip={EXPLAINER_WELCOMES[recipe.id]?.clip}
               welcomeText={EXPLAINER_WELCOMES[recipe.id]?.line}
@@ -156,6 +188,9 @@ const styles = StyleSheet.create({
   description: { ...type.body, color: colors.muted, textAlign: 'center', marginTop: 6 },
   meta: { ...type.footnote, fontFamily: fonts.sansSemi, textAlign: 'center', marginTop: 10 },
   tabs: { marginTop: 20, marginBottom: 8 },
+  people: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  peopleCount: { ...type.title, minWidth: 36, textAlign: 'center' },
   ingredient: {
     flexDirection: 'row',
     justifyContent: 'space-between',
