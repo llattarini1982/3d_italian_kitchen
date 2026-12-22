@@ -1,9 +1,10 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useEffect, useState, type ComponentType } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Tap } from '@/components/ui';
-import { HOLOGRAM_STILL, type ChefPose } from '@/hologram/config';
+import { HOLOGRAM_STILL } from '@/hologram/config';
 import { canUseViroAR, isExpoGo } from '@/runtime/environment';
 import { colors, fonts } from '@/theme/colors';
 
@@ -17,21 +18,18 @@ export function ARChefExperience({
   recipeId,
   stepNumber,
   pose,
+  ingredients,
+  onToggleIngredient,
   resetKey,
-}: {
-  recipeId?: string;
-  /** 1-based recipe step shown by the hologram. */
-  stepNumber: number;
-  pose: ChefPose;
-  /** Change to let the user place the hologram again. */
-  resetKey: number;
-}) {
+}: Omit<ARChefProps, 'onPlacedChange'>) {
   const [permission, requestPermission] = useCameraPermissions();
   const [ViroView, setViroView] = useState<ComponentType<ARChefProps> | null>(null);
   const [placed, setPlaced] = useState(false);
   const [viroError, setViroError] = useState<string | null>(null);
   const [cameraFailed, setCameraFailed] = useState(false);
   const useNativeAR = canUseViroAR();
+  // Just under the screen's header, whatever the size of the notch.
+  const bannerTop = { top: useSafeAreaInsets().top + 48 };
 
   useEffect(() => {
     if (!useNativeAR) return;
@@ -79,13 +77,17 @@ export function ARChefExperience({
           recipeId={recipeId}
           stepNumber={stepNumber}
           pose={pose}
+          ingredients={ingredients}
+          onToggleIngredient={onToggleIngredient}
           resetKey={resetKey}
           onPlacedChange={setPlaced}
         />
-        <View style={styles.banner} pointerEvents="none">
+        <View style={[styles.banner, bannerTop]} pointerEvents="none">
           <Text style={styles.bannerText}>
             {placed
-              ? 'Pinch to resize, twist with two fingers to turn, drag to move.'
+              ? stepNumber === 0
+                ? 'Put each ingredient on its spot, then tap the spot. Twist with two fingers to turn the layout, drag to move it.'
+                : 'Pinch to resize Luca, drag to move him.'
               : 'Move the phone slowly over your counter, then tap a highlighted surface to place the chef.'}
           </Text>
         </View>
@@ -107,7 +109,7 @@ export function ARChefExperience({
         />
       )}
       <Image source={HOLOGRAM_STILL} style={styles.hologram} resizeMode="contain" />
-      <View style={styles.banner}>
+      <View style={[styles.banner, bannerTop]}>
         <Text style={styles.bannerText}>
           {showFallback
             ? 'Camera preview is unavailable here. The hologram is shown on a stand-in counter. On a phone, allow the camera to see your real kitchen.'
@@ -136,7 +138,6 @@ const styles = StyleSheet.create({
   },
   banner: {
     position: 'absolute',
-    top: 64,
     left: 16,
     right: 16,
     backgroundColor: 'rgba(20, 14, 10, 0.72)',

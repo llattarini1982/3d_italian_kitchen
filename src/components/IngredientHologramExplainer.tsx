@@ -17,7 +17,7 @@ import {
 
 import { INGREDIENT_PHOTOS } from '@/data/ingredientPhotos';
 import type { Ingredient } from '@/data/types';
-import { EXPLAINER_CLIPS, HOLOGRAM_STILL } from '@/hologram/config';
+import { EXPLAINER_CLIPS, HOLOGRAM_STILL, READY_VOICE } from '@/hologram/config';
 import { colors, fonts, gutter, radius } from '@/theme/colors';
 
 // Warm dark-and-gold hologram palette, shared with the Italian Kitchen Pro paywall.
@@ -51,8 +51,6 @@ type Props = {
 };
 
 const READY_LINE = "Perfetto! You selected all our ingredients. Let's start!";
-/** Luca's own recording of READY_LINE, played when the last ingredient is ticked. */
-const READY_VOICE = require('../../assets/hologram/all-ingredients-ready.m4a');
 const CARD_GAP = 12;
 
 function welcomeLine(recipeName: string) {

@@ -153,6 +153,34 @@ export function getNaturalClip(recipeId: string | undefined, stepNumber: number)
 }
 
 /**
+ * Luca cut out on one key colour for ViroReact, made by scripts/make-ar-clips.py. Native AR only.
+ * Size in metres: he stands 45 cm tall in a 496x688 frame, feet on its bottom edge.
+ */
+export const AR_CLIP = { keyColor: '#00ffff', width: 0.342, height: 0.475 };
+
+const AR_IDLE: number = require('../../assets/hologram-ar/idle.mp4');
+
+/** Index 0 is setting out the ingredients, then one clip per step. */
+const AR_CLIPS: Record<string, number[]> = {
+  'spaghetti-alla-carbonara': [
+    require('../../assets/hologram-ar/carbonara-welcome.mp4'),
+    require('../../assets/hologram-ar/carbonara-step1.mp4'),
+    require('../../assets/hologram-ar/carbonara-step2.mp4'),
+    require('../../assets/hologram-ar/carbonara-step3.mp4'),
+    require('../../assets/hologram-ar/carbonara-step4.mp4'),
+    require('../../assets/hologram-ar/carbonara-step5.mp4'),
+  ],
+};
+
+/** AR clip for a step (0 = setting out the ingredients). Steps without one show Luca waiting, silently. */
+export function getARClip(recipeId: string | undefined, stepNumber: number): number {
+  return (recipeId ? AR_CLIPS[recipeId]?.[stepNumber] : undefined) ?? AR_IDLE;
+}
+
+/** Luca's recording of "Perfetto! You selected all our ingredients. Let's start!" */
+export const READY_VOICE: number = require('../../assets/hologram/all-ingredients-ready.m4a');
+
+/**
  * Ingredient explainer clips (black-background, already keyed). `null` shows HOLOGRAM_STILL.
  * Metro resolves require() at bundle time, so a missing file breaks the build: drop the file
  * into assets/hologram/ first, then uncomment its line. A remote https URL string also works.
