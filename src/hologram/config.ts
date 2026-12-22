@@ -177,6 +177,16 @@ export function getARClip(recipeId: string | undefined, stepNumber: number): num
   return (recipeId ? AR_CLIPS[recipeId]?.[stepNumber] : undefined) ?? AR_IDLE;
 }
 
+/** Close-up how-to videos for the Step-by-Step page (1-based steps), square. Not holograms: they play in a normal player. */
+export const STEP_VIDEOS: Record<string, Record<number, { source: number; label: string }>> = {
+  'spaghetti-alla-carbonara': {
+    2: {
+      source: require('../../assets/hologram/carbonara-step2-cutting.mp4'),
+      label: 'Video: Chef Luca slices the guanciale and chops it into strips',
+    },
+  },
+};
+
 /** Luca's recording of "Perfetto! You selected all our ingredients. Let's start!" */
 export const READY_VOICE: number = require('../../assets/hologram/all-ingredients-ready.m4a');
 
