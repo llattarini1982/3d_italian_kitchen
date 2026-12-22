@@ -257,7 +257,7 @@ function Slate({ x, radius }: { x: number; radius: number }) {
   return (
     <mesh position={[x, 0.006, 0]} castShadow receiveShadow>
       <cylinderGeometry args={[radius, radius, 0.012, 40]} />
-      <meshStandardMaterial envMapIntensity={0.3} color="#292b2c" roughness={0.87} />
+      <meshStandardMaterial envMapIntensity={0.3} color="#79533a" roughness={0.87} />
     </mesh>
   );
 }
@@ -286,7 +286,7 @@ export function CarbonaraCounter({ materials }: { materials: KitchenMaterials })
   useEffect(() => () => Object.values(shapes).forEach((shape) => shape.dispose()), [shapes]);
 
   return (
-    <group position={[narrow ? -0.05 : 0, 0.978, -0.55]} scale={narrow ? 0.8 : 1}>
+    <group position={[narrow ? -0.035 : 0, 0.978, -0.46]} scale={narrow ? 0.8 : 1}>
       <mesh geometry={shapes.board} position={[-0.86, 0.016, 0]} rotation={[0, 0.06, 0]} material={materials.board} castShadow receiveShadow />
       {!narrow ? (
         <>
@@ -306,7 +306,7 @@ export function CarbonaraCounter({ materials }: { materials: KitchenMaterials })
 
       <group position={[-0.23, 0, 0.02]}>
         <mesh geometry={shapes.eggBowl} castShadow receiveShadow>
-          <meshStandardMaterial envMapIntensity={0.3} color="#191a1c" roughness={0.34} metalness={0.08} />
+          <meshStandardMaterial envMapIntensity={0.3} color="#ac7948" roughness={0.34} metalness={0.08} />
         </mesh>
         <mesh geometry={shapes.eggs} material={materials.eggShell} castShadow receiveShadow />
       </group>
