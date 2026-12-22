@@ -1,0 +1,317 @@
+{
+ "carbonara-finished": {
+  "path": "models/dishes/carbonara-finished.glb",
+  "size": [
+   0.1585,
+   0.061,
+   0.1562
+  ],
+  "triangles": 49544
+ },
+ "cheese-grater": {
+  "path": "models/tools/cheese-grater.glb",
+  "size": [
+   0.108,
+   0.232,
+   0.084
+  ],
+  "triangles": 1208
+ },
+ "chef-knife": {
+  "path": "models/tools/chef-knife.glb",
+  "size": [
+   0.3333,
+   0.0248,
+   0.045
+  ],
+  "triangles": 1200
+ },
+ "chopping-board": {
+  "path": "models/tools/chopping-board.glb",
+  "size": [
+   0.435,
+   0.02,
+   0.22
+  ],
+  "triangles": 820
+ },
+ "colander": {
+  "path": "models/cookware/colander.glb",
+  "size": [
+   0.2917,
+   0.104,
+   0.228
+  ],
+  "triangles": 2392
+ },
+ "counter-top": {
+  "path": "models/environments/counter-top.glb",
+  "size": [
+   1.62,
+   0.045,
+   1.12
+  ],
+  "triangles": 716
+ },
+ "egg": {
+  "path": "models/ingredients/eggs/egg.glb",
+  "size": [
+   0.057,
+   0.0447,
+   0.0447
+  ],
+  "triangles": 952
+ },
+ "egg-cheese-mix": {
+  "path": "models/ingredients/liquids/egg-cheese-mix.glb",
+  "size": [
+   0.16,
+   0.0109,
+   0.16
+  ],
+  "triangles": 2880
+ },
+ "egg-cracked": {
+  "path": "models/ingredients/eggs/egg-cracked.glb",
+  "size": [
+   0.1022,
+   0.0413,
+   0.0639
+  ],
+  "triangles": 4160
+ },
+ "egg-yolks": {
+  "path": "models/ingredients/eggs/egg-yolks.glb",
+  "size": [
+   0.098,
+   0.018,
+   0.098
+  ],
+  "triangles": 3560
+ },
+ "fork": {
+  "path": "models/tools/fork.glb",
+  "size": [
+   0.2103,
+   0.0135,
+   0.0244
+  ],
+  "triangles": 1488
+ },
+ "frying-pan": {
+  "path": "models/cookware/frying-pan.glb",
+  "size": [
+   0.4873,
+   0.0883,
+   0.284
+  ],
+  "triangles": 1876
+ },
+ "guanciale-block": {
+  "path": "models/ingredients/meat/guanciale-block.glb",
+  "size": [
+   0.1721,
+   0.0545,
+   0.0869
+  ],
+  "triangles": 3888
+ },
+ "guanciale-crispy": {
+  "path": "models/ingredients/meat/guanciale-crispy.glb",
+  "size": [
+   0.184,
+   0.0161,
+   0.184
+  ],
+  "triangles": 7640
+ },
+ "guanciale-diced": {
+  "path": "models/ingredients/meat/guanciale-diced.glb",
+  "size": [
+   0.1088,
+   0.0313,
+   0.1252
+  ],
+  "triangles": 7520
+ },
+ "induction-cooker": {
+  "path": "models/cookware/induction-cooker.glb",
+  "size": [
+   0.6,
+   0.046,
+   0.371
+  ],
+  "triangles": 1432
+ },
+ "kitchen-towel": {
+  "path": "models/tools/kitchen-towel.glb",
+  "size": [
+   0.2033,
+   0.0196,
+   0.1339
+  ],
+  "triangles": 8544
+ },
+ "measuring-cup": {
+  "path": "models/tools/measuring-cup.glb",
+  "size": [
+   0.134,
+   0.105,
+   0.089
+  ],
+  "triangles": 1388
+ },
+ "mixing-bowl": {
+  "path": "models/cookware/mixing-bowl.glb",
+  "size": [
+   0.23,
+   0.085,
+   0.23
+  ],
+  "triangles": 1440
+ },
+ "pasta-pot": {
+  "path": "models/cookware/pasta-pot.glb",
+  "size": [
+   0.3047,
+   0.151,
+   0.238
+  ],
+  "triangles": 2552
+ },
+ "pasta-tongs": {
+  "path": "models/tools/pasta-tongs.glb",
+  "size": [
+   0.2539,
+   0.0091,
+   0.0503
+  ],
+  "triangles": 1120
+ },
+ "pasta-water": {
+  "path": "models/ingredients/liquids/pasta-water.glb",
+  "size": [
+   0.2,
+   0.0052,
+   0.2
+  ],
+  "triangles": 396
+ },
+ "pecorino-grated": {
+  "path": "models/ingredients/cheese/pecorino-grated.glb",
+  "size": [
+   0.1007,
+   0.0299,
+   0.101
+  ],
+  "triangles": 20298
+ },
+ "pecorino-wedge": {
+  "path": "models/ingredients/cheese/pecorino-wedge.glb",
+  "size": [
+   0.1137,
+   0.0828,
+   0.0795
+  ],
+  "triangles": 2836
+ },
+ "pepper-grinder": {
+  "path": "models/tools/pepper-grinder.glb",
+  "size": [
+   0.056,
+   0.175,
+   0.056
+  ],
+  "triangles": 1272
+ },
+ "pepper-ground": {
+  "path": "models/ingredients/spices/pepper-ground.glb",
+  "size": [
+   0.072,
+   0.0212,
+   0.072
+  ],
+  "triangles": 12976
+ },
+ "peppercorns": {
+  "path": "models/ingredients/spices/peppercorns.glb",
+  "size": [
+   0.072,
+   0.0212,
+   0.072
+  ],
+  "triangles": 2476
+ },
+ "pot-lid": {
+  "path": "models/cookware/pot-lid.glb",
+  "size": [
+   0.238,
+   0.053,
+   0.238
+  ],
+  "triangles": 1360
+ },
+ "salt": {
+  "path": "models/ingredients/spices/salt.glb",
+  "size": [
+   0.072,
+   0.0212,
+   0.072
+  ],
+  "triangles": 10176
+ },
+ "salt-cellar": {
+  "path": "models/tools/salt-cellar.glb",
+  "size": [
+   0.086,
+   0.078,
+   0.086
+  ],
+  "triangles": 1200
+ },
+ "serving-plate": {
+  "path": "models/cookware/serving-plate.glb",
+  "size": [
+   0.27,
+   0.0255,
+   0.27
+  ],
+  "triangles": 1728
+ },
+ "spaghetti-cooked": {
+  "path": "models/ingredients/pasta/spaghetti-cooked.glb",
+  "size": [
+   0.1724,
+   0.0521,
+   0.1747
+  ],
+  "triangles": 34592
+ },
+ "spaghetti-dry": {
+  "path": "models/ingredients/pasta/spaghetti-dry.glb",
+  "size": [
+   0.2678,
+   0.0492,
+   0.049
+  ],
+  "triangles": 9078
+ },
+ "whisk": {
+  "path": "models/tools/whisk.glb",
+  "size": [
+   0.0637,
+   0.2438,
+   0.0542
+  ],
+  "triangles": 2632
+ },
+ "wooden-spoon": {
+  "path": "models/tools/wooden-spoon.glb",
+  "size": [
+   0.316,
+   0.0141,
+   0.054
+  ],
+  "triangles": 1292
+ }
+}

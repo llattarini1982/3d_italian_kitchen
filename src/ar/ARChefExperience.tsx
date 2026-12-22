@@ -1,6 +1,6 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useEffect, useState, type ComponentType } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Tap } from '@/components/ui';
@@ -28,8 +28,16 @@ export function ARChefExperience({
   const [viroError, setViroError] = useState<string | null>(null);
   const [cameraFailed, setCameraFailed] = useState(false);
   const useNativeAR = canUseViroAR();
-  // Just under the screen's header, whatever the size of the notch.
-  const bannerTop = { top: useSafeAreaInsets().top + 48 };
+  // Below the screen's title (44 pt buttons), whatever the size of the notch or Dynamic Island.
+  const bannerTop = { top: useSafeAreaInsets().top + 60 };
+  // The gestures are explained once, then the camera view is left clear.
+  const hint = !placed ? 'place' : stepNumber === 0 ? 'ingredients' : 'cook';
+  const [seen, setSeen] = useState<string | null>(null);
+  useEffect(() => {
+    if (hint === 'place') return;
+    const timer = setTimeout(() => setSeen(hint), 6000);
+    return () => clearTimeout(timer);
+  }, [hint]);
 
   useEffect(() => {
     if (!useNativeAR) return;
@@ -82,15 +90,17 @@ export function ARChefExperience({
           resetKey={resetKey}
           onPlacedChange={setPlaced}
         />
-        <View style={[styles.banner, bannerTop]} pointerEvents="none">
-          <Text style={styles.bannerText}>
-            {placed
-              ? stepNumber === 0
-                ? 'Put each ingredient on its spot, then tap the spot. Twist with two fingers to turn the layout, drag to move it.'
-                : 'Pinch to resize Luca, drag to move him.'
-              : 'Move the phone slowly over your counter, then tap a highlighted surface to place the chef.'}
-          </Text>
-        </View>
+        {hint === seen ? null : (
+          <View style={[styles.banner, bannerTop]} pointerEvents="none">
+            <Text style={styles.bannerText}>
+              {hint === 'place'
+                ? 'Move slowly over your counter, then tap a highlighted spot.'
+                : hint === 'ingredients'
+                  ? 'Tap a spot when its ingredient is there. Drag to move, twist to turn.'
+                  : 'Pinch to resize Luca, drag to move him.'}
+            </Text>
+          </View>
+        )}
       </View>
     );
   }
@@ -112,11 +122,18 @@ export function ARChefExperience({
       <View style={[styles.banner, bannerTop]}>
         <Text style={styles.bannerText}>
           {showFallback
-            ? 'Camera preview is unavailable here. The hologram is shown on a stand-in counter. On a phone, allow the camera to see your real kitchen.'
+            ? 'The camera is off, so Luca stands on a plain background. You can still cook every step.'
             : isExpoGo()
-              ? 'Expo Go preview: the hologram is overlaid on the camera. True counter placement needs a development build with ViroReact.'
-              : viroError ?? 'Starting the AR session…'}
+              ? 'Expo Go preview: Luca floats over the camera. Placing him on the counter needs the full app.'
+              : Platform.OS === 'web'
+                ? 'In a browser, Luca floats over the camera. Placing him on the counter needs the phone app.'
+                : viroError ?? 'Starting the AR session…'}
         </Text>
+        {!permission.granted && Platform.OS !== 'web' ? (
+          <Tap style={styles.settingsLink} onPress={() => void Linking.openSettings()}>
+            <Text style={styles.settingsLabel}>Turn on the camera in Settings</Text>
+          </Tap>
+        ) : null}
       </View>
     </View>
   );
@@ -138,8 +155,8 @@ const styles = StyleSheet.create({
   },
   banner: {
     position: 'absolute',
-    left: 16,
-    right: 16,
+    alignSelf: 'center',
+    maxWidth: '88%',
     backgroundColor: 'rgba(20, 14, 10, 0.72)',
     borderRadius: 12,
     padding: 10,
@@ -147,9 +164,12 @@ const styles = StyleSheet.create({
   bannerText: {
     color: colors.white,
     fontFamily: fonts.sans,
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 14,
+    lineHeight: 19,
+    textAlign: 'center',
   },
+  settingsLink: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+  settingsLabel: { color: colors.white, fontFamily: fonts.sansBold, textDecorationLine: 'underline' },
   permission: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
