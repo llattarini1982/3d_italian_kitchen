@@ -9,7 +9,7 @@ import { HologramVideo } from '@/components/HologramVideo';
 import { StepTimer } from '@/components/StepTimer';
 import { Segmented, Tap } from '@/components/ui';
 import { useRecipe } from '@/data/recipes';
-import { AVATAR_CLIP, getHologramClip, KITCHEN_HERO, LUCA_AVATAR } from '@/hologram/config';
+import { getHologramClip, getNaturalClip, KITCHEN_HERO, LUCA_AVATAR } from '@/hologram/config';
 import { usePro } from '@/state/ProContext';
 import { isComingSoon, isRecipeLocked } from '@/state/proAccess';
 import { colors, fonts } from '@/theme/colors';
@@ -44,7 +44,7 @@ export default function KitchenScreen() {
 
   const step = recipe.steps[stepIndex] ?? recipe.steps[0];
   const pose = stepIndex % 2 === 0 ? 'stir' : 'pasta';
-  const clip = mode === 'avatar' ? AVATAR_CLIP : getHologramClip(recipe.id, stepIndex + 1);
+  const clip = (mode === 'avatar' ? getNaturalClip : getHologramClip)(recipe.id, stepIndex + 1);
   const showsClip = mode === 'video' || !LUCA_AVATAR.model;
   const [keyingFailed, setKeyingFailed] = useState(false);
   const onVideoUnavailable = useCallback(() => setKeyingFailed(true), []);

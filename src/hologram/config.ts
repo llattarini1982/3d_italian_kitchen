@@ -134,6 +134,24 @@ export function getHologramClip(recipeId: string | undefined, stepNumber: number
   return recipe?.steps?.[stepNumber] ?? recipe?.default ?? DEFAULT_CLIP;
 }
 
+/** The same step clips in Luca's own colours, for the 3D Kitchen's "Natural colour" tab (1-based steps). */
+const NATURAL_CLIPS: Record<string, Record<number, HologramClip>> = {
+  'spaghetti-alla-carbonara': Object.fromEntries(
+    [
+      require('../../assets/hologram/carbonara-step1.mp4'),
+      require('../../assets/hologram/carbonara-step2.mp4'),
+      require('../../assets/hologram/carbonara-step3.mp4'),
+      require('../../assets/hologram/carbonara-step4.mp4'),
+      require('../../assets/hologram/carbonara-step5.mp4'),
+    ].map((source, index) => [index + 1, { source, key: { blackKey: 1, hologramTint: 0 } }]),
+  ),
+};
+
+/** Natural-colour clip for a step, falling back to Luca's welcome take. */
+export function getNaturalClip(recipeId: string | undefined, stepNumber: number): HologramClip {
+  return (recipeId ? NATURAL_CLIPS[recipeId]?.[stepNumber] : undefined) ?? AVATAR_CLIP;
+}
+
 /**
  * Ingredient explainer clips (black-background, already keyed). `null` shows HOLOGRAM_STILL.
  * Metro resolves require() at bundle time, so a missing file breaks the build: drop the file

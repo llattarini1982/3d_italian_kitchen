@@ -220,8 +220,6 @@ export function IngredientHologramExplainer({
   const [line, setLine] = useState(() => welcomeText ?? welcomeLine(recipeName));
   const [explaining, setExplaining] = useState(false);
   const [voiceOn, setVoiceOn] = useState(true);
-  const [tourActive, setTourActive] = useState(false);
-  const [tourPaused, setTourPaused] = useState(false);
   const [prepped, setPrepped] = useState<boolean[]>(() => ingredients.map(() => false));
   const [celebrated, setCelebrated] = useState(false);
   const [audioUri, setAudioUri] = useState<string | number | null>(null);
@@ -230,8 +228,6 @@ export function IngredientHologramExplainer({
 
   // Refs mirror state that timers and speech callbacks read later.
   const voiceOnRef = useRef(true);
-  const tourRef = useRef({ active: false, paused: false });
-  const tourNext = useRef(0);
   const speechId = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingDone = useRef<(() => void) | null>(null);
@@ -311,49 +307,7 @@ export function IngredientHologramExplainer({
     say(explanationFor(ingredient), onDone, ingredient.audioUrl);
   }
 
-  function stopTour() {
-    tourRef.current = { active: false, paused: false };
-    setTourActive(false);
-    setTourPaused(false);
-  }
-
-  function tourStep(index: number) {
-    if (!tourRef.current.active) return;
-    if (index >= total) {
-      stopTour();
-      setExplaining(false);
-      return;
-    }
-    tourNext.current = index;
-    explain(index, () => {
-      if (!tourRef.current.active || tourRef.current.paused) return;
-      tourNext.current = index + 1;
-      timer.current = setTimeout(() => tourStep(index + 1), 700);
-    });
-  }
-
-  function onWalkPress() {
-    if (!tourActive) {
-      tourRef.current = { active: true, paused: false };
-      setTourActive(true);
-      setTourPaused(false);
-      tourStep(0);
-      return;
-    }
-    if (!tourPaused) {
-      // Pause. If the current ingredient was cut off mid-sentence, Resume repeats it.
-      tourRef.current.paused = true;
-      setTourPaused(true);
-      halt();
-      return;
-    }
-    tourRef.current.paused = false;
-    setTourPaused(false);
-    tourStep(tourNext.current);
-  }
-
   function onCardPress(index: number) {
-    stopTour();
     explain(index);
   }
 
@@ -366,8 +320,7 @@ export function IngredientHologramExplainer({
     if (allPrepped && !celebratedRef.current) {
       celebratedRef.current = true;
       setCelebrated(true);
-      stopTour();
-      say(READY_LINE, undefined, READY_VOICE);
+        say(READY_LINE, undefined, READY_VOICE);
     } else if (!allPrepped && celebratedRef.current) {
       celebratedRef.current = false;
       setCelebrated(false);
@@ -442,7 +395,6 @@ export function IngredientHologramExplainer({
   }
 
   function askChef(ingredient: Ingredient) {
-    stopTour();
     halt();
     onAskChef?.(ingredient);
   }
@@ -509,33 +461,6 @@ export function IngredientHologramExplainer({
         </View>
 
         <View style={styles.controls}>
-          <Pressable
-            onPress={onWalkPress}
-            style={({ pressed }) => [styles.control, styles.controlPrimary, pressed && styles.pressed]}
-            accessibilityRole="button"
-            accessibilityLabel={
-              !tourActive ? 'Walk me through all ingredients' : tourPaused ? 'Resume walk-through' : 'Pause walk-through'
-            }
-          >
-            <Ionicons name={!tourActive ? 'play-circle' : tourPaused ? 'play' : 'pause'} size={18} color={DARK} />
-            <Text style={styles.controlPrimaryText}>
-              {!tourActive ? 'Walk me through all' : tourPaused ? 'Resume' : 'Pause'}
-            </Text>
-          </Pressable>
-          {tourActive ? (
-            <Pressable
-              onPress={() => {
-                stopTour();
-                halt();
-              }}
-              style={({ pressed }) => [styles.control, pressed && styles.pressed]}
-              accessibilityRole="button"
-              accessibilityLabel="Stop walk-through"
-            >
-              <Ionicons name="stop" size={16} color={GOLD_SOFT} />
-              <Text style={styles.controlText}>Stop</Text>
-            </Pressable>
-          ) : null}
           <Pressable
             onPress={toggleVoice}
             style={({ pressed }) => [styles.control, pressed && styles.pressed]}
@@ -750,8 +675,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(226,182,90,0.45)',
   },
-  controlPrimary: { backgroundColor: GOLD, borderColor: GOLD },
-  controlPrimaryText: { fontFamily: fonts.sansSemi, fontSize: 14, color: DARK },
   controlText: { fontFamily: fonts.sansSemi, fontSize: 14, color: GOLD_SOFT },
   pressed: { opacity: 0.75 },
   prepHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 18 },
