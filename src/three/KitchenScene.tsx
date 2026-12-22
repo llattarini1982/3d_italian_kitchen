@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { useRef, type RefObject } from 'react';
-import type { Group } from 'three';
+import { useEffect, useMemo, useRef, type RefObject } from 'react';
+import { PMREMGenerator, type Group } from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 import { HOLOGRAM_LOOK, LUCA_AVATAR, type ChefPose, type HologramClip } from '@/hologram/config';
 
@@ -21,8 +22,8 @@ export const ORBIT_LIMITS = {
 /** Luca stands behind the island (its counter spans z -1.1 to -0.26). Native mirror: VideoHologram.tsx. */
 const CHEF_Z = -1.3;
 
-// Close on the island so the ingredients and Luca fill the frame; zoom out to see the room.
-export const DEFAULT_ORBIT: Orbit = { azimuth: 0.06, height: 1.6, distance: 2.5 };
+// Look slightly down into the ingredient table while keeping Luca and the rear hob in frame.
+export const DEFAULT_ORBIT: Orbit = { azimuth: 0.06, height: 1.85, distance: 2.5 };
 
 export function clampOrbit(orbit: Orbit) {
   for (const key of ['azimuth', 'height', 'distance'] as const) {
@@ -45,7 +46,7 @@ function CameraRig({ orbitRef }: { orbitRef: RefObject<Orbit> }) {
     const portraitFrame = size.width / size.height < 0.82 ? 1.2 : 1;
     const distance = c.distance * portraitFrame;
     camera.position.set(Math.sin(c.azimuth) * distance, c.height, Math.cos(c.azimuth) * distance);
-    camera.lookAt(0, 1.25, -0.72);
+    camera.lookAt(0, 1.16, -0.72);
   });
 
   return null;
@@ -71,6 +72,22 @@ function SceneMetrics() {
     };
   });
   return null;
+}
+
+function useReflectionEnvironment() {
+  const { gl } = useThree();
+  const resources = useMemo(() => {
+    const generator = new PMREMGenerator(gl);
+    const room = new RoomEnvironment();
+    const target = generator.fromScene(room, 0.04);
+    return { generator, room, target };
+  }, [gl]);
+  useEffect(() => () => {
+    resources.target.dispose();
+    resources.room.dispose();
+    resources.generator.dispose();
+  }, [resources]);
+  return resources.target.texture;
 }
 
 function ChefHologram({
@@ -129,16 +146,17 @@ export function KitchenScene({
   stepNumber,
   pose = 'pasta',
 }: KitchenSceneProps) {
+  const environment = useReflectionEnvironment();
   return (
     <>
-      <color attach="background" args={['#2a1b11']} />
-      <fog attach="fog" args={['#2a1b11', 10, 24]} />
-      <ambientLight intensity={0.55} color="#ffe5c2" />
-      <hemisphereLight args={['#f2d7ae', '#4a2818', 0.85]} />
+      <color attach="background" args={['#dce3df']} />
+      <fog attach="fog" args={['#dce3df', 11, 25]} />
+      <ambientLight intensity={0.5} color="#f7faf5" />
+      <hemisphereLight args={['#f5faf7', '#858c82', 0.75]} />
       <directionalLight
         position={[3.6, 5.8, 3.4]}
-        intensity={1.8}
-        color="#ffdfac"
+        intensity={1.65}
+        color="#fff4df"
         castShadow
         shadow-mapSize-width={1024}
         shadow-mapSize-height={1024}
@@ -150,9 +168,9 @@ export function KitchenScene({
         shadow-camera-far={18}
         shadow-bias={-0.00035}
       />
-      <directionalLight position={[-3, 2.6, 2]} intensity={0.55} color="#c9d7cf" />
+      <directionalLight position={[-3, 2.6, 2]} intensity={0.55} color="#d8e9f2" />
       <CameraRig orbitRef={orbitRef} />
-      <KitchenSet recipeId={recipeId} />
+      <KitchenSet recipeId={recipeId} environment={environment} />
       <ChefHologram
         hologram={hologram}
         clip={clip}

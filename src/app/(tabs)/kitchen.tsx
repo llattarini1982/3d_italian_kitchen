@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
   },
   controlLabel: { color: colors.white, fontFamily: fonts.sans, fontSize: 11 },
   bottomSection: { width: '100%', gap: 8 },
-  bottomSectionWide: { width: 410, alignSelf: 'flex-start', marginLeft: 12, marginBottom: 10 },
+  bottomSectionWide: { width: 410, alignSelf: 'center', marginBottom: 10 },
   welcomeCard: {
     backgroundColor: 'rgba(23, 27, 25, 0.91)',
     borderRadius: 20,
