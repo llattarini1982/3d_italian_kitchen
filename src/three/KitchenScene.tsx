@@ -23,7 +23,7 @@ export const ORBIT_LIMITS = {
 const CHEF_Z = -1.3;
 
 // Look slightly down into the ingredient table while keeping Luca and the rear hob in frame.
-export const DEFAULT_ORBIT: Orbit = { azimuth: 0.06, height: 1.85, distance: 2.5 };
+export const DEFAULT_ORBIT: Orbit = { azimuth: 0, height: 1.85, distance: 2.5 };
 
 export function clampOrbit(orbit: Orbit) {
   for (const key of ['azimuth', 'height', 'distance'] as const) {
@@ -43,9 +43,12 @@ function CameraRig({ orbitRef }: { orbitRef: RefObject<Orbit> }) {
     c.azimuth += (orbit.azimuth - c.azimuth) * ease;
     c.height += (orbit.height - c.height) * ease;
     c.distance += (orbit.distance - c.distance) * ease;
-    const portraitFrame = size.width / size.height < 0.82 ? 1.2 : 1;
-    const distance = c.distance * portraitFrame;
-    camera.position.set(Math.sin(c.azimuth) * distance, c.height, Math.cos(c.azimuth) * distance);
+    // Leave room for the cutting board on narrow screens without widening tablet views.
+    const portraitFrame = Math.min(1.65, Math.max(1, 0.69 * size.height / size.width));
+    // Keep the camera inside the side walls at the widest zoom.
+    const lateral = Math.sin(c.azimuth);
+    const distance = Math.min(c.distance * portraitFrame, 3.72 / Math.max(0.01, Math.abs(lateral)));
+    camera.position.set(lateral * distance, c.height, Math.cos(c.azimuth) * distance);
     camera.lookAt(0, 1.16, -0.72);
   });
 
@@ -107,7 +110,7 @@ function ChefHologram({
   return (
     <group ref={group} position={[0, 0, CHEF_Z]}>
       <ProjectionBase radius={0.46} />
-      <pointLight position={[0, 1.25, 0.22]} intensity={1.8} color={HOLOGRAM_LOOK.color} distance={3.2} />
+      <pointLight position={[0, 1.25, 0.22]} intensity={0.35} color={HOLOGRAM_LOOK.color} distance={3.2} />
       {hologram === 'avatar' && LUCA_AVATAR.model ? (
         <LucaAvatar recipeId={recipeId} stepNumber={stepNumber} pose={pose} />
       ) : (
@@ -151,11 +154,11 @@ export function KitchenScene({
     <>
       <color attach="background" args={['#dce3df']} />
       <fog attach="fog" args={['#dce3df', 11, 25]} />
-      <ambientLight intensity={0.5} color="#f7faf5" />
-      <hemisphereLight args={['#f5faf7', '#858c82', 0.75]} />
+      <ambientLight intensity={0.24} color="#ffe5c6" />
+      <hemisphereLight args={['#ffefd7', '#96704e', 0.56]} />
       <directionalLight
-        position={[3.6, 5.8, 3.4]}
-        intensity={1.65}
+        position={[-3.2, 5.2, 1.6]}
+        intensity={2.15}
         color="#fff4df"
         castShadow
         shadow-mapSize-width={1024}
@@ -168,7 +171,7 @@ export function KitchenScene({
         shadow-camera-far={18}
         shadow-bias={-0.00035}
       />
-      <directionalLight position={[-3, 2.6, 2]} intensity={0.55} color="#d8e9f2" />
+      <directionalLight position={[2, 2.6, -3]} intensity={0.42} color="#d8e9f2" />
       <CameraRig orbitRef={orbitRef} />
       <KitchenSet recipeId={recipeId} environment={environment} />
       <ChefHologram
