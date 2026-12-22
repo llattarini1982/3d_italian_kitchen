@@ -5,6 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import type { Group, Material } from 'three';
 import { AdditiveBlending } from 'three';
 
+import { CarbonaraCounter } from './CarbonaraCounter';
 import {
   createArchFrameGeometry,
   createArchGeometry,
@@ -316,7 +317,6 @@ const INGREDIENT_PROPS: [RegExp, PropKind, string][] = [
   [/tagliatelle/i, 'nest', '#e6c46f'],
   [/lasagn/i, 'sheets', '#ecd38f'],
   [/savoiardi/i, 'biscuits', '#e2b871'],
-  [/guanciale/i, 'slab', '#c98f86'],
   [/butter/i, 'slab', '#f1dc8e'],
   [/bread/i, 'slab', '#b07a3c'],
   [/pecorino|parmigiano/i, 'wedge', '#e9d9a4'],
@@ -555,7 +555,11 @@ export function KitchenSet({ recipeId }: { recipeId?: string }) {
       <ContactShadow materials={materials} position={[0, 0.006, -2.25]} scale={[7.2, 1.5, 1]} />
 
       <CabinetRun materials={materials} width={2.35} doors={3} position={[0, 0, -0.68]} />
-      <IslandIngredients materials={materials} recipeId={recipeId} />
+      {recipeId === 'spaghetti-alla-carbonara' ? (
+        <CarbonaraCounter materials={materials} />
+      ) : (
+        <IslandIngredients materials={materials} recipeId={recipeId} />
+      )}
       <ContactShadow materials={materials} position={[0, 0.008, -0.68]} scale={[3.2, 1.9, 1]} />
 
       <group position={[-2.7, 0, 1.35]} rotation={[0, 0.08, 0]}>

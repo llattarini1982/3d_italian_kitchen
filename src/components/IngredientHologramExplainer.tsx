@@ -15,6 +15,7 @@ import {
   View,
 } from 'react-native';
 
+import { INGREDIENT_PHOTOS } from '@/data/ingredientPhotos';
 import type { Ingredient } from '@/data/types';
 import { EXPLAINER_CLIPS, HOLOGRAM_STILL } from '@/hologram/config';
 import { colors, fonts, gutter, radius } from '@/theme/colors';
@@ -214,6 +215,7 @@ export function IngredientHologramExplainer({
   const { width: screenWidth } = useWindowDimensions();
   const cardWidth = Math.round(Math.min(280, Math.max(216, screenWidth * 0.68)));
   const snap = cardWidth + CARD_GAP;
+  const photoCredits = ingredients.flatMap(({ name }) => INGREDIENT_PHOTOS[name]?.credit ?? []).join(', ');
   const compact = screenWidth < 380;
   const total = ingredients.length;
 
@@ -498,6 +500,7 @@ export function IngredientHologramExplainer({
         {ingredients.map((ingredient, index) => {
           const active = selected === index;
           const checked = prepped[index];
+          const photo = INGREDIENT_PHOTOS[ingredient.name];
           return (
             <Pressable
               key={ingredient.name + index}
@@ -512,6 +515,8 @@ export function IngredientHologramExplainer({
               accessibilityLabel={'Hear Chef Luca explain ' + ingredient.name + ', ' + ingredient.amount}
               accessibilityState={{ selected: active }}
             >
+              {/* Decorative: the card's own label already names the ingredient. */}
+              {photo ? <Image source={photo.source} style={styles.cardPhoto} contentFit="cover" accessible={false} /> : null}
               <View style={styles.cardTop}>
                 <Text style={styles.cardIndex}>{index + 1}</Text>
                 <Ionicons
@@ -556,6 +561,9 @@ export function IngredientHologramExplainer({
           );
         })}
       </ScrollView>
+      {photoCredits ? (
+        <Text style={styles.photoCredits}>Photos: {photoCredits}. CC BY 2.0 (creativecommons.org/licenses/by/2.0), cropped.</Text>
+      ) : null}
 
       <View style={styles.progressTrack}>
         <View style={[styles.progressFill, { width: progressWidth }]} />
@@ -701,6 +709,17 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 0 },
   },
+  // Reaches the card's edges, past its 14 padding.
+  cardPhoto: {
+    height: 130,
+    marginTop: -14,
+    marginHorizontal: -14,
+    marginBottom: 8,
+    borderTopLeftRadius: radius.md - 1.5,
+    borderTopRightRadius: radius.md - 1.5,
+    backgroundColor: DARK_CARD_ACTIVE,
+  },
+  photoCredits: { fontFamily: fonts.sans, fontSize: 11, lineHeight: 15, color: colors.muted, marginTop: 6 },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   cardIndex: { fontFamily: fonts.sansBold, fontSize: 12, color: MUTED_TEXT },
   cardName: { fontFamily: fonts.serif, fontSize: 17, lineHeight: 22, color: CREAM_TEXT, marginTop: 4 },

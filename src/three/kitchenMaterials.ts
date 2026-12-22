@@ -144,7 +144,29 @@ export function createKitchenTextures() {
   });
   shadow.wrapS = shadow.wrapT = RepeatWrapping;
 
-  return { walnut, darkWood, tealWood, brick, floor, stone, plaster, backsplash, sky, shadow };
+  // Guanciale: white fat with one marbled pink streak on the cut face...
+  const guanciale = textureFrom(128, [1, 1], (x, y, size, random) => {
+    const v = y / size;
+    const middle = 0.48 + Math.sin(x * 0.049) * 0.06;
+    const half = 0.2 + Math.sin(x * 0.147 + 1) * 0.03 + Math.sin(x * 0.39) * 0.02;
+    // Waves of unrelated lengths, so the fat veins never line up into a pattern.
+    const vein =
+      Math.sin(x * 0.21 + y * 0.13 + Math.sin(y * 0.17) * 2.3) +
+      Math.sin(y * 0.37 - x * 0.09 + Math.sin(x * 0.11) * 1.9) +
+      Math.sin(x * 0.053 + y * 0.29) * 0.7;
+    // 0 = fat, 1 = lean, with soft edges between them.
+    const edge = Math.max(0, Math.min(1, (half - Math.abs(v - middle)) * 16));
+    const lean = edge * Math.max(0.15, Math.min(1, 1.25 - vein * 0.6));
+    const mix = (fat: number, meat: number) => fat + (meat - fat) * lean;
+    return [...vary([mix(246, 208), mix(229, 118), mix(215, 116)], (random() - 0.5) * 10), 255];
+  });
+  // ...and a crust of cracked black pepper outside.
+  const pepperCrust = textureFrom(64, [2, 1], (_x, _y, _size, random) => {
+    const speck = random();
+    return [...vary(speck > 0.85 ? [168, 132, 92] : speck > 0.4 ? [74, 52, 36] : [38, 27, 20], (random() - 0.5) * 16), 255];
+  });
+
+  return { walnut, darkWood, tealWood, brick, floor, stone, plaster, backsplash, sky, shadow, guanciale, pepperCrust };
 }
 
 export type KitchenTextures = ReturnType<typeof createKitchenTextures>;
@@ -174,6 +196,8 @@ export function createKitchenMaterials(textures: KitchenTextures) {
     foodRed: new MeshStandardMaterial({ color: '#a92f20', roughness: 0.42 }),
     foodYellow: new MeshStandardMaterial({ color: '#d5ad35', roughness: 0.5 }),
     dough: new MeshStandardMaterial({ color: '#d7b779', roughness: 0.9 }),
+    guanciale: new MeshStandardMaterial({ map: textures.guanciale, roughness: 0.45 }),
+    pepperCrust: standard(textures.pepperCrust, 0.95, 0.05),
     sky: new MeshBasicMaterial({ map: textures.sky, color: '#fff5df' }),
     shadow: new MeshBasicMaterial({ map: textures.shadow, transparent: true, depthWrite: false, opacity: 0.75 }),
     bulb: new MeshBasicMaterial({ color: '#ffd18a' }),

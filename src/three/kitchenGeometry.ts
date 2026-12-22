@@ -15,7 +15,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { seededRandom } from './kitchenMaterials';
 
-function merged(geometries: BufferGeometry[]) {
+export function mergeAll(geometries: BufferGeometry[]) {
   const geometry = mergeGeometries(geometries, false);
   geometries.forEach((item) => item.dispose());
   if (!geometry) throw new Error('Unable to build kitchen geometry');
@@ -46,7 +46,7 @@ export function createRaisedPanelGeometry(width: number, height: number, depth =
       [0, 0, front + depth * 0.36],
     ),
   ];
-  return merged(geometries);
+  return mergeAll(geometries);
 }
 
 export function createHandleGeometry(width = 0.13) {
@@ -57,7 +57,7 @@ export function createHandleGeometry(width = 0.13) {
   left.translate(-width * 0.36, 0, -0.012);
   const right = left.clone();
   right.translate(width * 0.72, 0, 0);
-  return merged([bar, left, right]);
+  return mergeAll([bar, left, right]);
 }
 
 export function createCageGeometry(radius: number, height: number, bars = 10) {
@@ -80,7 +80,7 @@ export function createCageGeometry(radius: number, height: number, bars = 10) {
     ]);
     pieces.push(new TubeGeometry(curve, 12, 0.007, 5, false));
   }
-  return merged(pieces);
+  return mergeAll(pieces);
 }
 
 export function createArchGeometry(width: number, straightHeight: number) {
@@ -112,7 +112,7 @@ export function createArchFrameGeometry(width: number, straightHeight: number, d
       pieces.push(box([block, straightHeight / rows - 0.012, depth], [side * (radius + block * 0.4), y, 0]));
     }
   }
-  return merged(pieces);
+  return mergeAll(pieces);
 }
 
 export function createHoodGeometry() {
@@ -166,7 +166,7 @@ export function createPlantGeometry(seed = 19) {
     leaf.translate(Math.cos(angle) * radius, height, Math.sin(angle) * radius);
     pieces.push(leaf);
   }
-  return merged(pieces);
+  return mergeAll(pieces);
 }
 
 export function createFruitGeometry(count: number, seed: number, spread: number) {
@@ -180,5 +180,5 @@ export function createFruitGeometry(count: number, seed: number, spread: number)
     fruit.translate(Math.cos(angle) * radius, random() * 0.035, Math.sin(angle) * radius);
     pieces.push(fruit);
   }
-  return merged(pieces);
+  return mergeAll(pieces);
 }
