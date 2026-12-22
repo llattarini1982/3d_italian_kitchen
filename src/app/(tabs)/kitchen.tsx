@@ -79,7 +79,7 @@ export default function KitchenScreen() {
               <Ionicons name="chevron-back" size={20} color={colors.white} />
             </Tap>
             <View style={styles.headerCopy}>
-              <Text style={styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit>
+              <Text style={[styles.headerTitle, isCompact && styles.headerTitleCompact]} numberOfLines={1} adjustsFontSizeToFit>
                 {isCompact ? 'Italian Kitchen 3D' : '3D AI Italian Kitchen'}
               </Text>
               <Text style={styles.headerSub}>{isCompact ? 'Benvenuti • Chef Luca is here' : 'Benvenuti • Chef Luca is here to guide you'}</Text>
@@ -217,8 +217,9 @@ export default function KitchenScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.kitchen },
   overlay: { ...StyleSheet.absoluteFill, justifyContent: 'space-between', paddingHorizontal: 14, paddingBottom: 12 },
-  topSection: { width: '100%', maxWidth: 780, alignSelf: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  // Space under the edge for screens without a notch, where the safe area adds none.
+  topSection: { paddingTop: 10, width: '100%', maxWidth: 780, alignSelf: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   round: {
     width: 44,
     height: 44,
@@ -229,9 +230,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerCopy: { flex: 1, alignItems: 'center' },
-  headerTitle: { color: colors.white, fontFamily: fonts.serif, fontSize: 22, textShadowColor: '#20150e', textShadowRadius: 5 },
-  headerSub: { color: '#f0e2d2', fontFamily: fonts.sans, fontSize: 13, textShadowColor: '#20150e', textShadowRadius: 4 },
+  // Same dark plate as the round buttons, so the title stays readable over the bright window.
+  headerCopy: {
+    flexShrink: 1,
+    alignItems: 'center',
+    backgroundColor: 'rgba(25, 19, 14, 0.76)',
+    borderRadius: 18,
+    borderCurve: 'continuous',
+    paddingHorizontal: 14,
+    paddingVertical: 5,
+  },
+  headerTitle: { color: colors.white, fontFamily: fonts.serif, fontSize: 22 },
+  headerTitleCompact: { fontSize: 18 },
+  headerSub: { color: '#f0e2d2', fontFamily: fonts.sans, fontSize: 13 },
   modeRow: { alignSelf: 'center', width: 280, marginTop: 12 },
   controls: { position: 'absolute', right: 14, top: '37%', gap: 8 },
   control: {
