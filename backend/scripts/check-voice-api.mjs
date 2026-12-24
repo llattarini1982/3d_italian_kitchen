@@ -36,7 +36,7 @@ const expired = `1000.${token.split('.')[1]}`;
 for (const bad of ['', forged, expired, token.slice(0, -2)]) {
   assert.equal((await call('/api/studio', { as: bad })).status, 401);
   assert.equal((await upload(m4a(1), {}, bad)).status, 401);
-  for (const action of ['script', 'title', 'publish', 'delete', 'restore', 'edit', 'ready', 'unpublish']) assert.equal((await act({ action, id: crypto.randomUUID(), ids: [] }, bad)).status, 401, action);
+  for (const action of ['script', 'title', 'step-add', 'step-edit', 'step-remove', 'publish', 'delete', 'restore', 'edit', 'ready', 'unpublish']) assert.equal((await act({ action, id: crypto.randomUUID(), ids: [] }, bad)).status, 401, action);
   assert.equal((await call('/api/voice?recipe=spaghetti-alla-carbonara&preview=1', { as: bad })).status, 401);
 }
 
@@ -128,10 +128,39 @@ assert.equal((await name('x'.repeat(81))).status, 400);
 assert.equal((await name('Rest', { sceneId: '../x' })).status, 400);
 assert.deepEqual((await name(' ')).json.titles, [], 'an empty name brings the old one back');
 
+// --- steps of his own: hidden until a recording of them is live
+const recipeSteps = async (query = '', as = '') => (await call(`/api/recipes${query}`, { as })).json.steps;
+const own = { action: 'step-add', recipeId: 'spaghetti-alla-carbonara', after: 'mix-eggs', title: ' Toast the pepper ', instruction: "Warm it; don't burn it." };
+const [toast] = (await act(own)).json.steps;
+assert.deepEqual(toast, { id: toast.id, recipeId: own.recipeId, after: 'mix-eggs', title: 'Toast the pepper', instruction: "Warm it; don't burn it." });
+assert.match(toast.id, /^step-[0-9a-f-]{13}$/);
+assert.equal((await act({ ...own, instruction: ' ' })).status, 400);
+assert.equal((await act({ ...own, after: '../x' })).status, 400);
+await act({ ...own, after: toast.id, title: 'Smell it' });
+assert.deepEqual((await recipeSteps()).map((s) => [s.after, s.title, s.instruction]), [['mix-eggs', null, null], [toast.id, null, null]], 'visitors only learn that a place is taken');
+assert.equal((await call('/api/recipes?preview=1', { as: '' })).status, 401);
+assert.deepEqual((await recipeSteps('?preview=1', token)).map((s) => s.title), ['Toast the pepper', 'Smell it']);
+state = (await upload(m4a(7), { sceneId: toast.id })).json;
+const [toastTake] = versions(state, toast.id);
+await act({ action: 'publish', ids: [toastTake.id] });
+await act({ action: 'step-edit', id: toast.id, title: 'Toast the black pepper', instruction: 'Warm it.' });
+assert.deepEqual((await recipeSteps()).map((s) => s.title), ['Toast the black pepper', null]);
+assert.equal((await act({ action: 'step-remove', id: toast.id })).status, 409, 'a live step cannot be deleted');
+await act({ action: 'unpublish', id: toastTake.id });
+assert.deepEqual((await recipeSteps()).map((s) => s.title), [null, null], 'offline hides it again');
+const filesBefore = (await db.query('select count(*)::int as n from voice_files')).rows[0].n;
+state = (await act({ action: 'step-remove', id: toast.id })).json;
+assert.deepEqual(state.steps.map((s) => s.title), [null, 'Smell it'], 'its place stays for the step after it');
+assert.equal(versions(state, toast.id).length, 0);
+assert.equal((await db.query('select count(*)::int as n from voice_files')).rows[0].n, filesBefore - 1, 'only its own sound is deleted');
+assert.equal((await act({ action: 'step-remove', id: 'serve' })).status, 409);
+assert.equal((await act({ action: 'step-remove', id: 'welcome' })).status, 404, 'steps of the recipe itself cannot be deleted');
+assert.equal((await act({ action: 'step-edit', id: toast.id, title: 'x', instruction: 'x' })).status, 404);
+
 // --- guessing the password is slow
 let last = 0;
 for (let i = 0; i < 6; i += 1) last = (await act({ action: 'login', password: 'guess' }, '')).status;
 assert.equal(last, 429);
 
 await close();
-console.log('ok: sign-in, privacy, uploads, versions, publishing, trimming, deleting, languages, renaming');
+console.log('ok: sign-in, privacy, uploads, versions, publishing, trimming, deleting, languages, renaming, own steps');

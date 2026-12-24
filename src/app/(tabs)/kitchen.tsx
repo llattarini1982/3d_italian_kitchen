@@ -19,6 +19,7 @@ import { clampOrbit, DEFAULT_ORBIT, ORBIT_LIMITS, type SafeFrame } from '@/three
 import { videoHologramInScene, type ChefScreenRect } from '@/three/VideoHologram';
 import { unlockVoice } from '@/voice/player';
 import { LANGUAGES, scenesOfStep } from '@/voice/scenes';
+import { filmedStep } from '@/webar/stations';
 import { getLanguage, onLanguage, setLanguage } from '@/voice/session';
 import { useNarration, useRecordings } from '@/voice/useNarration';
 
@@ -58,10 +59,12 @@ export default function KitchenScreen() {
   const isCompact = width < 480;
 
   const step = recipe.steps[stepIndex] ?? recipe.steps[0];
+  // Steps added in Chef Studio have no film: Luca waits at the counter while he talks.
+  const filmed = filmedStep(recipe, stepIndex);
   const pose = stepIndex % 2 === 0 ? 'stir' : 'pasta';
-  const clip = getKitchenClip(recipe.id, welcomeOpen ? 0 : stepIndex + 1, mode === 'avatar');
+  const clip = getKitchenClip(recipe.id, welcomeOpen ? 0 : filmed, mode === 'avatar');
   // The overlay cannot read the kitchen's packed clips.
-  const overlayClip = clip.packed ? (mode === 'avatar' ? getNaturalClip : getHologramClip)(recipe.id, stepIndex + 1) : clip;
+  const overlayClip = clip.packed ? (mode === 'avatar' ? getNaturalClip : getHologramClip)(recipe.id, filmed) : clip;
   const showsClip = mode === 'video' || !LUCA_AVATAR.model;
   const [keyingFailed, setKeyingFailed] = useState(false);
   const onVideoUnavailable = useCallback(() => setKeyingFailed(true), []);
@@ -100,7 +103,7 @@ export default function KitchenScreen() {
         onVideoUnavailable={onVideoUnavailable}
         onChefScreenRect={videoHologramInScene ? undefined : setChefRect}
         recipeId={recipe.id}
-        stepNumber={stepIndex + 1}
+        stepNumber={filmed}
         pose={pose}
         silent={silent}
         speaking={narration.speaking}

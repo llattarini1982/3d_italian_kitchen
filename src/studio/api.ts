@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
+import { showStudioSteps } from '@/data/recipes';
+import type { AddedStep } from '@/data/types';
 import { API_URL } from '@/runtime/environment';
 import type { Edits, Language, VoiceScene } from '@/voice/scenes';
 import { setStudioToken, studioToken } from '@/voice/session';
@@ -30,6 +32,8 @@ export type StudioData = {
   scripts: { recipeId: string; sceneId: string; language: string; script: string }[];
   /** Steps renamed in the studio. */
   titles: { recipeId: string; sceneId: string; language: string; title: string }[];
+  /** Steps added to a recipe, oldest first. */
+  steps: AddedStep[];
   storageBytes: number;
 };
 
@@ -37,6 +41,7 @@ type State = { signedIn: boolean; data: StudioData | null; problem: string | nul
 let state: State = { signedIn: !!studioToken(), data: null, problem: null };
 const listeners = new Set<() => void>();
 function set(next: Partial<State>) {
+  if (next.data) showStudioSteps(next.data.steps);
   state = { ...state, ...next };
   listeners.forEach((listener) => listener());
 }
@@ -98,6 +103,9 @@ export async function signIn(password: string) {
 type Action =
   | { action: 'script'; recipeId: string; sceneId: string; language: string; script: string }
   | { action: 'title'; recipeId: string; sceneId: string; language: string; title: string }
+  | { action: 'step-add'; recipeId: string; after: string; title: string; instruction: string }
+  | { action: 'step-edit'; id: string; title: string; instruction: string }
+  | { action: 'step-remove'; id: string }
   | { action: 'publish'; ids: string[] }
   | { action: 'ready'; id: string; ready: boolean }
   | { action: 'edit'; id: string; edits: Edits | null }

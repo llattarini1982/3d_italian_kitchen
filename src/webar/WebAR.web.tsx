@@ -25,7 +25,7 @@ import { interpret, MAX_SERVINGS, type AssistantAction } from './assistant';
 import { muteLuca, silenceLuca, unlockLuca, type ChefChoice, type ChefCue } from './Chef';
 import { canSpeak, chime, hush, speak } from './speech.web';
 import Stage, { type Mode, type Playback, type StageHandle } from './Stage';
-import { findStation, STATIONS, stepText } from './stations';
+import { filmedStep, findStation, stationOf, STATIONS, stepText } from './stations';
 import { detectAR, hasWebGL, sceneViewerUrl, type ARSupport } from './support.web';
 import './webar.css';
 
@@ -152,9 +152,10 @@ class StageBoundary extends Component<{ children: ReactNode; onFail: () => void 
 }
 
 export default function WebAR({ recipeId }: { recipeId: string }) {
-  const station = findStation(recipeId);
-  const recipe = useRecipe(station?.recipeId);
-  const blocked = useProRecipeGate(station?.recipeId);
+  const id = findStation(recipeId)?.recipeId;
+  const recipe = useRecipe(id);
+  const station = recipe && stationOf(recipe);
+  const blocked = useProRecipeGate(id);
   if (blocked) return null;
   if (!station || !recipe) {
     return (
@@ -167,7 +168,8 @@ export default function WebAR({ recipeId }: { recipeId: string }) {
       </main>
     );
   }
-  return <Experience key={station.recipeId} station={station} recipe={recipe} />;
+  // Steps added in Chef Studio can arrive a moment after the page: start over with the right ones.
+  return <Experience key={station.steps.map((step) => step.id).join()} station={station} recipe={recipe} />;
 }
 
 function Experience({ station, recipe }: { station: Station; recipe: Recipe }) {
@@ -279,7 +281,7 @@ function Experience({ station, recipe }: { station: Station; recipe: Recipe }) {
 
   const cue: ChefCue = {
     recipeId: recipe.id,
-    clip: saidIt ? 99 : mode === 'cook' ? scene.recipeStep + 1 : greeting ? 0 : 99,
+    clip: saidIt ? 99 : mode === 'cook' ? filmedStep(recipe, scene.recipeStep) : greeting ? 0 : 99,
     // Counts up as well when his filmed sound takes over, so that clip starts from its first word.
     take: (mode === 'cook' ? take : welcome) * 2 + (source === 'clip' ? 1 : 0),
     voice: voice && source === 'clip' && mode !== 'practice',
@@ -320,7 +322,7 @@ function Experience({ station, recipe }: { station: Station; recipe: Recipe }) {
 
   const startCooking = () => {
     unlockVoice();
-    unlockLuca(recipe.id, scene.recipeStep + 1);
+    unlockLuca(recipe.id, filmedStep(recipe, scene.recipeStep));
     go('cook');
     goStep(step);
   };
@@ -1066,7 +1068,7 @@ function Landing({
   badge: boolean;
   works3D: boolean;
 }) {
-  const station = findStation(recipe.id)!;
+  const station = stationOf(recipe)!;
   const others = useRecipes().filter((item) => !STATIONS.some((ready) => ready.recipeId === item.id));
   const local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
   return (

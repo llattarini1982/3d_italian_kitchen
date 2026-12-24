@@ -116,6 +116,10 @@
 .studio-scene b, .studio-scene span { display: block; }
 .studio-scene span { color: var(--muted); font-size: 15px; }
 
+.studio-form { display: grid; gap: 8px; margin-top: 14px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); }
+.studio-form label { font-family: var(--semi); }
+.studio-form input, .studio-form textarea, .studio-form select { width: 100%; min-height: 50px; padding: 10px 14px; border: 1px solid #b79f86; border-radius: 14px; background: var(--cream); font: inherit; color: inherit; }
+
 /* The recording booth: text above, thumb below. */
 .studio.is-booth { padding: 0; overflow: hidden; }
 .booth { height: 100%; max-width: 760px; margin-inline: auto; display: flex; flex-direction: column; }

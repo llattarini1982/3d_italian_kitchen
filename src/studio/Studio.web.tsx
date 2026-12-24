@@ -251,6 +251,8 @@ function RecipePage({ recipe, data }: { recipe: Recipe; data: StudioData }) {
   const waiting = useWaiting(data);
   const { busy, problem, run } = useAction();
   const [playing, setPlaying] = useState<string | null>(null);
+  /** The step being written: a new one, or one that was added before. */
+  const [writing, setWriting] = useState<VoiceScene | 'new' | null>(null);
   useEffect(() => stopVoice, []);
 
   const play = (take: Recording) => {
@@ -265,6 +267,7 @@ function RecipePage({ recipe, data }: { recipe: Recipe; data: StudioData }) {
   };
   const { ready } = progress;
   const rename = (scene: VoiceScene) => {
+    if (scene.added) return setWriting(scene);
     const title = prompt('New name for this step. Leave it empty to go back to the original name.', scene.title);
     if (title === null || title.trim() === scene.title) return;
     void run(() => act({ action: 'title', recipeId: recipe.id, sceneId: scene.id, language, title }));
@@ -321,7 +324,7 @@ function RecipePage({ recipe, data }: { recipe: Recipe; data: StudioData }) {
                     <span>{active ? `${clock(heardSeconds(active))}, ${day(active.createdAt)}` : 'Tap to record'}</span>
                   </button>
                   {scene.type === 'cooking_step' ? (
-                    <button type="button" className="studio-text" aria-label={`Rename ${scene.title}`} disabled={busy} onClick={() => rename(scene)}>
+                    <button type="button" className="studio-text" aria-label={`${scene.added ? 'Edit' : 'Rename'} ${scene.title}`} disabled={busy} onClick={() => rename(scene)}>
                       <Icon name="pencil-outline" size={18} />
                     </button>
                   ) : null}
@@ -330,8 +333,55 @@ function RecipePage({ recipe, data }: { recipe: Recipe; data: StudioData }) {
               );
             })}
           </ul>
+          {name !== 'Cooking steps' ? null : writing ? (
+            <StepForm key={writing === 'new' ? 'new' : writing.id} recipe={recipe} scenes={scenes} scene={writing === 'new' ? undefined : writing} onClose={() => setWriting(null)} />
+          ) : (
+            <button type="button" className="studio-text" onClick={() => setWriting('new')}><Icon name="add" size={20} /> Add a step</button>
+          )}
         </section>
       ))}
     </>
+  );
+}
+
+/** Writes a step of Luca's own, or changes one. Steps that come with the recipe are only renamed. */
+function StepForm({ recipe, scenes, scene, onClose }: { recipe: Recipe; scenes: VoiceScene[]; scene?: VoiceScene; onClose: () => void }) {
+  const [title, setTitle] = useState(scene ? (recipe.steps[scene.recipeStep!]?.title ?? '') : '');
+  const [instruction, setInstruction] = useState(scene ? (recipe.steps[scene.recipeStep!]?.instruction ?? '') : '');
+  const [after, setAfter] = useState(scenes.at(-1)?.id ?? '');
+  const { busy, problem, run } = useAction();
+  const send = async (work: () => Promise<unknown>) => {
+    if (await run(work)) onClose();
+  };
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    void send(() => act(scene ? { action: 'step-edit', id: scene.id, title, instruction } : { action: 'step-add', recipeId: recipe.id, after, title, instruction }));
+  };
+  const remove = () => {
+    if (scene && confirm(`Delete the step “${scene.title}” and its recordings? This cannot be undone.`)) void send(() => act({ action: 'step-remove', id: scene.id }));
+  };
+  return (
+    <form className="studio-form" aria-label={scene ? 'Edit step' : 'New step'} onSubmit={save}>
+      <label htmlFor="step-title">Name of the step</label>
+      <input id="step-title" value={title} maxLength={80} required autoFocus onChange={(event) => setTitle(event.target.value)} />
+      <label htmlFor="step-text">What to do</label>
+      <textarea id="step-text" value={instruction} maxLength={2000} rows={4} required onChange={(event) => setInstruction(event.target.value)} />
+      {scene ? null : (
+        <>
+          <label htmlFor="step-after">Where</label>
+          <select id="step-after" value={after} onChange={(event) => setAfter(event.target.value)}>
+            <option value="">At the beginning</option>
+            {scenes.map((item) => <option key={item.id} value={item.id}>After {item.number}. {item.title}</option>)}
+          </select>
+        </>
+      )}
+      <p className="studio-quiet">Visitors see this step once you publish a recording of it.{scene ? ' If it is already live, your changes are live within about a minute.' : ''}</p>
+      {problem ? <p className="studio-problem" role="alert">{problem}</p> : null}
+      <div className="studio-row">
+        <button type="submit" className="studio-main" disabled={busy || !title.trim() || !instruction.trim()}>{scene ? 'Save step' : 'Add step'}</button>
+        <button type="button" className="studio-second" disabled={busy} onClick={onClose}>Cancel</button>
+      </div>
+      {scene ? <button type="button" className="studio-text is-danger" disabled={busy} onClick={remove}><Icon name="trash-outline" size={18} /> Delete this step</button> : null}
+    </form>
   );
 }

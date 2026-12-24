@@ -284,7 +284,7 @@ function Scene({ recipe, scene, next, place, total, language, data }: { recipe: 
             {/webm|ogg/.test(active.mime) ? <p className="studio-quiet">iPhones older than iOS 18.4 cannot play this file and use the kitchen’s other voice. Recording on your iPhone reaches everybody.</p> : null}
             <div className="studio-row">
               {active.status === 'published' ? (
-                <button type="button" className="studio-second" disabled={manage.busy} onClick={() => ask('Take this recording offline? Visitors will hear the kitchen’s other voice instead.', () => act({ action: 'unpublish', id: active.id }))}>Take offline</button>
+                <button type="button" className="studio-second" disabled={manage.busy} onClick={() => ask(scene.added ? 'Take this recording offline? Visitors will no longer see this step.' : 'Take this recording offline? Visitors will hear the kitchen’s other voice instead.', () => act({ action: 'unpublish', id: active.id }))}>Take offline</button>
               ) : (
                 <button type="button" className="studio-main" disabled={manage.busy} onClick={() => ask(`Publish “${scene.title}”?\n\nEverybody who cooks ${recipe.name} will hear it.${live ? ' It replaces the version that is live now.' : ''}`, () => act({ action: 'publish', ids: [active.id] }))}>
                   <Icon name="cloud-upload-outline" size={18} /> Publish

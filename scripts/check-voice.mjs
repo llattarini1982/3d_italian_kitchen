@@ -48,6 +48,33 @@ assert.ok(config.includes(JSON.stringify(CARBONARA[voice.RECIPE_PAGE].en)), 'the
 const longer = { ...recipes[0], steps: [{ title: 'Wash your hands', instruction: 'x' }, ...recipes[0].steps] };
 assert.deepEqual(voice.cookingScenes(longer).slice(1).map((scene) => scene.id), voice.cookingScenes(recipes[0]).map((scene) => scene.id));
 
+// --- steps added in the studio: in their place everywhere, and nothing else moves
+const { filmedStep, stationOf, stepText } = await import('../src/webar/stations.ts');
+const engine = await import('../src/webar/engine.ts');
+const extra = (id, after, title = id) => ({ id, recipeId: carbonara.id, after, title, instruction: title && `Do ${id}.` });
+const fuller = voice.withAddedSteps(carbonara, [
+  extra('step-a', 'cut-guanciale'), extra('step-hidden', 'mix-eggs', null), extra('step-b', 'step-hidden'), extra('step-c', 'mix-eggs'),
+  extra('step-first', ''), extra('step-last', 'serve'), extra('step-lost', 'no-such-scene'), { ...extra('step-other', ''), recipeId: 'tiramisu' },
+]);
+assert.deepEqual(voice.cookingScenes(fuller).map((scene) => scene.id),
+  ['step-first', 'prepare', 'cut-guanciale', 'step-a', 'crisp-guanciale', 'mix-eggs', 'step-c', 'step-b', 'cook-pasta', 'emulsify', 'serve', 'step-last', 'step-lost']);
+assert.deepEqual(fuller.steps.map((step) => step.id ?? step.title),
+  ['step-first', 'Boil the water', 'Crisp the guanciale', 'step-a', 'Mix the eggs', 'step-c', 'step-b', 'Cook the spaghetti', 'Emulsify', 'Serve immediately', 'step-last', 'step-lost']);
+const full = stationOf(fuller);
+assert.equal(stationOf(fuller), full, 'the same object every time');
+for (const step of full.steps) {
+  const before = STATIONS[0].steps.find((item) => item.id === step.id);
+  assert.equal(stepText(fuller, step), before ? stepText(carbonara, before) : `Do ${step.id}.`, step.id);
+  if (before) assert.equal(filmedStep(fuller, step.recipeStep), before.recipeStep + 1, `${step.id} keeps its film`);
+  else assert.equal(filmedStep(fuller, step.recipeStep), 99);
+}
+assert.equal(engine.stepStart(full, full.steps.length).objects.carbonara.presence, 1, 'the dish is still served');
+assert.deepEqual(engine.exploreState(full).objects, engine.exploreState(STATIONS[0]).objects);
+assert.deepEqual(voice.scenesOfStep(fuller, 11), ['step-lost', 'conclusion'], 'the goodbye stays last');
+const plainer = voice.withAddedSteps(recipes[0], [{ ...extra('step-x', voice.cookingScenes(recipes[0])[0].id), recipeId: recipes[0].id }]);
+assert.equal(plainer.steps[1].id, 'step-x');
+assert.equal(voice.withAddedSteps(carbonara, []), carbonara);
+
 // --- language and priority
 const takes = [{ sceneId: 'serve', language: 'en' }, { sceneId: 'serve', language: 'it' }, { sceneId: 'emulsify', language: 'en' }];
 assert.equal(voice.pickTake(takes, 'serve', 'it').language, 'it');

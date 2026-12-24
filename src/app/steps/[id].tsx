@@ -11,6 +11,7 @@ import { useRecipe } from '@/data/recipes';
 import { STEP_VIDEOS } from '@/hologram/config';
 import { useProRecipeGate } from '@/state/useProRecipeGate';
 import { colors, fonts, gutter, radius, type } from '@/theme/colors';
+import { filmedStep } from '@/webar/stations';
 
 /** Zooming hides the play controls, so the clip plays and repeats until you zoom out. */
 function setZoomPlayback(player: VideoPlayer, zoomed: boolean) {
@@ -69,7 +70,7 @@ export default function StepsScreen() {
   }
 
   const step = recipe.steps[index];
-  const video = STEP_VIDEOS[recipe.id]?.[index + 1];
+  const video = STEP_VIDEOS[recipe.id]?.[filmedStep(recipe, index)];
   const isFirst = index === 0;
   const isLast = index === recipe.steps.length - 1;
 

@@ -6,6 +6,7 @@ const MAX_BYTES = 4_000_000;
 const MAX_SECONDS = 600;
 const MAX_SCRIPT = 5000;
 const MAX_TITLE = 80;
+const MAX_INSTRUCTION = 2000;
 const SIGN_INS_PER_MINUTE = 5;
 
 type Sql = NonNullable<typeof sql>;
@@ -13,16 +14,18 @@ const fail = (error: string, status = 400) => json({ error }, status, { 'Cache-C
 
 /** Everything the studio shows. Small enough to send whole, so the page never has to guess what changed. */
 async function overview(db: Sql) {
-  const [recordings, scripts, titles, storage] = await db.transaction([
+  const [recordings, scripts, titles, steps, storage] = await db.transaction([
     db`select id, recipe_id as "recipeId", scene_id as "sceneId", language, title, script, storage_path as "path", mime_type as "mime",
          duration_seconds::float8 as "duration", file_size_bytes as "bytes", edits, version, status, is_active as "active",
          created_at as "createdAt", updated_at as "updatedAt", published_at as "publishedAt"
        from voice_recordings order by recipe_id, scene_id, language, version desc`,
     db`select recipe_id as "recipeId", scene_id as "sceneId", language, script from voice_scripts`,
     db`select recipe_id as "recipeId", scene_id as "sceneId", language, title from voice_titles`,
+    db`select id, recipe_id as "recipeId", after_scene as "after", case when removed_at is null then title end as title, case when removed_at is null then instruction end as instruction
+       from recipe_steps order by created_at, id`,
     db`select coalesce(sum(size_bytes), 0)::float8 as bytes from voice_files`,
   ]);
-  return json({ recordings, scripts, titles, storageBytes: storage[0].bytes }, 200, { 'Cache-Control': 'no-store' });
+  return json({ recordings, scripts, titles, steps, storageBytes: storage[0].bytes }, 200, { 'Cache-Control': 'no-store' });
 }
 
 async function upload(db: Sql, request: Request): Promise<Response> {
@@ -85,6 +88,37 @@ async function act(db: Sql, body: Record<string, unknown>): Promise<Response> {
       await db`insert into voice_titles (recipe_id, scene_id, language, title) values (${recipeId}, ${sceneId}, ${language}, ${title})
         on conflict (recipe_id, scene_id, language) do update set title = excluded.title, updated_at = now()`;
     } else await db`delete from voice_titles where recipe_id = ${recipeId} and scene_id = ${sceneId} and language = ${language}`;
+    return overview(db);
+  }
+
+  if (action === 'step-add' || action === 'step-edit') {
+    const { recipeId, after } = body;
+    const [title, instruction] = [body.title, body.instruction].map((text) => (typeof text === 'string' ? text.trim() : ''));
+    if (!title || !instruction) return fail('Give the step a name and say what to do.');
+    if (title.length > MAX_TITLE || instruction.length > MAX_INSTRUCTION) return fail(`Keep the name under ${MAX_TITLE} letters and the text under ${MAX_INSTRUCTION}.`);
+    if (action === 'step-add') {
+      if (!isSlug(recipeId) || !(after === '' || isSlug(after))) return fail('Unknown recipe or place.');
+      await db`insert into recipe_steps (id, recipe_id, after_scene, title, instruction) values (${`step-${crypto.randomUUID().slice(0, 13)}`}, ${recipeId}, ${after}, ${title}, ${instruction})`;
+    } else {
+      if (!isSlug(id)) return fail('Unknown step.');
+      const changed = await db`update recipe_steps set title = ${title}, instruction = ${instruction} where id = ${id} and removed_at is null returning id`;
+      if (!changed.length) return fail('This step no longer exists.', 404);
+    }
+    return overview(db);
+  }
+
+  if (action === 'step-remove') {
+    if (!isSlug(id)) return fail('Unknown step.');
+    const [live] = await db`select 1 from voice_recordings where scene_id = ${id} and status = 'published' limit 1`;
+    if (live) return fail('This step is live. Take its recording offline first.', 409);
+    // Only a step from this table: the steps that come with a recipe, and their recordings, are out of reach here.
+    const [step] = await db`update recipe_steps set removed_at = now() where id = ${id} and removed_at is null returning recipe_id`;
+    if (!step) return fail('This step no longer exists.', 404);
+    await db.transaction([
+      db`delete from voice_recordings where recipe_id = ${step.recipe_id} and scene_id = ${id}`,
+      db`delete from voice_files f where path like ${`voice-recordings/${step.recipe_id}/%`} and path like ${`%/${id}/%`} and not exists (select 1 from voice_recordings r where r.storage_path = f.path)`,
+      db`delete from voice_scripts where recipe_id = ${step.recipe_id} and scene_id = ${id}`,
+    ]);
     return overview(db);
   }
 
