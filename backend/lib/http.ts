@@ -4,10 +4,11 @@ import { neon } from '@neondatabase/serverless';
 export const sql = process.env.DATABASE_URL ? neon(process.env.DATABASE_URL) : null;
 
 // The app's web preview calls from another origin. No cookies or credentials are involved.
-const cors = {
+export const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, Range',
+  'Access-Control-Max-Age': '86400',
 };
 
 export function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
@@ -22,11 +23,12 @@ const memoryHits = new Map<string, number>();
 
 /**
  * Fixed-window rate limit per client IP. Returns true when the caller is over the limit.
+ * `bucket` counts one kind of request apart from the others.
  * Uses Neon so the count is shared across serverless instances.
  * ponytail: without DATABASE_URL it counts in memory, which is per instance only.
  */
-export async function overLimit(request: Request, perMinute: number): Promise<boolean> {
-  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+export async function overLimit(request: Request, perMinute: number, bucket = ''): Promise<boolean> {
+  const ip = bucket + (request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown');
   const windowStart = Math.floor(Date.now() / 60_000);
   if (!sql) {
     const key = `${ip}:${windowStart}`;

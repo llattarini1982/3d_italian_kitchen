@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -10,28 +10,36 @@ import { StepTimer } from '@/components/StepTimer';
 import { Segmented, Tap } from '@/components/ui';
 import { useRecipe } from '@/data/recipes';
 import { getHologramClip, getKitchenClip, getNaturalClip, KITCHEN_HERO, LUCA_AVATAR } from '@/hologram/config';
+import { API_URL } from '@/runtime/environment';
 import { usePro } from '@/state/ProContext';
 import { isComingSoon, isRecipeLocked } from '@/state/proAccess';
 import { colors, fonts } from '@/theme/colors';
 import { KitchenCanvas } from '@/three/KitchenCanvas';
 import { clampOrbit, DEFAULT_ORBIT, ORBIT_LIMITS, type SafeFrame } from '@/three/KitchenScene';
 import { videoHologramInScene, type ChefScreenRect } from '@/three/VideoHologram';
+import { unlockVoice } from '@/voice/player';
+import { LANGUAGES, scenesOfStep } from '@/voice/scenes';
+import { getLanguage, onLanguage, setLanguage } from '@/voice/session';
+import { useNarration, useRecordings } from '@/voice/useNarration';
 
 type KitchenMode = 'avatar' | 'video';
 const modeLabels = ['Hologram', 'Natural'] as const;
 
 export default function KitchenScreen() {
-  const params = useLocalSearchParams<{ recipeId?: string; step?: string; mode?: string }>();
+  const params = useLocalSearchParams<{ recipeId?: string; step?: string; mode?: string; preview?: string }>();
   const requested = useRecipe(params.recipeId, 'spaghetti-alla-carbonara');
   const { isPro, isLoading: proLoading } = usePro();
   const freeFallback = useRecipe('spaghetti-alla-carbonara', 'spaghetti-alla-carbonara');
-  const lockedProRecipe = !!params.recipeId && isRecipeLocked(requested.id, isPro);
+  // Chef Studio's preview opens any recipe, once the server has confirmed that it is Luca who is asking.
+  const studio = useRecordings(params.preview ? requested.id : undefined, true);
+  const lockedProRecipe = !!params.recipeId && !studio.preview && isRecipeLocked(requested.id, isPro);
   useEffect(() => {
-    if (lockedProRecipe && !proLoading) router.replace('/paywall');
-  }, [lockedProRecipe, proLoading]);
-  const recipe = lockedProRecipe || isComingSoon(requested.id) ? freeFallback : requested;
-  const initialStep = Math.min(Math.max(Number(params.step ?? 3) - 1, 0), recipe.steps.length - 1);
-  const [stepIndex, setStepIndex] = useState(Number.isFinite(initialStep) ? initialStep : 2);
+    if (lockedProRecipe && !proLoading && !studio.loading) router.replace('/paywall');
+  }, [lockedProRecipe, proLoading, studio.loading]);
+  const recipe = lockedProRecipe || (isComingSoon(requested.id) && !studio.preview) ? freeFallback : requested;
+  const initialStep = Math.min(Math.max(Number(params.step ?? 3) - 1, 0), requested.steps.length - 1);
+  const [wantedStep, setStepIndex] = useState(Number.isFinite(initialStep) ? initialStep : 2);
+  const stepIndex = Math.min(wantedStep, recipe.steps.length - 1);
   const orbitRef = useRef({ ...DEFAULT_ORBIT });
   // The camera fits Luca and the worktop between the header and the card, whatever their size.
   const frameRef = useRef<SafeFrame | null>(null);
@@ -41,7 +49,7 @@ export default function KitchenScreen() {
     if (top !== undefined && bottom !== undefined) frameRef.current = { top, bottom };
   };
   const [infoOpen, setInfoOpen] = useState(false);
-  const [welcomeOpen, setWelcomeOpen] = useState(true);
+  const [welcomeOpen, setWelcomeOpen] = useState(!(params.preview && params.step));
   const [replayKey, setReplayKey] = useState(0);
   const [mode, setMode] = useState<KitchenMode>(params.mode === 'video' ? 'video' : 'avatar');
   const [chefRect, setChefRect] = useState<ChefScreenRect | null>(null);
@@ -58,6 +66,23 @@ export default function KitchenScreen() {
   const [keyingFailed, setKeyingFailed] = useState(false);
   const onVideoUnavailable = useCallback(() => setKeyingFailed(true), []);
   const overlayVideo = showsClip && (!videoHologramInScene || keyingFailed);
+
+  // Luca's studio recording wins over the sound of his filmed clip. Nobody speaks while we find out which it is.
+  const recordings = useRecordings(recipe.id, studio.preview);
+  const focused = useIsFocused();
+  const language = useSyncExternalStore(onLanguage, getLanguage, getLanguage);
+  const narration = useNarration({
+    recordings,
+    scenes: welcomeOpen ? ['welcome'] : scenesOfStep(recipe, stepIndex),
+    next: welcomeOpen ? scenesOfStep(recipe, stepIndex)[0] : scenesOfStep(recipe, stepIndex + 1)[0],
+    on: focused && !studio.loading,
+    take: replayKey,
+  });
+  const silent = studio.loading || recordings.loading || (narration.takes > 0 && !narration.failed);
+  const hearAgain = () => {
+    unlockVoice();
+    setReplayKey((key) => key + 1);
+  };
 
   const resetView = () => {
     Object.assign(orbitRef.current, DEFAULT_ORBIT);
@@ -77,9 +102,11 @@ export default function KitchenScreen() {
         recipeId={recipe.id}
         stepNumber={stepIndex + 1}
         pose={pose}
+        silent={silent}
+        speaking={narration.speaking}
       />
       {overlayVideo ? (
-        <HologramVideo key={`${mode}-${replayKey}-${overlayClip.source}`} clip={overlayClip} rect={videoHologramInScene ? null : chefRect} />
+        <HologramVideo key={`${mode}-${replayKey}-${overlayClip.source}-${silent}`} clip={overlayClip} rect={videoHologramInScene ? null : chefRect} silent={silent} />
       ) : null}
 
       <SafeAreaView style={styles.overlay} edges={['top']} pointerEvents="box-none">
@@ -166,6 +193,13 @@ export default function KitchenScreen() {
                 <Ionicons name="chatbubble-ellipses-outline" size={18} color={colors.terracotta} />
                 <Text style={styles.infoLink}>Ask the Chef</Text>
               </Tap>
+              {API_URL ? (
+                <Segmented
+                  options={LANGUAGES.map((item) => item.name)}
+                  value={LANGUAGES.find((item) => item.id === language)!.name}
+                  onChange={(name) => setLanguage(LANGUAGES.find((item) => item.name === name)!.id)}
+                />
+              ) : null}
             </View>
           ) : null}
 
@@ -173,19 +207,19 @@ export default function KitchenScreen() {
             <View style={styles.welcomeCard}>
               <View style={styles.liveRow}>
                 <View style={styles.liveDot} />
-                <Text style={styles.liveLabel}>{mode === 'avatar' ? 'COOKING WITH LUCA' : 'CHEF LUCA • HOLOGRAM WELCOME'}</Text>
+                <Text style={styles.liveLabel}>{recordings.preview ? 'STUDIO PREVIEW, WITH UNPUBLISHED RECORDINGS' : mode === 'avatar' ? 'COOKING WITH LUCA' : 'CHEF LUCA • HOLOGRAM WELCOME'}</Text>
               </View>
               <Text style={styles.welcomeTitle}>Benvenuti in cucina.</Text>
               <Text style={styles.welcomeCopy}>I’m Luca. Let’s cook something beautiful together, one simple step at a time.</Text>
               <View style={styles.welcomeActions}>
                 <Tap
                   style={styles.replayButton}
-                  onPress={() => setReplayKey((key) => key + 1)}
+                  onPress={hearAgain}
                   accessibilityLabel="Replay Chef Luca's welcome with sound">
                   <Ionicons name="volume-high-outline" size={19} color={colors.white} />
                   <Text style={styles.replayLabel}>Hear Luca</Text>
                 </Tap>
-                <Tap style={styles.startButton} onPress={() => setWelcomeOpen(false)} accessibilityLabel="Start cooking with Chef Luca">
+                <Tap style={styles.startButton} onPress={() => { unlockVoice(); setWelcomeOpen(false); }} accessibilityLabel="Start cooking with Chef Luca">
                   <Text style={styles.startLabel}>Start cooking</Text>
                   <Ionicons name="arrow-forward" size={19} color={colors.ink} />
                 </Tap>
@@ -195,9 +229,14 @@ export default function KitchenScreen() {
             <View style={styles.stepCard}>
               <View style={styles.stepHeading}>
                 <View style={styles.stepHeadingCopy}>
-                  <Text style={styles.stepCount}>Step {stepIndex + 1} of {recipe.steps.length}</Text>
+                  <Text style={styles.stepCount}>Step {stepIndex + 1} of {recipe.steps.length}{recordings.preview ? ' • Studio preview' : ''}</Text>
                   <Text style={styles.stepTitle}>{step.title}</Text>
                 </View>
+                {narration.takes > 0 ? (
+                  <Tap onPress={hearAgain} style={styles.chefButton} accessibilityLabel="Hear Chef Luca again">
+                    <Ionicons name="volume-high-outline" size={18} color={colors.hologramDeep} />
+                  </Tap>
+                ) : null}
                 <Tap onPress={() => setWelcomeOpen(true)} style={styles.chefButton} accessibilityLabel="Return to Chef Luca's welcome">
                   <Ionicons name="person-outline" size={18} color={colors.hologramDeep} />
                 </Tap>

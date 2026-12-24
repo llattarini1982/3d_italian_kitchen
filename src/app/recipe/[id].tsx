@@ -12,6 +12,8 @@ import { EXPLAINER_WELCOMES } from '@/hologram/config';
 import { useFavorites } from '@/state/FavoritesProvider';
 import { useProRecipeGate } from '@/state/useProRecipeGate';
 import { colors, fonts, gutter, radius, type } from '@/theme/colors';
+import { ingredientScene } from '@/voice/scenes';
+import { useRecordings } from '@/voice/useNarration';
 import { findStation } from '@/webar/stations';
 
 const tabs = ['Ingredients', 'Steps', 'Notes'] as const;
@@ -26,6 +28,7 @@ export default function RecipeScreen() {
   // null until changed: the recipe is shown for the number of people it was written for.
   const [chosenPeople, setPeople] = useState<number | null>(null);
   const blocked = useProRecipeGate(recipe?.id);
+  const recordings = useRecordings(recipe?.id);
 
   if (blocked) {
     return <View style={styles.safe} />;
@@ -105,6 +108,7 @@ export default function RecipeScreen() {
               recipeName={recipe.name}
               talkingClip={EXPLAINER_WELCOMES[recipe.id]?.clip}
               welcomeText={EXPLAINER_WELCOMES[recipe.id]?.line}
+              recordingFor={(name) => recordings.find(ingredientScene(name))}
               onStartStep1={() => router.push(`/steps/${recipe.id}`)}
               onAskChef={(ingredient) =>
                 router.push({

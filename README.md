@@ -108,10 +108,13 @@ src/app/                 Expo Router screens
   steps/[id].tsx         Step-by-step
   ar/[id].tsx            AR Chef
   webar/                 Cook with Luca in the browser (web AR)
+  studio/                Chef Studio: record Luca's voice (web only, password)
   ask-chef.tsx           Ask the Chef
 src/data/recipes.json    Bundled recipe text (also seeds the database)
 src/data/recipes.ts      Recipe data layer: bundled, cached, then fetched
 src/three/               3D kitchen, GLB avatar loader, hologram shader, chroma-key video
+src/studio/              Chef Studio's pages and recorder
+src/voice/               Luca's recordings: scenes, texts, playback, moving mouth
 src/webar/               Web AR kitchen: recipe stations, animation engine, page
 public/webar-assets/     Its 3D models and phone AR files (made by scripts/blender/)
 src/ar/                  Expo Go camera fallback and the ViroReact scene
@@ -130,6 +133,10 @@ The app works with none of the optional pieces below. Each one replaces a placeh
 ## Cook with Luca in the browser
 
 Open `/webar` on the web version. See [setup and deploy](docs/webar/README.md), [models](docs/webar/ASSETS.md) and the [testing report](docs/webar/TESTING.md).
+
+## Record Luca's voice
+
+Open `/studio` on the web version to record, preview and publish Luca's own voice for every recipe. See [Chef Studio](docs/studio/README.md).
 
 ## Plug in your assets
 

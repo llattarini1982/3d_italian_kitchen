@@ -73,5 +73,5 @@ Check: place Luca, tap ingredient spots, next and previous, **Place** starts aga
 ## Known limits
 
 - In the original `carbonara-step2` video, the cut-out has a hole in the pan during seconds 1 to 4. It needs a new cut-out to fix.
-- Recorded voice plays for the first scene of each recipe step. The browser's own voice reads the others.
+- Luca's published recordings from [Chef Studio](../studio/README.md) come first. Without one, the filmed voice plays for the first scene of each recipe step and the browser's own voice reads the others.
 - Quick Look and Scene Viewer show the whole recipe in a loop, without steam or sound.

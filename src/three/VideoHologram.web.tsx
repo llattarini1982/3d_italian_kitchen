@@ -107,12 +107,15 @@ export function VideoHologram({
   clip,
   replayKey = 0,
   onUnavailable,
+  silent = false,
 }: {
   clip: HologramClip;
   replayKey?: number;
   onUnavailable?: () => void;
   /** Native only (the overlay needs it); the web plane is placed in the scene itself. */
   onScreenRect?: unknown;
+  /** Never play the clip's own sound: Luca's separate recording is used instead. */
+  silent?: boolean;
 }) {
   const mesh = useRef<Mesh>(null);
   const shown = useRef<Playing | null>(null);
@@ -187,7 +190,7 @@ export function VideoHologram({
         video.play().catch(() => undefined);
       });
     };
-    start(take, false);
+    start(take, silent);
     return () => {
       if (loading) release(loading);
       // The clip on screen stays, without its voice or its follow-ups, until the next one is ready.
@@ -196,7 +199,7 @@ export function VideoHologram({
         shown.current.video.onended = null;
       }
     };
-  }, [take, rest, repeat, onUnavailable, replayKey]);
+  }, [take, rest, repeat, onUnavailable, replayKey, silent]);
 
   // A new kind of clip has another frame shape, so it cannot melt from the old one.
   useEffect(

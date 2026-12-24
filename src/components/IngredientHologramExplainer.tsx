@@ -19,6 +19,8 @@ import { INGREDIENT_PHOTOS } from '@/data/ingredientPhotos';
 import type { Ingredient } from '@/data/types';
 import { EXPLAINER_CLIPS, HOLOGRAM_STILL, READY_VOICE } from '@/hologram/config';
 import { colors, fonts, gutter, radius } from '@/theme/colors';
+import { playTake, stopVoice } from '@/voice/player';
+import type { Take } from '@/voice/scenes';
 
 // Warm dark-and-gold hologram palette, shared with the Italian Kitchen Pro paywall.
 const GOLD = '#E2B65A';
@@ -46,6 +48,8 @@ type Props = {
   talkingClip?: ExplainerClip;
   /** What Luca says in his welcome clip, shown in the speech bubble. Defaults to a generic greeting. */
   welcomeText?: string;
+  /** Luca's Chef Studio recording for an ingredient. It wins over the ingredient's own `audioUrl`. */
+  recordingFor?: (ingredientName: string) => Take | undefined;
   /** "Ask Chef Luca" on the active card: open Ask the Chef about this ingredient. */
   onAskChef?: (ingredient: Ingredient) => void;
 };
@@ -206,6 +210,7 @@ export function IngredientHologramExplainer({
   idleClip = EXPLAINER_CLIPS.idle ?? undefined,
   talkingClip = EXPLAINER_CLIPS.talking ?? undefined,
   welcomeText,
+  recordingFor,
   onAskChef,
 }: Props) {
   const reduceMotion = useReduceMotion();
@@ -249,6 +254,7 @@ export function IngredientHologramExplainer({
   /** Stops any voice, clip or pending advance. */
   function halt() {
     setWelcoming(false);
+    stopVoice();
     speechId.current += 1;
     clearTimer();
     pendingDone.current = null;
@@ -261,7 +267,7 @@ export function IngredientHologramExplainer({
    * Lines without a recording are shown silently: no synthetic phone voice stands in for Luca.
    * onDone runs when the line has finished (played, or read silently).
    */
-  function say(text: string, onDone?: () => void, audioUrl?: string | number) {
+  function say(text: string, onDone?: () => void, audioUrl?: string | number | Take) {
     halt();
     const id = speechId.current;
     setLine(text);
@@ -282,6 +288,11 @@ export function IngredientHologramExplainer({
       clearTimer();
       timer.current = setTimeout(finish, readingMs);
     };
+    if (typeof audioUrl === 'object') {
+      if (!voiceOnRef.current) return readSilently();
+      playTake(audioUrl, { onEnd: finish, onError: readSilently });
+      return;
+    }
     if (audioUrl && voiceOnRef.current) {
       // A missing or broken clip falls back to silent reading.
       audioFallback.current = () => {
@@ -305,7 +316,7 @@ export function IngredientHologramExplainer({
     if (!ingredient) return;
     setSelected(index);
     scrollToCard(index);
-    say(explanationFor(ingredient), onDone, ingredient.audioUrl);
+    say(explanationFor(ingredient), onDone, recordingFor?.(ingredient.name) ?? ingredient.audioUrl);
   }
 
   function onCardPress(index: number) {
@@ -366,6 +377,7 @@ export function IngredientHologramExplainer({
   useEffect(
     () => () => {
       speechId.current += 1;
+      stopVoice();
       if (timer.current) clearTimeout(timer.current);
     },
     [],
@@ -377,6 +389,7 @@ export function IngredientHologramExplainer({
     setVoiceOn(next);
     if (!next) {
       setWelcoming(false);
+      stopVoice();
       setAudioUri(null);
       // Let a walk-through carry on silently instead of waiting for a voice that stopped.
       const pending = pendingDone.current;

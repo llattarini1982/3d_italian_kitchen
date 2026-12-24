@@ -1,0 +1,3 @@
+# Only what is in this folder is served as a file. The API is in api/.
+User-agent: *
+Disallow: /

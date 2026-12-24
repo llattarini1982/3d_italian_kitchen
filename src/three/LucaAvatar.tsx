@@ -5,6 +5,8 @@ import { AnimationMixer, type Mesh } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 import { avatarClipNames, LUCA_AVATAR, type ChefPose } from '@/hologram/config';
+import { createFace } from '@/voice/face';
+import { voiceLevel } from '@/voice/player';
 
 import { useHologramMaterial } from './HologramMaterial';
 import { PlaceholderChef } from './PlaceholderChef';
@@ -28,10 +30,11 @@ function useModelUri(model: number | string | null): string | null {
   return uri;
 }
 
-function GlbAvatar({ uri, clipNames }: { uri: string; clipNames: string[] }) {
+function GlbAvatar({ uri, clipNames, speaking }: { uri: string; clipNames: string[]; speaking: boolean }) {
   const gltf = useLoader(GLTFLoader, uri);
   const material = useHologramMaterial();
   const mixer = useMemo(() => new AnimationMixer(gltf.scene), [gltf]);
+  const face = useMemo(() => createFace(gltf.scene), [gltf]);
 
   useEffect(() => {
     gltf.scene.traverse((object) => {
@@ -56,7 +59,10 @@ function GlbAvatar({ uri, clipNames }: { uri: string; clipNames: string[] }) {
   }, [gltf, mixer, clipKey]);
 
   useEffect(() => () => void mixer.stopAllAction(), [mixer]);
-  useFrame((_, delta) => mixer.update(delta));
+  useFrame(({ clock }, delta) => {
+    mixer.update(delta);
+    face(clock.getElapsedTime(), Math.min(delta, 0.1), speaking, voiceLevel());
+  });
 
   return <primitive object={gltf.scene} scale={LUCA_AVATAR.scale} rotation-y={LUCA_AVATAR.rotationY} />;
 }
@@ -80,19 +86,23 @@ export function LucaAvatar({
   recipeId,
   stepNumber,
   pose,
+  speaking = false,
 }: {
   recipeId?: string;
   /** 1-based step, used to pick the animation clip. */
   stepNumber: number;
   pose: ChefPose;
+  /** Luca's voice is playing: he moves his mouth and head, and gestures when his step has no movement of its own. */
+  speaking?: boolean;
 }) {
   const uri = useModelUri(LUCA_AVATAR.model);
   const placeholder = <PlaceholderChef pose={pose} />;
   if (!uri) return placeholder;
+  const names = avatarClipNames(recipeId, stepNumber, pose);
   return (
     <AvatarBoundary fallback={placeholder}>
       <Suspense fallback={placeholder}>
-        <GlbAvatar uri={uri} clipNames={avatarClipNames(recipeId, stepNumber, pose)} />
+        <GlbAvatar uri={uri} clipNames={speaking ? names.flatMap((name) => (name === 'idle' ? ['talk', name] : name)) : names} speaking={speaking} />
       </Suspense>
     </AvatarBoundary>
   );
