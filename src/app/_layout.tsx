@@ -8,7 +8,7 @@ import {
   SourceSans3_700Bold,
 } from '@expo-google-fonts/source-sans-3';
 import { useFonts } from 'expo-font';
-import { Stack, usePathname } from 'expo-router';
+import { Stack, useGlobalSearchParams, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -18,6 +18,7 @@ import { WelcomeIntro } from '@/components/WelcomeIntro';
 import { FavoritesProvider } from '@/state/FavoritesProvider';
 import { ProProvider } from '@/state/ProContext';
 import { colors, fonts } from '@/theme/colors';
+import { unlockVoice } from '@/voice/player';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -27,7 +28,9 @@ export default function RootLayout() {
   // A shared WebAR link goes straight to the counter, where Luca does his own welcome.
   const path = usePathname();
   // So does Chef Studio, where Luca himself is at work.
-  const skipsIntro = path.startsWith('/webar') || path.startsWith('/studio');
+  // And so do the pages it opens to hear a recording.
+  const { preview } = useGlobalSearchParams();
+  const skipsIntro = path.startsWith('/webar') || path.startsWith('/studio') || preview === '1';
   const [loaded] = useFonts({
     LibreBaskerville_400Regular,
     LibreBaskerville_700Bold,
@@ -73,7 +76,7 @@ export default function RootLayout() {
           <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
           <Stack.Screen name="privacy-policy" options={{ presentation: 'modal' }} />
         </Stack>
-        {!introDone && !skipsIntro && <WelcomeIntro onDone={() => setIntroDone(true)} />}
+        {!introDone && !skipsIntro && <WelcomeIntro onDone={() => { unlockVoice(); setIntroDone(true); }} />}
         </ProProvider>
       </FavoritesProvider>
     </GestureHandlerRootView>

@@ -270,11 +270,11 @@ function RecipePage({ recipe, data }: { recipe: Recipe; data: StudioData }) {
   };
 
   const groups: [string, VoiceScene[]][] = [
-    ['Welcome', progress.core.slice(0, 1)],
+    ['Welcome', [...progress.core.slice(0, 1), ...progress.extras.filter((scene) => scene.type === 'welcome')]],
     ['Cooking steps', progress.core.slice(1, -1)],
     ['Goodbye', progress.core.slice(-1)],
     ['Ingredients', progress.extras.filter((scene) => scene.type === 'ingredient')],
-    ['Tips and encouragement', progress.extras.filter((scene) => scene.type !== 'ingredient')],
+    ['Tips and encouragement', progress.extras.filter((scene) => scene.type !== 'ingredient' && scene.type !== 'welcome')],
   ];
   return (
     <>

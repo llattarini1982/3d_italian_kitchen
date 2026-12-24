@@ -1,5 +1,5 @@
 import type { Recipe } from '@/data/types';
-import { cookingScenes, coreScenes, extraScenes, LANGUAGES, type Language, type VoiceScene } from '@/voice/scenes';
+import { cookingScenes, coreScenes, extraScenes, LANGUAGES, RECIPE_PAGE, type Language, type VoiceScene } from '@/voice/scenes';
 import { findStation } from '@/webar/stations';
 
 import type { Recording, StudioData } from './api';
@@ -42,6 +42,7 @@ export const heardSeconds = ({ duration, edits }: Pick<Recording, 'duration' | '
 
 /** Where a recipe, or one of its scenes, can be seen with unpublished recordings. */
 export function previewPath(recipe: Recipe, scene?: VoiceScene): string {
+  if (scene?.id === RECIPE_PAGE) return `/recipe/${recipe.id}?preview=1`;
   const step = scene?.type === 'cooking_step' || scene?.type === 'conclusion';
   if (findStation(recipe.id)) {
     const number = scene?.number ?? cookingScenes(recipe).length;

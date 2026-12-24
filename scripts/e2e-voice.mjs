@@ -123,7 +123,8 @@ async function open({ signedIn = true, language = 'en', init, context: options }
   if (init) await context.addInitScript(init);
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
-  page.on('pageerror', (error) => ok(false, `page error: ${error.message.slice(0, 200)}`));
+  // A film the browser will not start before a tap, or that leaves the page while starting, harms nothing.
+  page.on('pageerror', (error) => /play\(\) (failed because the user didn't interact|request was interrupted)/.test(error.message) || ok(false, `page error: ${error.message.slice(0, 200)}`));
   /** What confirm() is answered, and what it asked. */
   page.answer = true;
   page.asked = [];
@@ -469,6 +470,51 @@ const PLAYBACK = {
     await sleep(600);
     ok(!(await page.evaluate(() => heard.now())), 'leaving the kitchen stops him');
     ok(!(await page.evaluate(() => heard.twice.length)), `never two voices in the kitchen ${await page.evaluate(() => JSON.stringify(heard.twice.slice(0, 3)))}`);
+  },
+  async recipe() {
+    const film = (page) => page.evaluate(() => heard.video());
+    const path = `/recipe/${RECIPE}`;
+    // Nothing recorded yet: the film's own sound, as before.
+    const before = await open({ signedIn: false });
+    await before.goto(WEB + path);
+    await before.getByText('Skip intro').click();
+    await button(before, 'Hear the introduction again').click();
+    await until(async () => (await film(before)) === 1, 'recipe page, nothing recorded: the film speaks');
+    ok(!(await starts(before)).length, 'and nobody else');
+
+    // Recorded but not published: only the studio's preview has it.
+    const id = await put('recipe-page', 5.3, { type: 'welcome', publish: false });
+    const studio = await open();
+    await studio.goto(`${WEB}/studio/voice/${RECIPE}`);
+    await studio.getByText('Recipe page introduction').waitFor();
+    await studio.screenshot({ path: `${SHOTS}/recipe-page-studio.png` });
+    await studio.goto(booth('recipe-page'));
+    await button(studio, 'See with Luca').click();
+    await until(async () => (await starts(studio)).at(-1) === 5.3, 'See with Luca plays it on the recipe page by itself');
+    ok(!(await studio.getByText('Skip intro').count()), 'without the app intro in front');
+    ok(!(await film(studio)), 'without the sound of the film');
+    await before.reload();
+    await before.getByText('Skip intro').click();
+    await button(before, 'Hear the introduction again').click();
+    await until(async () => (await film(before)) === 1, 'visitors do not hear the unpublished one');
+
+    await post({ action: 'publish', ids: [id] });
+    const page = await open({ signedIn: false });
+    await page.goto(`${WEB}/recipes`);
+    await page.getByText('Skip intro').click();
+    await page.getByText('Spaghetti alla Carbonara').first().click();
+    await until(async () => (await starts(page)).at(-1) === 5.3, 'published: a visitor hears it on opening the recipe');
+    ok(!(await film(page)), 'and not the film');
+    await shot(page, 'recipe-page');
+    await page.getByRole('switch', { name: 'Turn Chef Luca voice off' }).click();
+    await sleep(300);
+    ok(!(await page.evaluate(() => heard.now() + heard.video())), 'Voice off: silence');
+    await button(page, 'Hear the introduction again').click();
+    await until(() => page.evaluate(() => heard.now() === 1), 'Introduction plays it again');
+    await page.getByRole('button', { name: /Hear Chef Luca explain Spaghetti/ }).click();
+    await sleep(400);
+    ok(!(await page.evaluate(() => heard.now() + heard.video())), 'tapping an ingredient stops it');
+    ok(!(await page.evaluate(() => heard.twice.length)), 'never two voices on the recipe page');
   },
   async offline() {
     const page = await open({ signedIn: false });

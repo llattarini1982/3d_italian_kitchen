@@ -17,7 +17,7 @@ export async function GET(request: Request): Promise<Response> {
   if (preview && !isAdmin(request)) return json({ error: 'Please sign in.' }, 401, { 'Cache-Control': 'no-store' });
   if (!sql) return json({ error: 'DATABASE_URL is not configured.' }, 503);
   try {
-    const takes = await sql`select scene_id as "sceneId", language, storage_path as "path", duration_seconds::float8 as "duration", edits
+    const takes = await sql`select scene_id as "sceneId", language, storage_path as "path", duration_seconds::float8 as "duration", edits, script
       from voice_recordings where recipe_id = ${recipe} and case when ${preview}::boolean then is_active else status = 'published' end`;
     // Short: a newly published recording reaches everybody within about a minute.
     return json({ takes }, 200, { 'Cache-Control': preview ? 'private, no-store' : 'public, max-age=0, s-maxage=30, stale-while-revalidate=30' });

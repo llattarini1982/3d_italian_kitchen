@@ -12,7 +12,7 @@ import { EXPLAINER_WELCOMES } from '@/hologram/config';
 import { useFavorites } from '@/state/FavoritesProvider';
 import { useProRecipeGate } from '@/state/useProRecipeGate';
 import { colors, fonts, gutter, radius, type } from '@/theme/colors';
-import { ingredientScene } from '@/voice/scenes';
+import { ingredientScene, RECIPE_PAGE } from '@/voice/scenes';
 import { useRecordings } from '@/voice/useNarration';
 import { findStation } from '@/webar/stations';
 
@@ -21,14 +21,15 @@ type Tab = (typeof tabs)[number];
 const MAX_PEOPLE = 12;
 
 export default function RecipeScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // Chef Studio opens this page with preview=1 to hear a recording before it is published.
+  const { id, preview } = useLocalSearchParams<{ id: string; preview?: string }>();
   const recipe = useRecipe(id);
   const { isFavorite, toggleFavorite } = useFavorites();
   const [tab, setTab] = useState<Tab>('Ingredients');
   // null until changed: the recipe is shown for the number of people it was written for.
   const [chosenPeople, setPeople] = useState<number | null>(null);
   const blocked = useProRecipeGate(recipe?.id);
-  const recordings = useRecordings(recipe?.id);
+  const recordings = useRecordings(recipe?.id, preview === '1');
 
   if (blocked) {
     return <View style={styles.safe} />;
@@ -108,6 +109,8 @@ export default function RecipeScreen() {
               recipeName={recipe.name}
               talkingClip={EXPLAINER_WELCOMES[recipe.id]?.clip}
               welcomeText={EXPLAINER_WELCOMES[recipe.id]?.line}
+              welcomeTake={recordings.find(RECIPE_PAGE)}
+              welcomeLoading={recordings.loading}
               recordingFor={(name) => recordings.find(ingredientScene(name))}
               onStartStep1={() => router.push(`/steps/${recipe.id}`)}
               onAskChef={(ingredient) =>

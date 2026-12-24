@@ -14,7 +14,9 @@ Open `/studio` on the website and sign in. The **Studio** tab at the bottom goes
 6. **See with Luca** opens the kitchen with the unpublished recording. Only you can see this.
 7. On the recipe page, **Publish … ready** puts everything marked ready live. Visitors hear it within about a minute.
 
-A recipe is complete with its welcome, every cooking scene and its goodbye. Ingredients, tips and encouragement are extra.
+A recipe is complete with its welcome, every cooking scene and its goodbye. The recipe page introduction, ingredients, tips and encouragement are extra.
+
+**Recipe page introduction** is what Luca says on the recipe page, above the ingredients. **Recipe introduction** is his greeting in the kitchen. Without a recording, the recipe page keeps the sound of the filmed clip.
 
 To replace a live recording, record it again. Visitors keep hearing the old one until you publish the new one. **Earlier versions** brings an old one back.
 
