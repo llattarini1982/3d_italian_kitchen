@@ -17,10 +17,10 @@ import {
 
 import { INGREDIENT_PHOTOS } from '@/data/ingredientPhotos';
 import type { Ingredient } from '@/data/types';
-import { EXPLAINER_CLIPS, HOLOGRAM_STILL, READY_VOICE } from '@/hologram/config';
+import { EXPLAINER_CLIPS, HOLOGRAM_STILL, READY_VOICE, TALKING_SPEECH } from '@/hologram/config';
 import { colors, fonts, gutter, radius } from '@/theme/colors';
-import { playTake, stopVoice } from '@/voice/player';
-import type { Take } from '@/voice/scenes';
+import { playTake, stopVoice, unlockVoice } from '@/voice/player';
+import { recipePageLine, voiceSource, type Take } from '@/voice/scenes';
 
 // Warm dark-and-gold hologram palette, shared with the Italian Kitchen Pro paywall.
 const GOLD = '#E2B65A';
@@ -46,8 +46,14 @@ type Props = {
   idleClip?: ExplainerClip;
   /** Optional looping clip of Chef Luca talking (chef-talking.mp4), shown while he explains. */
   talkingClip?: ExplainerClip;
+  /** When his lips start and stop moving in `talkingClip`, in seconds. */
+  talkingSpeech?: [number, number];
   /** What Luca says in his welcome clip, shown in the speech bubble. Defaults to a generic greeting. */
   welcomeText?: string;
+  /** Luca's Chef Studio recording of the welcome. It replaces the welcome clip's own sound and words. */
+  welcomeTake?: Take;
+  /** Still finding out whether there is a `welcomeTake`: nobody speaks yet. */
+  welcomeLoading?: boolean;
   /** Luca's Chef Studio recording for an ingredient. It wins over the ingredient's own `audioUrl`. */
   recordingFor?: (ingredientName: string) => Take | undefined;
   /** "Ask Chef Luca" on the active card: open Ask the Chef about this ingredient. */
@@ -56,14 +62,6 @@ type Props = {
 
 const READY_LINE = "Perfetto! You selected all our ingredients. Let's start!";
 const CARD_GAP = 12;
-
-function welcomeLine(recipeName: string) {
-  return (
-    'Ciao! I am Chef Luca. Tap an ingredient and I will tell you about it, or let me walk you through all of them for ' +
-    recipeName +
-    '.'
-  );
-}
 
 /** What Chef Luca says about an ingredient: its chef tip, or a simple line when none is written yet. */
 function explanationFor(ingredient: Ingredient) {
@@ -94,6 +92,28 @@ function useReduceMotion() {
 function loopSilently(player: VideoPlayer) {
   player.muted = true;
   player.loop = true;
+  player.playbackRate = 1;
+}
+
+/**
+ * His lips start with the recording and stop with it: the filmed speech is stretched to the recording's length.
+ * ponytail: start, end and pace only. Matching every word needs a clip made for that recording.
+ */
+function mouthAlong(player: VideoPlayer, [from, to]: [number, number], seconds: number) {
+  player.muted = true;
+  player.loop = true;
+  player.playbackRate = Math.min(1.4, Math.max(0.7, (to - from) / seconds));
+  player.currentTime = from;
+  player.play();
+}
+
+/** The welcome in the clip's own sound, once, from the start. */
+function playWithSound(player: VideoPlayer) {
+  player.loop = false;
+  player.muted = false;
+  player.playbackRate = 1;
+  player.currentTime = 0;
+  player.play();
 }
 
 /**
@@ -106,22 +126,30 @@ function ClipStage({
   talkingClip,
   talking,
   welcoming,
+  voice,
+  speech: [speechFrom, speechTo],
+  recordingSeconds,
+  round,
   onWelcomeDone,
 }: {
   idleClip?: ExplainerClip;
   talkingClip?: ExplainerClip;
   talking: boolean;
   welcoming: boolean;
+  /** Whose sound the welcome has: this clip's, or a recording played elsewhere. `wait` holds it back. */
+  voice: ReturnType<typeof voiceSource>;
+  speech: [number, number];
+  /** How long the recording is, once it can be heard. */
+  recordingSeconds: number | null;
+  /** Goes up to play the welcome again. */
+  round: number;
   onWelcomeDone: () => void;
 }) {
   const idlePlayer = useVideoPlayer(idleClip ?? null, (player) => {
     player.loop = true;
     player.muted = true;
   });
-  const talkingPlayer = useVideoPlayer(talkingClip ?? null, (player) => {
-    player.loop = false;
-    player.muted = false;
-  });
+  const talkingPlayer = useVideoPlayer(talkingClip ?? null);
   const doneRef = useRef(onWelcomeDone);
   useEffect(() => {
     doneRef.current = onWelcomeDone;
@@ -130,24 +158,29 @@ function ClipStage({
   // Web: play() inside the player setup runs before the <video> is on the page, so start after mount.
   useEffect(() => {
     idlePlayer.play();
-    talkingPlayer.play();
-  }, [idlePlayer, talkingPlayer]);
+  }, [idlePlayer]);
 
+  const ownSound = welcoming && voice === 'clip';
+  // Mouth closed until somebody can be heard.
+  const held = welcoming && (voice === 'wait' || (voice === 'mine' && recordingSeconds === null));
+  const along = welcoming && voice === 'mine' ? recordingSeconds : null;
   useEffect(() => {
-    const end = talkingPlayer.addListener('playToEnd', () => {
+    if (held) return;
+    if (along !== null) return mouthAlong(talkingPlayer, [speechFrom, speechTo], along);
+    if (!ownSound) {
+      // The welcome is over or was cut short: he keeps moving, silently.
       loopSilently(talkingPlayer);
       talkingPlayer.play();
+      return;
+    }
+    playWithSound(talkingPlayer);
+    const end = talkingPlayer.addListener('playToEnd', () => {
       doneRef.current();
     });
     return () => end.remove();
-  }, [talkingPlayer]);
+  }, [ownSound, held, along, speechFrom, speechTo, round, talkingPlayer]);
 
-  // Welcome cut short (an ingredient was tapped, or voice turned off): silence it, keep it looping.
-  useEffect(() => {
-    if (!welcoming) loopSilently(talkingPlayer);
-  }, [welcoming, talkingPlayer]);
-
-  const showTalking = (talking || welcoming) && !!talkingClip;
+  const showTalking = (talking || (welcoming && !held)) && !!talkingClip;
   return (
     <View style={styles.clipStage} pointerEvents="none">
       {idleClip ? (
@@ -209,7 +242,10 @@ export function IngredientHologramExplainer({
   onStartStep1,
   idleClip = EXPLAINER_CLIPS.idle ?? undefined,
   talkingClip = EXPLAINER_CLIPS.talking ?? undefined,
+  talkingSpeech = TALKING_SPEECH,
   welcomeText,
+  welcomeTake,
+  welcomeLoading = false,
   recordingFor,
   onAskChef,
 }: Props) {
@@ -223,7 +259,7 @@ export function IngredientHologramExplainer({
   const total = ingredients.length;
 
   const [selected, setSelected] = useState<number | null>(null);
-  const [line, setLine] = useState(() => welcomeText ?? welcomeLine(recipeName));
+  const [line, setLine] = useState<string | null>(null); // null: the welcome
   const [explaining, setExplaining] = useState(false);
   const [voiceOn, setVoiceOn] = useState(true);
   const [prepped, setPrepped] = useState<boolean[]>(() => ingredients.map(() => false));
@@ -231,6 +267,10 @@ export function IngredientHologramExplainer({
   const [audioUri, setAudioUri] = useState<string | number | null>(null);
   // Luca opens the stage with his recorded welcome, once, with sound.
   const [welcoming, setWelcoming] = useState(true);
+  const [welcomeRound, setWelcomeRound] = useState(0);
+  const [takeFailed, setTakeFailed] = useState(false);
+  const [heardFor, setHeardFor] = useState<number | null>(null);
+  const welcomeVoice = voiceSource({ loading: welcomeLoading, takes: welcomeTake ? 1 : 0, failed: takeFailed, recorded: true });
 
   // Refs mirror state that timers and speech callbacks read later.
   const voiceOnRef = useRef(true);
@@ -249,6 +289,31 @@ export function IngredientHologramExplainer({
   function clearTimer() {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
+  }
+
+  // No cleanup: whatever ends the welcome early has already stopped the voice, and may have started another line.
+  useEffect(() => {
+    if (!welcoming || welcomeVoice !== 'mine' || !welcomeTake) return;
+    const { edits, duration } = welcomeTake;
+    playTake(welcomeTake, {
+      onStart: () => setHeardFor(edits ? edits.end - edits.start : duration),
+      onEnd: () => setWelcoming(false),
+      onError: () => setTakeFailed(true),
+    });
+  }, [welcoming, welcomeVoice, welcomeTake, welcomeRound]);
+
+  /** Browsers block sound until a tap, so on a page opened from a link this is how his welcome is heard. */
+  function replayWelcome() {
+    halt();
+    unlockVoice();
+    voiceOnRef.current = true;
+    setVoiceOn(true);
+    setSelected(null);
+    setLine(null);
+    setTakeFailed(false);
+    setHeardFor(null);
+    setWelcoming(true);
+    setWelcomeRound((round) => round + 1);
   }
 
   /** Stops any voice, clip or pending advance. */
@@ -436,6 +501,10 @@ export function IngredientHologramExplainer({
                 talkingClip={talkingClip}
                 talking={explaining}
                 welcoming={welcoming}
+                voice={welcomeVoice}
+                speech={talkingSpeech}
+                recordingSeconds={heardFor}
+                round={welcomeRound}
                 onWelcomeDone={() => setWelcoming(false)}
               />
             ) : (
@@ -455,7 +524,7 @@ export function IngredientHologramExplainer({
             <Text style={styles.bubbleName}>
               {selected !== null && ingredients[selected] ? ingredients[selected].name.toUpperCase() : 'CHEF LUCA'}
             </Text>
-            <Text style={styles.bubbleText}>{line}</Text>
+            <Text style={styles.bubbleText}>{line ?? (welcomeTake?.script || welcomeText || recipePageLine(recipeName))}</Text>
           </View>
         </View>
 
@@ -484,6 +553,15 @@ export function IngredientHologramExplainer({
           >
             <Ionicons name={voiceOn ? 'volume-high' : 'volume-mute'} size={17} color={GOLD_SOFT} />
             <Text style={styles.controlText}>{voiceOn ? 'Voice' : 'Muted'}</Text>
+          </Pressable>
+          <Pressable
+            onPress={replayWelcome}
+            style={({ pressed }) => [styles.control, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel="Hear the introduction again"
+          >
+            <Ionicons name="refresh" size={17} color={GOLD_SOFT} />
+            <Text style={styles.controlText}>Introduction</Text>
           </Pressable>
         </View>
       </View>

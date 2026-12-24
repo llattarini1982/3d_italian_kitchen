@@ -66,10 +66,16 @@ export function coreScenes(recipe: Pick<Recipe, 'id' | 'steps'>): VoiceScene[] {
   ];
 }
 
+/** Said on the recipe page, above the ingredients. The kitchen's own greeting is `welcome`. */
+export const RECIPE_PAGE = 'recipe-page';
+export const recipePageLine = (recipeName: string) =>
+  `Ciao! I am Chef Luca. Tap an ingredient and I will tell you about it, or let me walk you through all of them for ${recipeName}.`;
+
 export const ingredientScene = (name: string) => `ingredient-${slug(name)}`;
 
 export function extraScenes(recipe: Pick<Recipe, 'ingredients' | 'notes'>): VoiceScene[] {
   return [
+    { id: RECIPE_PAGE, type: 'welcome', title: 'Recipe page introduction' },
     ...recipe.ingredients.map(({ name }): VoiceScene => ({ id: ingredientScene(name), type: 'ingredient', title: name, ingredient: name })),
     ...recipe.notes.map((_, index): VoiceScene => ({ id: `tip-${index + 1}`, type: 'cooking_tip', title: `Cooking tip ${index + 1}` })),
     { id: 'common-mistakes', type: 'cooking_tip', title: 'Common mistakes' },
@@ -96,6 +102,7 @@ export function starterScript(recipe: RecipeText, scene: VoiceScene, language: L
 function fromRecipe(recipe: RecipeText, scene: VoiceScene): string {
   switch (scene.type) {
     case 'welcome':
+      if (scene.id === RECIPE_PAGE) return recipePageLine(recipe.name);
       return `Ciao, bella gente! Welcome to The Sound of Love. I'm Luca, and today we're going to prepare ${recipe.name}.\n${recipe.description}\nAre you ready? Andiamo!`;
     case 'cooking_step':
       return (recipe.steps[scene.recipeStep ?? -1]?.instruction ?? '').replace(/^\d+\.\s*/gm, '').trim();
@@ -119,6 +126,8 @@ export type Take = {
   path: string;
   duration: number;
   edits: Edits | null;
+  /** The words he reads. */
+  script?: string;
   /** An unpublished recording, which needs the studio sign-in to load. */
   preview?: boolean;
 };

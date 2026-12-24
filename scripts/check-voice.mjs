@@ -37,6 +37,13 @@ for (const [, recipeId, list] of config.match(/FILMED_SCENES[^{]*{([^}]*)}/)[1].
   for (const [, id] of list.matchAll(/'([\w-]+)'/g)) assert.ok(ids.includes(id), id);
 }
 
+// --- the recipe page: every recipe can have its own introduction, in the words the page shows, and it is optional
+for (const recipe of recipes) {
+  assert.ok(voice.extraScenes(recipe).some((scene) => scene.id === voice.RECIPE_PAGE), recipe.id);
+  assert.ok(voice.starterScript(recipe, { id: voice.RECIPE_PAGE, type: 'welcome' }, 'en').text.startsWith('Ciao! I am Chef Luca'), recipe.id);
+}
+assert.ok(config.includes(JSON.stringify(CARBONARA[voice.RECIPE_PAGE].en)), 'the Carbonara words match its filmed welcome');
+
 // --- inserting a recipe step does not move anybody's recording
 const longer = { ...recipes[0], steps: [{ title: 'Wash your hands', instruction: 'x' }, ...recipes[0].steps] };
 assert.deepEqual(voice.cookingScenes(longer).slice(1).map((scene) => scene.id), voice.cookingScenes(recipes[0]).map((scene) => scene.id));

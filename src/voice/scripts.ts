@@ -3,6 +3,10 @@ type Words = { en: string; it: string };
 
 /** Keys are scene ids: see scenes.ts. */
 export const CARBONARA: Record<string, Words> = {
+  'recipe-page': {
+    en: "Ciao! I am Chef Luca. Today we make Spaghetti alla Carbonara. Let's start cooking by putting all our ingredients on the counter. Let's go!",
+    it: 'Ciao! Sono lo Chef Luca. Oggi facciamo gli Spaghetti alla Carbonara. Cominciamo mettendo tutti gli ingredienti sul piano di lavoro. Andiamo!',
+  },
   welcome: {
     en: "Ciao, bella gente! Welcome to The Sound of Love.\nI'm Luca, and today we're going to prepare an authentic Italian Carbonara.\nAre you ready? Andiamo!",
     it: 'Ciao, bella gente! Benvenuti a The Sound of Love.\nSono Luca, e oggi prepariamo una vera Carbonara italiana.\nSiete pronti? Andiamo!',
