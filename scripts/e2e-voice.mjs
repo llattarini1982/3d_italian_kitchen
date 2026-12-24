@@ -341,6 +341,36 @@ const TESTS = {
     await until(async () => (await stored('serve'))[0].edits?.end === 1.5 && (await stored('serve'))[0].duration === 2.5, 'trimming is remembered and the file stays whole');
     await post({ action: 'delete', id: (await stored('serve'))[0].id });
   },
+  async rename() {
+    const page = await open();
+    page.removeAllListeners('dialog');
+    await page.goto(`${WEB}/studio/voice/tiramisu`);
+    const names = page.locator('.studio-group', { hasText: 'Cooking steps' }).locator('.studio-scene b');
+    const original = await names.first().innerText();
+    const rename = async (answer) => {
+      page.once('dialog', (dialog) => (answer === null ? dialog.dismiss() : dialog.accept(answer)));
+      await button(page, 'Rename').first().click();
+    };
+    await rename('Whip the cream; gently, with love');
+    await until(async () => (await names.first().innerText()) === '1. Whip the cream; gently, with love', 'a step gets a new name');
+    await page.screenshot({ path: `${SHOTS}/rename.png`, fullPage: true });
+    ok(await page.evaluate(() => document.querySelector('.studio').scrollWidth <= innerWidth), 'the pencil fits a phone');
+    await rename(null);
+    await page.reload();
+    await names.first().waitFor();
+    ok((await names.first().innerText()) === '1. Whip the cream; gently, with love', 'cancel changes nothing, and the name is stored');
+    await names.first().click();
+    await page.getByRole('heading', { name: '1. Whip the cream; gently, with love' }).waitFor();
+    ok(true, 'the recording page shows it too');
+    await page.goto(`${WEB}/studio/voice/tiramisu`);
+    await button(page, 'Italiano').click();
+    await rename('Montare la panna');
+    await until(async () => (await names.first().innerText()) === '1. Montare la panna', 'Italian has its own name');
+    await button(page, 'English').click();
+    await until(async () => (await names.first().innerText()).includes('Whip the cream'), 'and English keeps its own');
+    await rename('');
+    await until(async () => (await names.first().innerText()) === original, 'an empty name brings the original back');
+  },
   async script() {
     const page = await open({ context: { ...PHONE, viewport: { width: 1280, height: 860 }, isMobile: false } });
     await page.goto(booth('mix-eggs'));

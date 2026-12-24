@@ -264,8 +264,14 @@ function RecipePage({ recipe, data }: { recipe: Recipe; data: StudioData }) {
     playTake({ ...take, preview: true }, { onEnd: over, onError: over });
   };
   const { ready } = progress;
+  const rename = (scene: VoiceScene) => {
+    const title = prompt('New name for this step. Leave it empty to go back to the original name.', scene.title);
+    if (title === null || title.trim() === scene.title) return;
+    void run(() => act({ action: 'title', recipeId: recipe.id, sceneId: scene.id, language, title }));
+  };
+  const nameOf = (item: Recording) => [...progress.core, ...progress.extras].find((scene) => scene.id === item.sceneId)?.title ?? item.title;
   const publishAll = () => {
-    if (!confirm(`Publish ${ready.length} ${ready.length === 1 ? 'recording' : 'recordings'} of ${recipe.name}?\n\n${ready.map((item) => item.title).join('\n')}\n\nEverybody who cooks this recipe will hear them.`)) return;
+    if (!confirm(`Publish ${ready.length} ${ready.length === 1 ? 'recording' : 'recordings'} of ${recipe.name}?\n\n${ready.map(nameOf).join('\n')}\n\nEverybody who cooks this recipe will hear them.`)) return;
     void run(() => act({ action: 'publish', ids: ready.map((item) => item.id) }));
   };
 
@@ -314,6 +320,11 @@ function RecipePage({ recipe, data }: { recipe: Recipe; data: StudioData }) {
                     <b>{scene.number ? `${scene.number}. ` : ''}{scene.title}</b>
                     <span>{active ? `${clock(heardSeconds(active))}, ${day(active.createdAt)}` : 'Tap to record'}</span>
                   </button>
+                  {scene.type === 'cooking_step' ? (
+                    <button type="button" className="studio-text" aria-label={`Rename ${scene.title}`} disabled={busy} onClick={() => rename(scene)}>
+                      <Icon name="pencil-outline" size={18} />
+                    </button>
+                  ) : null}
                   <StatusChip active={active} live={live} waiting={unsaved} />
                 </li>
               );

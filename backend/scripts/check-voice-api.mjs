@@ -36,7 +36,7 @@ const expired = `1000.${token.split('.')[1]}`;
 for (const bad of ['', forged, expired, token.slice(0, -2)]) {
   assert.equal((await call('/api/studio', { as: bad })).status, 401);
   assert.equal((await upload(m4a(1), {}, bad)).status, 401);
-  for (const action of ['script', 'publish', 'delete', 'restore', 'edit', 'ready', 'unpublish']) assert.equal((await act({ action, id: crypto.randomUUID(), ids: [] }, bad)).status, 401, action);
+  for (const action of ['script', 'title', 'publish', 'delete', 'restore', 'edit', 'ready', 'unpublish']) assert.equal((await act({ action, id: crypto.randomUUID(), ids: [] }, bad)).status, 401, action);
   assert.equal((await call('/api/voice?recipe=spaghetti-alla-carbonara&preview=1', { as: bad })).status, 401);
 }
 
@@ -120,10 +120,18 @@ await act({ action: 'script', recipeId: 'tiramisu', sceneId: 'welcome', language
 state = (await act({ action: 'script', recipeId: 'tiramisu', sceneId: 'welcome', language: 'it', script: "L'uovo; è freddo" })).json;
 assert.deepEqual(state.scripts.map((s) => s.script), ["L'uovo; è freddo"]);
 
+// --- renaming a step
+const name = (title, extra) => act({ action: 'title', recipeId: 'tiramisu', sceneId: 'rest', language: 'en', title, ...extra });
+await name('Rest');
+assert.deepEqual((await name("  Let it rest; don't touch  ")).json.titles, [{ recipeId: 'tiramisu', sceneId: 'rest', language: 'en', title: "Let it rest; don't touch" }]);
+assert.equal((await name('x'.repeat(81))).status, 400);
+assert.equal((await name('Rest', { sceneId: '../x' })).status, 400);
+assert.deepEqual((await name(' ')).json.titles, [], 'an empty name brings the old one back');
+
 // --- guessing the password is slow
 let last = 0;
 for (let i = 0; i < 6; i += 1) last = (await act({ action: 'login', password: 'guess' }, '')).status;
 assert.equal(last, 429);
 
 await close();
-console.log('ok: sign-in, privacy, uploads, versions, publishing, trimming, deleting, languages');
+console.log('ok: sign-in, privacy, uploads, versions, publishing, trimming, deleting, languages, renaming');

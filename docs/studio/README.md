@@ -18,6 +18,8 @@ A recipe is complete with its welcome, every cooking scene and its goodbye. The 
 
 **Recipe page introduction** is what Luca says on the recipe page, above the ingredients. **Recipe introduction** is his greeting in the kitchen. Without a recording, the recipe page keeps the sound of the filmed clip.
 
+**Rename a cooking step** with the pencil beside it. English and Italian have their own names; Italian shows the English one until you give it its own. An empty name brings the original back. New names show in the studio only: the kitchen and the recipe page keep the names from the recipe.
+
 To replace a live recording, record it again. Visitors keep hearing the old one until you publish the new one. **Earlier versions** brings an old one back.
 
 **A new recipe** appears in the studio as soon as it is in the app's recipe list, with its steps as the starting text. Texts are written for Carbonara in English and Italian. Other recipes show the English text in Italian until you translate it with **Edit**.

@@ -5,6 +5,7 @@ import { isAdmin, isSlug, isUuid, LANGUAGES, readEdits, signIn, sniffAudio, stud
 const MAX_BYTES = 4_000_000;
 const MAX_SECONDS = 600;
 const MAX_SCRIPT = 5000;
+const MAX_TITLE = 80;
 const SIGN_INS_PER_MINUTE = 5;
 
 type Sql = NonNullable<typeof sql>;
@@ -12,15 +13,16 @@ const fail = (error: string, status = 400) => json({ error }, status, { 'Cache-C
 
 /** Everything the studio shows. Small enough to send whole, so the page never has to guess what changed. */
 async function overview(db: Sql) {
-  const [recordings, scripts, storage] = await db.transaction([
+  const [recordings, scripts, titles, storage] = await db.transaction([
     db`select id, recipe_id as "recipeId", scene_id as "sceneId", language, title, script, storage_path as "path", mime_type as "mime",
          duration_seconds::float8 as "duration", file_size_bytes as "bytes", edits, version, status, is_active as "active",
          created_at as "createdAt", updated_at as "updatedAt", published_at as "publishedAt"
        from voice_recordings order by recipe_id, scene_id, language, version desc`,
     db`select recipe_id as "recipeId", scene_id as "sceneId", language, script from voice_scripts`,
+    db`select recipe_id as "recipeId", scene_id as "sceneId", language, title from voice_titles`,
     db`select coalesce(sum(size_bytes), 0)::float8 as bytes from voice_files`,
   ]);
-  return json({ recordings, scripts, storageBytes: storage[0].bytes }, 200, { 'Cache-Control': 'no-store' });
+  return json({ recordings, scripts, titles, storageBytes: storage[0].bytes }, 200, { 'Cache-Control': 'no-store' });
 }
 
 async function upload(db: Sql, request: Request): Promise<Response> {
@@ -70,6 +72,19 @@ async function act(db: Sql, body: Record<string, unknown>): Promise<Response> {
     if (!isSlug(recipeId) || !isSlug(sceneId) || !LANGUAGES.includes(language as string) || typeof script !== 'string' || script.length > MAX_SCRIPT) return fail('This script cannot be saved.');
     await db`insert into voice_scripts (recipe_id, scene_id, language, script) values (${recipeId}, ${sceneId}, ${language}, ${script})
       on conflict (recipe_id, scene_id, language) do update set script = excluded.script, updated_at = now()`;
+    return overview(db);
+  }
+
+  if (action === 'title') {
+    const { recipeId, sceneId, language } = body;
+    const title = typeof body.title === 'string' ? body.title.trim() : null;
+    if (!isSlug(recipeId) || !isSlug(sceneId) || !LANGUAGES.includes(language as string) || title === null) return fail('This name cannot be saved.');
+    if (title.length > MAX_TITLE) return fail(`Keep the name under ${MAX_TITLE} letters.`);
+    // An empty name brings back the one from the recipe.
+    if (title) {
+      await db`insert into voice_titles (recipe_id, scene_id, language, title) values (${recipeId}, ${sceneId}, ${language}, ${title})
+        on conflict (recipe_id, scene_id, language) do update set title = excluded.title, updated_at = now()`;
+    } else await db`delete from voice_titles where recipe_id = ${recipeId} and scene_id = ${sceneId} and language = ${language}`;
     return overview(db);
   }
 
