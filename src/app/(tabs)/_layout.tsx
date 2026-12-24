@@ -1,8 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { Alert, Linking, Platform, StyleSheet } from 'react-native';
 
-import { useStudio } from '@/studio/api';
 import { colors, fonts } from '@/theme/colors';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -16,9 +15,17 @@ const tabs: { name: string; title: string; icon: IconName; iconActive: IconName 
   { name: 'studio', title: 'Studio', icon: 'mic-outline', iconActive: 'mic' },
 ];
 
+const STUDIO_URL = 'https://3ditaliankitchen.vercel.app/studio';
+
+// The recorder only runs in a browser, so the iOS and Android apps open it there. The studio asks for the password.
+const openStudioInBrowser = {
+  tabPress: (event: { preventDefault: () => void }) => {
+    event.preventDefault();
+    Linking.openURL(STUDIO_URL).catch(() => Alert.alert('Could not open link', STUDIO_URL));
+  },
+};
+
 export default function TabLayout() {
-  // Visitors never see Luca's studio: its tab appears once this device has signed in at /studio.
-  const { signedIn } = useStudio();
   return (
     <Tabs
       screenOptions={{
@@ -39,9 +46,9 @@ export default function TabLayout() {
         <Tabs.Screen
           key={tab.name}
           name={tab.name}
+          listeners={tab.name === 'studio' && Platform.OS !== 'web' ? openStudioInBrowser : undefined}
           options={{
             title: tab.title,
-            ...(tab.name === 'studio' && !signedIn && { href: null }),
             tabBarIcon: ({ color, size, focused }) => (
               <Ionicons name={focused ? tab.iconActive : tab.icon} size={size} color={String(color)} />
             ),
