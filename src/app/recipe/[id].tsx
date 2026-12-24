@@ -108,6 +108,7 @@ export default function RecipeScreen() {
               }))}
               recipeName={recipe.name}
               talkingClip={EXPLAINER_WELCOMES[recipe.id]?.clip}
+              talkingSpeech={EXPLAINER_WELCOMES[recipe.id]?.speech}
               welcomeText={EXPLAINER_WELCOMES[recipe.id]?.line}
               welcomeTake={recordings.find(RECIPE_PAGE)}
               welcomeLoading={recordings.loading}

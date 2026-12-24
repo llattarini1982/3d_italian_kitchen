@@ -505,7 +505,14 @@ const PLAYBACK = {
     await page.getByText('Spaghetti alla Carbonara').first().click();
     await until(async () => (await starts(page)).at(-1) === 5.3, 'published: a visitor hears it on opening the recipe');
     ok(!(await film(page)), 'and not the film');
+    // His lips: 9.5 filmed seconds of talking, fitted to a 5.3 s recording (limited to 1.4), and closed when it ends.
+    const lips = () => page.evaluate(() => [...document.querySelectorAll('video')].filter((item) => getComputedStyle(item).opacity !== '0' && +getComputedStyle(item.parentElement).opacity !== 0).map((item) => ({ clip: /welcome/.test(item.src) ? 'talking' : 'idle', rate: +item.playbackRate.toFixed(2), playing: !item.paused, at: item.currentTime })));
+    const speaking = await lips();
+    ok(speaking.length === 1 && speaking[0].clip === 'talking' && speaking[0].playing && speaking[0].rate === 1.4 && speaking[0].at < 2, `his lips start with the recording and keep its pace ${JSON.stringify(speaking)}`);
     await shot(page, 'recipe-page');
+    await until(async () => (await lips())[0]?.clip === 'idle' && !(await page.evaluate(() => heard.now())), 'his mouth closes when the recording ends');
+    await button(page, 'Hear the introduction again').click();
+    await until(() => page.evaluate(() => heard.now() === 1), 'and he can say it again');
     await page.getByRole('switch', { name: 'Turn Chef Luca voice off' }).click();
     await sleep(300);
     ok(!(await page.evaluate(() => heard.now() + heard.video())), 'Voice off: silence');

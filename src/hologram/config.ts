@@ -271,14 +271,19 @@ export const EXPLAINER_CLIPS: { idle: number | string | null; talking: number | 
   talking: require('../../assets/hologram/chef-talking.mp4'),
 };
 
+/** When Luca's lips start and stop moving in EXPLAINER_CLIPS.talking, in seconds. */
+export const TALKING_SPEECH: [number, number] = [1.01, 10.69];
+
 /**
  * Recipe-specific welcome takes for the ingredient explainer: Luca's clip (with his voice) and the
  * words he says, shown in the speech bubble. Recipes without one use EXPLAINER_CLIPS.talking.
  */
-export const EXPLAINER_WELCOMES: Record<string, { clip: number | string; line: string }> = {
+export const EXPLAINER_WELCOMES: Record<string, { clip: number | string; line: string; speech: [number, number] }> = {
   'spaghetti-alla-carbonara': {
     clip: require('../../assets/hologram/welcome-spaghetti-alla-carbonara.mp4'),
     line: "Ciao! I am Chef Luca. Today we make Spaghetti alla Carbonara. Let's start cooking by putting all our ingredients on the counter. Let's go!",
+    // When his lips start and stop moving, in seconds: a Chef Studio recording is fitted to it.
+    speech: [0.33, 9.87],
   },
 };
 
