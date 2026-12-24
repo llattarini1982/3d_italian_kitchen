@@ -2,7 +2,7 @@
 
 Record Luca's own voice for every recipe, on a phone, in the browser. Published recordings play by themselves in the 3D Kitchen and the web AR kitchen. No new build, no code, no paid audio service.
 
-Open `/studio` on the website and sign in. From then on that device has a **Studio** tab at the bottom. Visitors never see it.
+Open `/studio` on the website and sign in. The **Studio** tab at the bottom goes there too; in the iOS and Android apps it opens the website in the browser. Everybody sees the tab, but only the password opens the studio.
 
 ## Record a recipe
 
