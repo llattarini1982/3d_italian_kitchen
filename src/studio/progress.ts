@@ -1,5 +1,5 @@
 import type { Recipe } from '@/data/types';
-import { cookingScenes, coreScenes, extraScenes, LANGUAGES, RECIPE_PAGE, type Language, type VoiceScene } from '@/voice/scenes';
+import { cookingScenes, coreScenes, extraScenes, FALLBACK_LANGUAGE, LANGUAGES, RECIPE_PAGE, type Language, type VoiceScene } from '@/voice/scenes';
 import { findStation } from '@/webar/stations';
 
 import type { Recording, StudioData } from './api';
@@ -14,7 +14,8 @@ export function takesOf(data: StudioData, recipeId: string, sceneId: string, lan
 
 /** How far a recipe is, counted from what is really stored. Complete means welcome, every cooking scene and goodbye. */
 export function progressOf(recipe: Recipe, language: Language, data: StudioData) {
-  const core = coreScenes(recipe);
+  const renamed = (scene: VoiceScene, wanted: string | null) => data.titles.find((item) => item.recipeId === recipe.id && item.sceneId === scene.id && item.language === wanted)?.title;
+  const core = coreScenes(recipe).map((scene) => ({ ...scene, title: renamed(scene, language) ?? renamed(scene, FALLBACK_LANGUAGE) ?? scene.title }));
   const extras = extraScenes(recipe);
   const has = (scene: VoiceScene, wanted: string = language) => takesOf(data, recipe.id, scene.id, wanted).active;
   const missing = core.filter((scene) => !has(scene));

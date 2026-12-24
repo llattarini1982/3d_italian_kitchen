@@ -28,6 +28,8 @@ export type Recording = {
 export type StudioData = {
   recordings: Recording[];
   scripts: { recipeId: string; sceneId: string; language: string; script: string }[];
+  /** Steps renamed in the studio. */
+  titles: { recipeId: string; sceneId: string; language: string; title: string }[];
   storageBytes: number;
 };
 
@@ -95,6 +97,7 @@ export async function signIn(password: string) {
 
 type Action =
   | { action: 'script'; recipeId: string; sceneId: string; language: string; script: string }
+  | { action: 'title'; recipeId: string; sceneId: string; language: string; title: string }
   | { action: 'publish'; ids: string[] }
   | { action: 'ready'; id: string; ready: boolean }
   | { action: 'edit'; id: string; edits: Edits | null }
