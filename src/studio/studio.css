@@ -160,6 +160,7 @@
 @keyframes booth-on-air { 50% { box-shadow: 0 0 0 10px rgba(194, 47, 34, 0.16); } }
 .booth-wave canvas { display: block; width: 100%; height: 52px; }
 .booth-wave p { min-height: 21px; text-align: center; font-size: 14px; color: #7a1d12; }
+.booth-wave p[data-silent='true'] { font: 18px/1.4 var(--semi); }
 .booth-wave p[data-good='true'] { color: var(--olive); }
 .booth.is-focus .booth-top, .booth.is-focus .booth-bar, .booth.is-focus .booth-tools, .booth.is-focus .booth-settings, .booth.is-focus .booth-middle .studio-note { display: none; }
 .booth.is-focus .booth-middle { padding-top: calc(env(safe-area-inset-top, 0px) + 24px); }

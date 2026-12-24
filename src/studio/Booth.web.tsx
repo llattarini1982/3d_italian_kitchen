@@ -61,6 +61,8 @@ export default function Booth({ recipe, sceneId, data }: { recipe: Recipe; scene
   return <Scene key={slotOf(recipe.id, sceneId, language)} recipe={recipe} scene={all[index]} next={all[index + 1]} place={index + 1} total={all.length} language={language} data={data} />;
 }
 
+const NO_SOUND = 'There is no sound in this recording, so it was not saved. Your microphone is muted, or blocked for this browser. Turn it on, or open the studio in Chrome or on your phone, and try again.';
+
 type NewTake = { audio: Blob; buffer: AudioBuffer; analysis: Analysis; edits: Edits | null };
 
 function Scene({ recipe, scene, next, place, total, language, data }: { recipe: Recipe; scene: VoiceScene; next?: VoiceScene; place: number; total: number; language: Language; data: StudioData }) {
@@ -106,6 +108,12 @@ function Scene({ recipe, scene, next, place, total, language, data }: { recipe: 
         return;
       }
       const analysis = analyse(buffer.getChannelData(0), buffer.sampleRate);
+      if (analysis.silent) {
+        // Saving it would replace a voice with silence. There is nothing in it to lose.
+        setNotice(NO_SOUND);
+        await dropDraft(slot).catch(() => undefined);
+        return;
+      }
       const kept = edits === undefined ? analysis.edits : edits;
       setTake({ audio, buffer, analysis, edits: kept });
       await keepDraft({ slot, audio, seconds, at: Date.now(), edits: kept }).catch(() =>
@@ -435,6 +443,7 @@ function LiveWave({ analyser, on }: { analyser: AnalyserNode; on: boolean }) {
     let frame = 0;
     let last = 0;
     let loudest = 0;
+    let began = 0;
     const draw = (time: number) => {
       frame = requestAnimationFrame(draw);
       analyser.getFloatTimeDomainData(wave);
@@ -457,10 +466,12 @@ function LiveWave({ analyser, on }: { analyser: AnalyserNode; on: boolean }) {
         pen.roundRect((count - bars.current.length + index) * 5 * scale, (view.height - height) / 2, 3 * scale, height, 2 * scale);
         pen.fill();
       });
-      const words = loudest > 0.97 ? 'Too loud. Move back a little.' : loudest < 0.03 ? 'Very quiet. Come closer.' : 'Good level';
+      began ||= time;
+      const words = loudest < 0.0005 && time - began > 1500 ? 'No sound! Your microphone is muted or blocked.' : loudest > 0.97 ? 'Too loud. Move back a little.' : loudest < 0.03 ? 'Very quiet. Come closer.' : 'Good level';
       if (hint.current && hint.current.textContent !== words) {
         hint.current.textContent = words;
         hint.current.dataset.good = String(words === 'Good level');
+        hint.current.dataset.silent = String(words.startsWith('No sound'));
       }
     };
     frame = requestAnimationFrame(draw);
