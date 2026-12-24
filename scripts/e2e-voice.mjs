@@ -177,6 +177,24 @@ const TESTS = {
     ok(await button(page, 'Record', true).isEnabled(), 'microphone refused: explained, and he can try again');
     await shot(page, 'refused');
   },
+  async silent() {
+    // What Windows gives an app whose microphone it blocks: a stream that works, with nothing in it.
+    const page = await open({ init: () => { navigator.mediaDevices.getUserMedia = async () => { const audio = new AudioContext(); await audio.resume(); const out = audio.createMediaStreamDestination(); const zeros = new ConstantSourceNode(audio, { offset: 0 }); zeros.connect(out); zeros.start(); return out.stream; }; } });
+    await page.goto(booth('crisp-guanciale'));
+    await button(page, 'Record', true).click();
+    await page.getByText('No sound! Your microphone is muted or blocked.').waitFor();
+    ok(true, 'a silent microphone: he is told while it happens');
+    await button(page, 'Stop recording').waitFor();
+    await sleep(1500);
+    await shot(page, 'silent');
+    await button(page, 'Stop recording').click();
+    await page.getByText('There is no sound in this recording').waitFor();
+    ok(!(await page.getByRole('button', { name: /^Save/ }).count()), 'and silence cannot be saved');
+    await page.reload();
+    await button(page, 'Record', true).waitFor();
+    await sleep(500);
+    ok(!(await page.getByText('Not saved yet').count()) && !(await stored('crisp-guanciale')).length, 'and leaves nothing behind');
+  },
   async record() {
     const page = await open();
     await page.goto(booth('prepare'));

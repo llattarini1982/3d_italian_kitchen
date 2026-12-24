@@ -77,5 +77,7 @@ assert.ok(quiet.edits.gain > 2);
 assert.match(analyse(make(1.8), rate).warnings.join(), /distorted/);
 assert.match(analyse(make(0.1, 0.06), rate).warnings.join(), /noise/);
 assert.match(analyse(new Float32Array(rate), rate).warnings.join(), /almost nothing/);
+assert.ok(analyse(new Float32Array(rate), rate).silent, 'a blocked microphone');
+assert.ok(!quiet.silent && !analyse(make(0, 0.001), rate).silent, 'a whisper or an empty room is not a blocked microphone');
 
 console.log(`ok: ${recipes.length} recipes, ${recipes.reduce((sum, recipe) => sum + voice.coreScenes(recipe).length, 0)} scenes to record, scripts, priority, sound analysis`);

@@ -6,6 +6,8 @@ export type Analysis = {
   /** Suggested trim, volume and clean-up. */
   edits: Edits;
   warnings: string[];
+  /** Nothing at all: a blocked or muted microphone. Even an empty room is louder than this. */
+  silent: boolean;
 };
 
 const FRAME = 0.02;
@@ -35,7 +37,8 @@ export function analyse(samples: Float32Array, rate: number): Analysis {
   const noise = at(0.1);
   const loud = at(0.95);
   const whole = { start: 0, end: duration, gain: 1, clean: true };
-  if (loud < 0.002) return { duration, edits: whole, warnings: ['I hear almost nothing. Check the microphone and record again.'] };
+  const silent = peak < 0.0005;
+  if (loud < 0.002) return { duration, silent, edits: whole, warnings: ['I hear almost nothing. Check the microphone and record again.'] };
 
   // Speech is what stands clearly above the room, but never less than 5% of the loudest speech.
   const threshold = Math.max(noise * 2.5, loud * 0.05);
@@ -59,6 +62,7 @@ export function analyse(samples: Float32Array, rate: number): Analysis {
     // A breath of room before the first word and a little more after the last.
     edits: { start: Math.max(0, first * FRAME - 0.12), end: Math.min(duration, (last + 1) * FRAME + 0.3), gain: Math.round(gain * 100) / 100, clean: true },
     warnings,
+    silent,
   };
 }
 
