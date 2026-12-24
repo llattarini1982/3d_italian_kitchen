@@ -116,6 +116,10 @@
 .studio-scene b, .studio-scene span { display: block; }
 .studio-scene span { color: var(--muted); font-size: 15px; }
 
+.studio-form { display: grid; gap: 8px; margin-top: 14px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); }
+.studio-form label { font-family: var(--semi); }
+.studio-form input, .studio-form textarea, .studio-form select { width: 100%; min-height: 50px; padding: 10px 14px; border: 1px solid #b79f86; border-radius: 14px; background: var(--cream); font: inherit; color: inherit; }
+
 /* The recording booth: text above, thumb below. */
 .studio.is-booth { padding: 0; overflow: hidden; }
 .booth { height: 100%; max-width: 760px; margin-inline: auto; display: flex; flex-direction: column; }
@@ -160,6 +164,7 @@
 @keyframes booth-on-air { 50% { box-shadow: 0 0 0 10px rgba(194, 47, 34, 0.16); } }
 .booth-wave canvas { display: block; width: 100%; height: 52px; }
 .booth-wave p { min-height: 21px; text-align: center; font-size: 14px; color: #7a1d12; }
+.booth-wave p[data-silent='true'] { font: 18px/1.4 var(--semi); }
 .booth-wave p[data-good='true'] { color: var(--olive); }
 .booth.is-focus .booth-top, .booth.is-focus .booth-bar, .booth.is-focus .booth-tools, .booth.is-focus .booth-settings, .booth.is-focus .booth-middle .studio-note { display: none; }
 .booth.is-focus .booth-middle { padding-top: calc(env(safe-area-inset-top, 0px) + 24px); }

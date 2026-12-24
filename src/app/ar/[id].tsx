@@ -13,6 +13,7 @@ import { useRecipe } from '@/data/recipes';
 import { scaleAmount } from '@/data/scaleAmount';
 import { useProRecipeGate } from '@/state/useProRecipeGate';
 import { colors, fonts } from '@/theme/colors';
+import { filmedStep } from '@/webar/stations';
 
 /** -1 is setting out the ingredients, before the first step. */
 const INGREDIENTS = -1;
@@ -68,7 +69,7 @@ export default function ARChefScreen() {
     <View style={styles.screen}>
       <ARChefExperience
         recipeId={recipe.id}
-        stepNumber={index + 1}
+        stepNumber={index < 0 ? 0 : filmedStep(recipe, index)}
         pose={!step ? 'talk' : index % 2 === 0 ? 'stir' : 'pasta'}
         ingredients={ingredients}
         onToggleIngredient={toggleIngredient}

@@ -166,7 +166,7 @@ export function exploreState(station: Station): Snapshot {
   const objects = { ...start.objects };
   for (const object of station.objects) if (object.ingredient) objects[object.id] = { ...objects[object.id], presence: 1 };
   // Later states (diced, cooked) share an ingredient with the raw one: keep only what step 1 lays out.
-  const laidOut = stepStart(station, 1).objects;
+  const laidOut = stepStart(station, station.steps.findIndex((step) => !step.added) + 1).objects;
   for (const id of Object.keys(objects)) objects[id] = { ...objects[id], presence: laidOut[id].presence };
   return { objects, effects: [], clip: 'idle' };
 }

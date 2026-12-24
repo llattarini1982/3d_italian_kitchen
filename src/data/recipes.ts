@@ -2,9 +2,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
 import { API_URL } from '@/runtime/environment';
+import { withAddedSteps } from '@/voice/scenes';
+import { studioToken } from '@/voice/session';
 
 import data from './recipes.json';
-import type { Recipe } from './types';
+import type { AddedStep, Recipe } from './types';
 
 /**
  * Recipe data layer.
@@ -65,33 +67,60 @@ function parse(payload: unknown): Recipe[] | null {
   return valid.length ? valid : null;
 }
 
+const isAddedStep = (value: any): value is AddedStep =>
+  !!value && isText(value.id) && isText(value.recipeId) && typeof value.after === 'string' && [value.title, value.instruction].every((text) => text === null || isText(text));
+const parseSteps = (payload: unknown): AddedStep[] => (Array.isArray(payload) ? payload.filter(isAddedStep) : []);
+
 export const bundledRecipes: Recipe[] = (data as RecipeData[]).map(withImage);
 
 const CACHE_KEY = 'italian-kitchen-3d.recipes.v1';
+const STEPS_KEY = 'italian-kitchen-3d.added-steps.v1';
+let plain = bundledRecipes;
 let current = bundledRecipes;
+/** The studio has shown its own steps, public or not: what visitors get may no longer replace them. */
+let inStudio = false;
 const listeners = new Set<() => void>();
 
-function publish(next: Recipe[]) {
-  current = next;
+function publish(next: Recipe[], steps: AddedStep[]) {
+  plain = next;
+  current = next.map((recipe) => withAddedSteps(recipe, steps));
   listeners.forEach((listener) => listener());
+}
+
+/** For Chef Studio: shows every added step on this device, also the ones visitors cannot see yet. */
+export function showStudioSteps(steps: AddedStep[]) {
+  inStudio = true;
+  publish(plain, steps);
+}
+
+/** A studio preview that is opened or refreshed by its address needs the unpublished steps too. */
+async function download(): Promise<{ payload: any; preview: boolean } | null> {
+  const token = typeof location !== 'undefined' && /[?&]preview=1/.test(location.search ?? '') ? studioToken() : null;
+  if (token) {
+    const response = await fetch(`${API_URL}/api/recipes?preview=1`, { headers: { Authorization: `Bearer ${token}` } });
+    if (response.ok) return { payload: await response.json(), preview: true };
+  }
+  const response = await fetch(`${API_URL}/api/recipes`);
+  return response.ok ? { payload: await response.json(), preview: false } : null;
 }
 
 async function refresh() {
   try {
-    const cached = parse(JSON.parse((await AsyncStorage.getItem(CACHE_KEY)) ?? 'null'));
-    if (cached) publish(cached);
+    const [cached, steps] = (await Promise.all([CACHE_KEY, STEPS_KEY].map((key) => AsyncStorage.getItem(key)))).map((text) => JSON.parse(text ?? 'null'));
+    if (!inStudio && (cached || steps)) publish(parse(cached) ?? plain, parseSteps(steps));
   } catch {
     // Unreadable cache: keep the bundled recipes.
   }
   if (!API_URL) return;
   try {
-    const response = await fetch(`${API_URL}/api/recipes`);
-    if (!response.ok) return;
-    const payload = (await response.json())?.recipes;
-    const fresh = parse(payload);
-    if (!fresh) return;
-    publish(fresh);
-    await AsyncStorage.setItem(CACHE_KEY, JSON.stringify(payload));
+    const answer = await download();
+    if (!answer || inStudio) return;
+    const { recipes, steps } = answer.payload ?? {};
+    const fresh = parse(recipes);
+    publish(fresh ?? plain, parseSteps(steps));
+    if (answer.preview) return;
+    if (fresh) await AsyncStorage.setItem(CACHE_KEY, JSON.stringify(recipes));
+    await AsyncStorage.setItem(STEPS_KEY, JSON.stringify(steps ?? []));
   } catch {
     // Offline or server down: keep what we have.
   }

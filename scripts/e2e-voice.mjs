@@ -177,6 +177,24 @@ const TESTS = {
     ok(await button(page, 'Record', true).isEnabled(), 'microphone refused: explained, and he can try again');
     await shot(page, 'refused');
   },
+  async silent() {
+    // What Windows gives an app whose microphone it blocks: a stream that works, with nothing in it.
+    const page = await open({ init: () => { navigator.mediaDevices.getUserMedia = async () => { const audio = new AudioContext(); await audio.resume(); const out = audio.createMediaStreamDestination(); const zeros = new ConstantSourceNode(audio, { offset: 0 }); zeros.connect(out); zeros.start(); return out.stream; }; } });
+    await page.goto(booth('crisp-guanciale'));
+    await button(page, 'Record', true).click();
+    await page.getByText('No sound! Your microphone is muted or blocked.').waitFor();
+    ok(true, 'a silent microphone: he is told while it happens');
+    await button(page, 'Stop recording').waitFor();
+    await sleep(1500);
+    await shot(page, 'silent');
+    await button(page, 'Stop recording').click();
+    await page.getByText('There is no sound in this recording').waitFor();
+    ok(!(await page.getByRole('button', { name: /^Save/ }).count()), 'and silence cannot be saved');
+    await page.reload();
+    await button(page, 'Record', true).waitFor();
+    await sleep(500);
+    ok(!(await page.getByText('Not saved yet').count()) && !(await stored('crisp-guanciale')).length, 'and leaves nothing behind');
+  },
   async record() {
     const page = await open();
     await page.goto(booth('prepare'));
@@ -501,6 +519,74 @@ const PLAYBACK = {
     ok(!(await page.evaluate(() => heard.now())), 'leaving the kitchen stops him');
     ok(!(await page.evaluate(() => heard.twice.length)), `never two voices in the kitchen ${await page.evaluate(() => JSON.stringify(heard.twice.slice(0, 3)))}`);
   },
+  async steps() {
+    const title = 'Toast the pepper';
+    const studio = await open();
+    await studio.goto(`${WEB}/studio/voice/${RECIPE}`);
+    await button(studio, 'Add a step').click();
+    await studio.getByLabel('Name of the step').fill(title);
+    await studio.getByLabel('What to do').fill('Warm the black pepper in a dry pan.');
+    await studio.getByLabel('Where').selectOption('mix-eggs');
+    await studio.locator('.studio-form').scrollIntoViewIfNeeded();
+    await shot(studio, 'step-form');
+    await button(studio, 'Add step', true).click();
+    const names = studio.locator('.studio-group', { hasText: 'Cooking steps' }).locator('.studio-scene b');
+    await until(async () => (await names.nth(4).innerText()) === `5. ${title}`, 'a new step stands where he put it');
+    ok((await names.nth(5).innerText()).startsWith('6. Cook'), 'and the others move down');
+    await names.nth(4).scrollIntoViewIfNeeded();
+    await shot(studio, 'step-added');
+    await names.nth(4).click();
+    await studio.getByText('Warm the black pepper in a dry pan.').waitFor();
+    ok(true, 'it can be recorded, with its text to read');
+    const id = studio.url().split('/').at(-1);
+
+    // Recorded but not published: only the studio's preview has it.
+    const recording = await put(id, 5.7, { publish: false });
+    let visitor;
+    // Somebody new each time: a browser may show its last answer again for half a minute.
+    const seesIt = async () => {
+      visitor = await open({ signedIn: false });
+      const answer = visitor.waitForResponse(/\/api\/recipes/);
+      await visitor.goto(`${WEB}/recipe/${RECIPE}`);
+      await visitor.getByText('Skip intro').click();
+      await visitor.getByText('Steps', { exact: true }).first().click();
+      await answer;
+      await sleep(500);
+      await visitor.getByText('Emulsify', { exact: true }).first().waitFor();
+      return (await visitor.getByText(title).count()) > 0;
+    };
+    ok(!(await seesIt()), 'visitors do not see it yet');
+    await studio.reload();
+    await button(studio, 'See with Luca').click();
+    await studio.locator('.webar-card', { hasText: title }).waitFor();
+    await cooking(studio);
+    await until(async () => (await starts(studio)).at(-1) === 5.7, 'See with Luca plays it in the AR kitchen');
+    await shot(studio, 'step-ar');
+    await studio.reload();
+    await studio.locator('.webar-card', { hasText: title }).waitFor();
+    ok(true, 'also after a refresh');
+
+    await post({ action: 'publish', ids: [recording] });
+    ok(await seesIt(), 'published: it is on the recipe page');
+    await visitor.getByText(title).first().scrollIntoViewIfNeeded();
+    await shot(visitor, 'step-recipe');
+    await visitor.goto(`${WEB}/kitchen?recipeId=${RECIPE}&step=4`);
+    await visitor.getByText('Skip intro').click();
+    await button(visitor, 'Start cooking with Chef Luca').click();
+    await visitor.getByText(title).locator('visible=true').first().waitFor();
+    await until(async () => (await starts(visitor)).at(-1) === 5.7, 'and he says it in the 3D Kitchen');
+    ok(!(await visitor.evaluate(() => heard.twice.length)), 'never two voices');
+
+    await studio.goto(`${WEB}/studio/voice/${RECIPE}`);
+    await button(studio, `Edit ${title}`).click();
+    await button(studio, 'Delete this step').click();
+    await studio.getByText('This step is live').waitFor();
+    ok(true, 'a live step cannot be deleted by accident');
+    await post({ action: 'unpublish', id: recording });
+    await button(studio, 'Delete this step').click();
+    await until(async () => (await names.nth(4).innerText()).startsWith('5. Cook'), 'offline, it can be deleted');
+    ok(!(await seesIt()), 'and it is gone for visitors');
+  },
   async recipe() {
     const film = (page) => page.evaluate(() => heard.video());
     const path = `/recipe/${RECIPE}`;
@@ -580,7 +666,14 @@ if (!only.length || only.some((name) => PLAYBACK[name])) {
   await put('serve', 6.7, { publish: false });
   await put('emulsify', 9.6, { language: 'it' });
   await put('welcome', 7.5, { type: 'welcome' });
-  await run(PLAYBACK);
+  // Two at a time: more 3D kitchens at once starve each other and fail at random. `steps` changes the recipe, so it goes alone.
+  const { steps, ...others } = PLAYBACK;
+  const list = Object.entries(others).filter(([name]) => !only.length || only.includes(name));
+  for (let i = 0; i < list.length; i += 2) {
+    await run(Object.fromEntries(list.slice(i, i + 2)));
+    await Promise.all(browser.contexts().map((context) => context.close()));
+  }
+  await run({ steps });
 }
 await browser.close();
 site.close();

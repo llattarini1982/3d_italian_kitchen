@@ -18,6 +18,19 @@ export type RecipeStep = {
   instruction: string;
   /** Timer length. When absent, the app reads a duration from the instruction text. */
   timerMinutes?: number;
+  /** Added in Chef Studio. It has no filmed clip and no scene of its own. */
+  added?: boolean;
+};
+
+/** A step Luca added in Chef Studio, in the order he added them. */
+export type AddedStep = {
+  id: string;
+  recipeId: string;
+  /** The cooking scene it comes after, or '' for the beginning. */
+  after: string;
+  /** No words: not public, or removed. It only holds the place for the steps put after it. */
+  title: string | null;
+  instruction: string | null;
 };
 
 export type Recipe = {
@@ -34,6 +47,8 @@ export type Recipe = {
   image: number | string;
   ingredients: Ingredient[];
   steps: RecipeStep[];
+  /** Already part of `steps`. The cooking station needs them to find each one's place among its scenes. */
+  added?: AddedStep[];
   notes: string[];
   chefsPick?: boolean;
   popular?: boolean;
@@ -119,6 +134,8 @@ export type StationStep = {
   timerMinutes?: number;
   camera: StationCamera;
   actions: StationAction[];
+  /** Added in Chef Studio: Luca talks, and nothing on the counter changes. */
+  added?: boolean;
 };
 
 /** One drag in Practice mode. Its actions play when the right thing lands in the right place. */
