@@ -1,5 +1,5 @@
 import type { Recipe } from '@/data/types';
-import { cookingScenes, coreScenes, extraScenes, FALLBACK_LANGUAGE, LANGUAGES, RECIPE_PAGE, type Language, type VoiceScene } from '@/voice/scenes';
+import { cookingScenes, coreScenes, extraScenes, FALLBACK_LANGUAGE, LANGUAGES, ownTips, RECIPE_PAGE, type Language, type VoiceScene } from '@/voice/scenes';
 import { findStation } from '@/webar/stations';
 
 import type { Recording, StudioData } from './api';
@@ -12,11 +12,19 @@ export function takesOf(data: StudioData, recipeId: string, sceneId: string, lan
   return { versions, active: versions.find((item) => item.active), live: versions.find((item) => item.status === 'published') };
 }
 
+/** What he reads for a scene, if it was written in the studio. A tip of his own has no other text, so it shows the one from the other language. */
+export function writtenScript(data: StudioData, recipeId: string, scene: VoiceScene, language: string) {
+  const all = data.scripts.filter((item) => item.recipeId === recipeId && item.sceneId === scene.id);
+  const saved = all.find((item) => item.language === language)?.script;
+  return { saved, other: scene.added && scene.type !== 'cooking_step' ? all[0]?.script : undefined };
+}
+
 /** How far a recipe is, counted from what is really stored. Complete means welcome, every cooking scene and goodbye. */
 export function progressOf(recipe: Recipe, language: Language, data: StudioData) {
   const renamed = (scene: VoiceScene, wanted: string | null) => data.titles.find((item) => item.recipeId === recipe.id && item.sceneId === scene.id && item.language === wanted)?.title;
   const core = coreScenes(recipe).map((scene) => ({ ...scene, title: renamed(scene, language) ?? renamed(scene, FALLBACK_LANGUAGE) ?? scene.title }));
-  const extras = extraScenes(recipe);
+  const rank = (item: { language: string }) => (item.language === language ? 0 : item.language === FALLBACK_LANGUAGE ? 1 : 2);
+  const extras = [...extraScenes(recipe), ...ownTips(data.titles.filter((item) => item.recipeId === recipe.id).sort((a, b) => rank(a) - rank(b)))];
   const has = (scene: VoiceScene, wanted: string = language) => takesOf(data, recipe.id, scene.id, wanted).active;
   const missing = core.filter((scene) => !has(scene));
   const own = data.recordings.filter((item) => item.recipeId === recipe.id && item.language === language);

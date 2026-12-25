@@ -19,7 +19,7 @@ export type VoiceScene = {
   recipeStep?: number;
   /** Ingredient scenes: the ingredient's name in the recipe. */
   ingredient?: string;
-  /** A step added in the studio: visitors see it only while a recording of it is live. */
+  /** A step or tip added in the studio: visitors get it only while a recording of it is live. */
   added?: boolean;
 };
 
@@ -100,6 +100,22 @@ export function extraScenes(recipe: Pick<Recipe, 'ingredients' | 'notes'>): Voic
   ];
 }
 
+/** The tips and encouragements Luca added, oldest first: their ids begin with the time. The first name given for one counts. */
+export function ownTips(named: { sceneId: string; title: string }[]): VoiceScene[] {
+  const names = new Map<string, string>();
+  for (const { sceneId, title } of named) if (/^(tip|encouragement)-own-/.test(sceneId) && !names.has(sceneId)) names.set(sceneId, title);
+  const age = (id: string) => id.split('-own-')[1];
+  return [...names]
+    .map(([id, title]): VoiceScene => ({ id, type: id.startsWith('tip') ? 'cooking_tip' : 'encouragement', title, added: true }))
+    .sort((a, b) => (age(a.id) < age(b.id) ? -1 : 1));
+}
+
+/** What he says after a right answer in Practice, counted from 0: the three that come with the app, then his own, then again. */
+export function cheerAt(count: number, own: VoiceScene[]): string {
+  const ids = [...CHEERS.map((_, index) => `encouragement-${index + 1}`), ...own.filter((scene) => scene.type === 'encouragement').map((scene) => scene.id)];
+  return ids[count % ids.length];
+}
+
 /** The 3D Kitchen shows recipe steps. One step can hold several scenes: they are heard one after the other. */
 export function scenesOfStep(recipe: Pick<Recipe, 'id' | 'steps' | 'added'>, recipeStep: number): string[] {
   const own = cookingScenes(recipe).filter((scene) => scene.recipeStep === recipeStep).map((scene) => scene.id);
@@ -138,6 +154,7 @@ export type Edits = { start: number; end: number; gain: number; clean: boolean }
 
 export type Take = {
   sceneId: string;
+  title?: string;
   language: string;
   path: string;
   duration: number;

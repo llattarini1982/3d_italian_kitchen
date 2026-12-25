@@ -30,7 +30,7 @@ export type Recording = {
 export type StudioData = {
   recordings: Recording[];
   scripts: { recipeId: string; sceneId: string; language: string; script: string }[];
-  /** Steps renamed in the studio. */
+  /** Steps renamed in the studio, and the names of the tips added there. */
   titles: { recipeId: string; sceneId: string; language: string; title: string }[];
   /** Steps added to a recipe, oldest first. */
   steps: AddedStep[];
@@ -106,6 +106,9 @@ type Action =
   | { action: 'step-add'; recipeId: string; after: string; title: string; instruction: string }
   | { action: 'step-edit'; id: string; title: string; instruction: string }
   | { action: 'step-remove'; id: string }
+  | { action: 'tip-add'; recipeId: string; kind: 'tip' | 'encouragement'; language: string; title: string; script: string }
+  | { action: 'tip-edit'; recipeId: string; sceneId: string; language: string; title: string; script: string }
+  | { action: 'tip-remove'; recipeId: string; sceneId: string }
   | { action: 'publish'; ids: string[] }
   | { action: 'ready'; id: string; ready: boolean }
   | { action: 'edit'; id: string; edits: Edits | null }

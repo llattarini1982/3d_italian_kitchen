@@ -587,6 +587,86 @@ const PLAYBACK = {
     await until(async () => (await names.nth(4).innerText()).startsWith('5. Cook'), 'offline, it can be deleted');
     ok(!(await seesIt()), 'and it is gone for visitors');
   },
+  async tips() {
+    const studio = await open();
+    await studio.goto(`${WEB}/studio/voice/${RECIPE}`);
+    const group = studio.locator('.studio-group', { hasText: 'Tips and encouragement' });
+    const add = async (kind, title, words) => {
+      await button(studio, 'Add a tip or encouragement').click();
+      await studio.getByLabel('What is it?').selectOption(kind);
+      await studio.getByLabel('Name', { exact: true }).fill(title);
+      await studio.getByLabel('What you say').fill(words);
+      await studio.locator('.studio-form').scrollIntoViewIfNeeded();
+      await shot(studio, `tip-form-${kind}`);
+      await button(studio, 'Add', true).click();
+      await group.locator('.studio-scene b', { hasText: title }).waitFor();
+    };
+    await add('tip', 'Save the fat', 'Keep the fat of the guanciale.');
+    await add('encouragement', 'Grande', 'Grande! Your nonna would be proud.');
+    ok(true, 'a tip and an encouragement can be added');
+    await group.locator('.studio-scene b', { hasText: 'Grande' }).scrollIntoViewIfNeeded();
+    await shot(studio, 'tips-added');
+    const idOf = async (title) => {
+      await group.locator('.studio-scene b', { hasText: title }).click();
+      await studio.waitForURL(/-own-/);
+      const id = studio.url().split('/').at(-1);
+      return id;
+    };
+    const tip = await idOf('Save the fat');
+    await studio.getByText('Keep the fat of the guanciale.').waitFor();
+    ok(true, 'his own words are there to read');
+    await studio.goto(`${WEB}/studio/voice/${RECIPE}`);
+    const cheer = await idOf('Grande');
+    const drafts = [await put(tip, 5.2, { publish: false, type: 'cooking_tip' }), await put(cheer, 5.4, { publish: false, type: 'encouragement' })];
+
+    const visit = async () => {
+      const page = await open({ signedIn: false });
+      const answer = page.waitForResponse(/\/api\/voice/);
+      await page.goto(`${WEB}/webar?mode=explore`);
+      await answer;
+      await cooking(page);
+      await page.locator('.webar-card, section').getByText('Guanciale', { exact: true }).locator('visible=true').first().waitFor();
+      await sleep(500);
+      return page;
+    };
+    ok(!(await button(await visit(), 'Save the fat').count()), 'visitors do not get the tip yet');
+    await post({ action: 'publish', ids: drafts });
+    const visitor = await visit();
+    await button(visitor, 'Save the fat').scrollIntoViewIfNeeded();
+    await shot(visitor, 'tip-visitor');
+    await button(visitor, 'Save the fat').click();
+    await until(async () => (await starts(visitor)).at(-1) === 5.2, 'published: visitors tap it and hear it');
+
+    await import('./node-metro.mjs');
+    const { STATIONS } = await import('../src/webar/stations.ts');
+    const { tasks } = STATIONS.find((station) => station.recipeId === RECIPE).practice;
+    const player = await open({ signedIn: false });
+    await player.goto(`${WEB}/webar?mode=practice`);
+    await cooking(player);
+    const labels = Object.fromEntries(STATIONS[0].objects.map((object) => [object.id, object.id === 'egg-1' ? 'Eggs' : (object.ingredient ?? object.label)]));
+    for (const task of tasks.slice(0, 4)) {
+      await player.locator('.webar-card button', { hasText: labels[task.item] }).first().click();
+      await player.locator('.webar-card button', { hasText: STATIONS[0].objects.find((object) => object.id === task.target).label }).first().click();
+      await sleep(700);
+    }
+    await until(async () => (await starts(player)).includes(5.4), 'and his encouragement after the fourth right answer in Practice');
+
+    await studio.goto(`${WEB}/studio/voice/${RECIPE}`);
+    await button(studio, 'Edit Save the fat').click();
+    ok((await studio.getByLabel('What you say').inputValue()) === 'Keep the fat of the guanciale.', 'the pencil opens it with its text');
+    await studio.getByLabel('Name', { exact: true }).fill('Keep the fat');
+    await button(studio, 'Save', true).click();
+    await group.locator('.studio-scene b', { hasText: 'Keep the fat' }).waitFor();
+    ok(true, 'and changes its name');
+    await button(studio, 'Edit Keep the fat').click();
+    await button(studio, 'Delete it').click();
+    await studio.getByText('This one is live').waitFor();
+    ok(true, 'a live tip cannot be deleted by accident');
+    await post({ action: 'unpublish', id: drafts[0] });
+    await button(studio, 'Delete it').click();
+    await until(async () => !(await group.locator('.studio-scene b', { hasText: 'Keep the fat' }).count()), 'offline, it can be deleted');
+    ok(await group.locator('.studio-scene b', { hasText: 'Grande' }).count(), 'and the other one stays');
+  },
   async recipe() {
     const film = (page) => page.evaluate(() => heard.video());
     const path = `/recipe/${RECIPE}`;
@@ -666,14 +746,15 @@ if (!only.length || only.some((name) => PLAYBACK[name])) {
   await put('serve', 6.7, { publish: false });
   await put('emulsify', 9.6, { language: 'it' });
   await put('welcome', 7.5, { type: 'welcome' });
-  // Two at a time: more 3D kitchens at once starve each other and fail at random. `steps` changes the recipe, so it goes alone.
-  const { steps, ...others } = PLAYBACK;
+  // Two at a time: more 3D kitchens at once starve each other and fail at random. `steps` and `tips` change the recipe, so they go alone.
+  const { steps, tips, ...others } = PLAYBACK;
   const list = Object.entries(others).filter(([name]) => !only.length || only.includes(name));
   for (let i = 0; i < list.length; i += 2) {
     await run(Object.fromEntries(list.slice(i, i + 2)));
     await Promise.all(browser.contexts().map((context) => context.close()));
   }
   await run({ steps });
+  await run({ tips });
 }
 await browser.close();
 site.close();

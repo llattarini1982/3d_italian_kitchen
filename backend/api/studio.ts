@@ -68,6 +68,17 @@ async function upload(db: Sql, request: Request): Promise<Response> {
   return overview(db);
 }
 
+/** A tip or encouragement Luca added. It exists as long as it has a name in voice_titles. */
+const isOwnTip = (value: unknown): value is string => isSlug(value) && /^(tip|encouragement)-own-/.test(value);
+
+/** Everything stored about a step or tip of his own. */
+const forget = (db: Sql, recipeId: string, sceneId: string) => [
+  db`delete from voice_recordings where recipe_id = ${recipeId} and scene_id = ${sceneId}`,
+  db`delete from voice_files f where path like ${`voice-recordings/${recipeId}/%`} and path like ${`%/${sceneId}/%`} and not exists (select 1 from voice_recordings r where r.storage_path = f.path)`,
+  db`delete from voice_scripts where recipe_id = ${recipeId} and scene_id = ${sceneId}`,
+  db`delete from voice_titles where recipe_id = ${recipeId} and scene_id = ${sceneId}`,
+];
+
 async function act(db: Sql, body: Record<string, unknown>): Promise<Response> {
   const { action, id } = body;
   if (action === 'script') {
@@ -114,11 +125,42 @@ async function act(db: Sql, body: Record<string, unknown>): Promise<Response> {
     // Only a step from this table: the steps that come with a recipe, and their recordings, are out of reach here.
     const [step] = await db`update recipe_steps set removed_at = now() where id = ${id} and removed_at is null returning recipe_id`;
     if (!step) return fail('This step no longer exists.', 404);
+    await db.transaction(forget(db, step.recipe_id, id));
+    return overview(db);
+  }
+
+  if (action === 'tip-add' || action === 'tip-edit') {
+    const { recipeId, language, kind } = body;
+    const [title, script] = [body.title, body.script].map((text) => (typeof text === 'string' ? text.trim() : ''));
+    if (!title || !script) return fail('Give it a name and write what you say.');
+    if (title.length > MAX_TITLE || script.length > MAX_SCRIPT) return fail(`Keep the name under ${MAX_TITLE} letters and the text under ${MAX_SCRIPT}.`);
+    if (!isSlug(recipeId) || !LANGUAGES.includes(language as string)) return fail('Unknown recipe or language.');
+    let sceneId = body.sceneId;
+    if (action === 'tip-add') {
+      if (kind !== 'tip' && kind !== 'encouragement') return fail('Choose a tip or an encouragement.');
+      // The time comes first, so sorting by id is sorting by age.
+      sceneId = `${kind}-own-${Date.now().toString(36)}${crypto.randomUUID().slice(0, 4)}`;
+    } else {
+      if (!isOwnTip(sceneId)) return fail('Unknown tip.');
+      const [known] = await db`select 1 from voice_titles where recipe_id = ${recipeId} and scene_id = ${sceneId} limit 1`;
+      if (!known) return fail('This tip no longer exists.', 404);
+    }
     await db.transaction([
-      db`delete from voice_recordings where recipe_id = ${step.recipe_id} and scene_id = ${id}`,
-      db`delete from voice_files f where path like ${`voice-recordings/${step.recipe_id}/%`} and path like ${`%/${id}/%`} and not exists (select 1 from voice_recordings r where r.storage_path = f.path)`,
-      db`delete from voice_scripts where recipe_id = ${step.recipe_id} and scene_id = ${id}`,
+      db`insert into voice_titles (recipe_id, scene_id, language, title) values (${recipeId}, ${sceneId}, ${language}, ${title})
+        on conflict (recipe_id, scene_id, language) do update set title = excluded.title, updated_at = now()`,
+      db`insert into voice_scripts (recipe_id, scene_id, language, script) values (${recipeId}, ${sceneId}, ${language}, ${script})
+        on conflict (recipe_id, scene_id, language) do update set script = excluded.script, updated_at = now()`,
     ]);
+    return overview(db);
+  }
+
+  if (action === 'tip-remove') {
+    const { recipeId, sceneId } = body;
+    // The tips that come with a recipe, and their recordings, are out of reach here.
+    if (!isSlug(recipeId) || !isOwnTip(sceneId)) return fail('Unknown tip.');
+    const [live] = await db`select 1 from voice_recordings where recipe_id = ${recipeId} and scene_id = ${sceneId} and status = 'published' limit 1`;
+    if (live) return fail('This one is live. Take its recording offline first.', 409);
+    await db.transaction(forget(db, recipeId, sceneId));
     return overview(db);
   }
 

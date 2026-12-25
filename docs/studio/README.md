@@ -22,6 +22,8 @@ A recipe is complete with its welcome, every cooking scene and its goodbye. The 
 
 **Add a step** under the cooking steps puts a step of your own anywhere in the recipe. Write its name and what to do, then record it like the others. Visitors see it, on the recipe page and in the kitchens, once a recording of it is published; taking that recording offline hides it again. The pencil changes or deletes it. Its name and text are the same in every language, while the text you read aloud has its own version per language. Luca talks during such a step, and nothing on the counter moves. The ready-made AR scene that phones open in their own viewer does not include it. It cannot be moved later: delete it and add it again.
 
+**Add a tip or encouragement** at the bottom of the recipe adds one of your own. Give it a name and write what you say, then record and publish it like the others. In the AR kitchen, visitors find tips under **Ingredients**, by name, and hear encouragements in **Practice**, in turn with the three that come with the app. The pencil changes or deletes it. Each language has its own name and text. Recipes without an AR kitchen can store them, but visitors cannot hear them there yet.
+
 To replace a live recording, record it again. Visitors keep hearing the old one until you publish the new one. **Earlier versions** brings an old one back.
 
 **A new recipe** appears in the studio as soon as it is in the app's recipe list, with its steps as the starting text. Texts are written for Carbonara in English and Italian. Other recipes show the English text in Italian until you translate it with **Edit**.
