@@ -3,7 +3,7 @@ import { Asset } from 'expo-asset';
 import { router, type Href } from 'expo-router';
 import { useEffect, useMemo, useState, useSyncExternalStore, type ComponentProps, type FormEvent, type ReactNode } from 'react';
 
-import { useRecipes } from '@/data/recipes';
+import { isOwnRecipe, useRecipes } from '@/data/recipes';
 import type { Recipe } from '@/data/types';
 import { API_URL } from '@/runtime/environment';
 import { isComingSoon } from '@/state/proAccess';
@@ -16,6 +16,7 @@ import { act, refresh, signIn, signOut, useStudio, type Recording, type StudioDa
 import Booth from './Booth.web';
 import { draftSlots } from './drafts';
 import { clock, day, heardSeconds, previewPath, progressOf, size, slotOf, takesOf, writtenScript, type Progress } from './progress';
+import RecipeForm from './RecipeForm.web';
 import './studio.css';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -78,8 +79,8 @@ export function useAction() {
 
 export default function Studio({ recipeId, sceneId }: { recipeId?: string; sceneId?: string }) {
   const { signedIn, data, problem } = useStudio();
-  const everything = useRecipes();
-  // Only the Carbonara for now: the "Coming soon" recipes are not in the studio.
+  const everything = useRecipes(true);
+  // Only the Carbonara and what Luca writes here: the "Coming soon" recipes are not in the studio.
   const recipes = useMemo(() => everything.filter((recipe) => !isComingSoon(recipe.id)), [everything]);
   useEffect(() => {
     if (signedIn) void refresh();
@@ -164,6 +165,7 @@ function Dashboard({ recipes, data }: { recipes: Recipe[]; data: StudioData }) {
   const language = useStudioLanguage();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<keyof typeof FILTERS>('all');
+  const [adding, setAdding] = useState(false);
   const waiting = useWaiting(data);
   const all = useMemo(() => recipes.map((recipe) => ({ recipe, progress: progressOf(recipe, language, data) })), [recipes, language, data]);
   const shown = all.filter(({ recipe, progress }) => FILTERS[filter][1](progress) && recipe.name.toLowerCase().includes(search.trim().toLowerCase()));
@@ -176,6 +178,24 @@ function Dashboard({ recipes, data }: { recipes: Recipe[]; data: StudioData }) {
     ['Recorded time', clock(total((p) => p.seconds))],
     ['Storage, all languages', size(data.storageBytes)],
   ];
+  if (adding) {
+    return (
+      <>
+        <header className="studio-head">
+          <div>
+            <p>Chef Studio</p>
+            <h1>New recipe</h1>
+          </div>
+        </header>
+        <RecipeForm
+          onClose={(saved) => {
+            setAdding(false);
+            if (saved) router.push(`/studio/voice/${saved}` as Href);
+          }}
+        />
+      </>
+    );
+  }
   return (
     <>
       <header className="studio-head">
@@ -186,6 +206,7 @@ function Dashboard({ recipes, data }: { recipes: Recipe[]; data: StudioData }) {
         </div>
         <button type="button" className="studio-round" aria-label="Sign out" onClick={signOut}><Icon name="log-out-outline" /></button>
       </header>
+      <button type="button" className="studio-main" onClick={() => setAdding(true)}><Icon name="add" size={20} /> Add a recipe</button>
       <LanguageTabs />
       <dl className="studio-facts">
         {facts.map(([name, value]) => (
@@ -216,6 +237,7 @@ function Dashboard({ recipes, data }: { recipes: Recipe[]; data: StudioData }) {
                 <h2>{recipe.name}</h2>
                 <span className={`studio-chip ${progress.live === progress.core.length ? 'is-live' : progress.recorded ? 'is-draft' : ''}`}>{status}</span>
               </button>
+              {recipe.draft ? <p className="studio-note">Not in the app yet. Open it to publish the recipe.</p> : null}
               <Bar percent={progress.percent} />
               <p>
                 {progress.recorded} of {progress.core.length} recorded{progress.missing.length ? `, ${progress.missing.length} missing` : ''}. {progress.cooking} cooking scenes.
@@ -259,6 +281,9 @@ function RecipePage({ recipe, data }: { recipe: Recipe; data: StudioData }) {
   const [writing, setWriting] = useState<VoiceScene | 'new' | null>(null);
   /** The same for a tip or an encouragement. */
   const [tipping, setTipping] = useState<VoiceScene | 'new' | null>(null);
+  /** A recipe written here is changed as a whole, its steps too. */
+  const own = isOwnRecipe(recipe.id);
+  const [editing, setEditing] = useState(false);
   useEffect(() => stopVoice, []);
 
   const play = (take: Recording) => {
@@ -273,6 +298,7 @@ function RecipePage({ recipe, data }: { recipe: Recipe; data: StudioData }) {
   };
   const { ready } = progress;
   const rename = (scene: VoiceScene) => {
+    if (own && scene.type === 'cooking_step') return setEditing(true);
     if (scene.added) return scene.type === 'cooking_step' ? setWriting(scene) : setTipping(scene);
     const title = prompt('New name for this step. Leave it empty to go back to the original name.', scene.title);
     if (title === null || title.trim() === scene.title) return;
@@ -284,6 +310,19 @@ function RecipePage({ recipe, data }: { recipe: Recipe; data: StudioData }) {
     void run(() => act({ action: 'publish', ids: ready.map((item) => item.id) }));
   };
 
+  if (editing) {
+    return (
+      <>
+        <header className="studio-head">
+          <div>
+            <p>Chef Studio</p>
+            <h1>{recipe.name}</h1>
+          </div>
+        </header>
+        <RecipeForm recipe={recipe} onClose={() => setEditing(false)} />
+      </>
+    );
+  }
   const groups: [string, VoiceScene[]][] = [
     ['Welcome', [...progress.core.slice(0, 1), ...progress.extras.filter((scene) => scene.type === 'welcome')]],
     ['Cooking steps', progress.core.slice(1, -1)],
@@ -300,6 +339,7 @@ function RecipePage({ recipe, data }: { recipe: Recipe; data: StudioData }) {
           <h1>{recipe.name}</h1>
         </div>
       </header>
+      {own ? <RecipeStatus recipe={recipe} onEdit={() => setEditing(true)} /> : null}
       <LanguageTabs />
       <Bar percent={progress.percent} />
       <div className="studio-row">
@@ -339,7 +379,7 @@ function RecipePage({ recipe, data }: { recipe: Recipe; data: StudioData }) {
               );
             })}
           </ul>
-          {name !== 'Cooking steps' ? null : writing ? (
+          {own || name !== 'Cooking steps' ? null : writing ? (
             <StepForm key={writing === 'new' ? 'new' : writing.id} recipe={recipe} scenes={scenes} scene={writing === 'new' ? undefined : writing} onClose={() => setWriting(null)} />
           ) : (
             <button type="button" className="studio-text" onClick={() => setWriting('new')}><Icon name="add" size={20} /> Add a step</button>
@@ -352,6 +392,36 @@ function RecipePage({ recipe, data }: { recipe: Recipe; data: StudioData }) {
         </section>
       ))}
     </>
+  );
+}
+
+/** Whether visitors have a recipe that was written here, and everything that changes that. */
+function RecipeStatus({ recipe, onEdit }: { recipe: Recipe; onEdit: () => void }) {
+  const { busy, problem, run } = useAction();
+  const publish = (published: boolean) => {
+    const question = published ? `Publish ${recipe.name}? Everybody will find it in the app.` : `Take ${recipe.name} out of the app? You keep it here, with its recordings.`;
+    if (confirm(question)) void run(() => act({ action: 'recipe-publish', id: recipe.id, published }));
+  };
+  const remove = async () => {
+    if (!confirm(`Delete ${recipe.name} and all its recordings? This cannot be undone.`)) return;
+    if (await run(() => act({ action: 'recipe-remove', id: recipe.id }))) router.replace('/studio' as Href);
+  };
+  const photo = typeof recipe.image === 'string';
+  return (
+    <section className="studio-form" aria-label="This recipe">
+      <p>{recipe.draft ? `Only you can see this recipe.${photo ? '' : ' Add a photo with Edit recipe, then you can publish it.'}` : 'This recipe is in the app for everybody.'}</p>
+      {problem ? <p className="studio-problem" role="alert">{problem}</p> : null}
+      <div className="studio-row">
+        {recipe.draft ? <button type="button" className="studio-main" disabled={busy || !photo} onClick={() => publish(true)}><Icon name="cloud-upload-outline" size={18} /> Publish recipe</button> : null}
+        <button type="button" className="studio-second" disabled={busy} onClick={onEdit}><Icon name="pencil-outline" size={18} /> Edit recipe</button>
+        <button type="button" className="studio-second" onClick={() => router.push(`/recipe/${recipe.id}?preview=1` as Href)}><Icon name="eye-outline" size={18} /> See its page</button>
+      </div>
+      {recipe.draft ? (
+        <button type="button" className="studio-text is-danger" disabled={busy} onClick={() => void remove()}><Icon name="trash-outline" size={18} /> Delete this recipe</button>
+      ) : (
+        <button type="button" className="studio-text is-danger" disabled={busy} onClick={() => publish(false)}><Icon name="cloud-offline-outline" size={18} /> Take it out of the app</button>
+      )}
+    </section>
   );
 }
 

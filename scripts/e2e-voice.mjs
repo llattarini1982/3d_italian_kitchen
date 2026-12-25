@@ -1,6 +1,7 @@
 // Chef Studio and Luca's recordings in a real Chrome, with Chrome's pretend microphone (it beeps) and a real, temporary database.
 // Needs Google Chrome and a build that talks to the local backend:
 //   EXPO_PUBLIC_API_URL=http://localhost:3001 npx expo export --platform web --output-dir .webar-build/studio-dist
+// When something else uses port 3001, build for another port and folder, and set API_PORT and DIST to them.
 //   node scripts/e2e-voice.mjs            (add test names, e.g. "record webar", to run only those)
 import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -10,7 +11,7 @@ import { chromium } from 'playwright-core';
 
 import { start } from '../backend/scripts/dev.mjs';
 
-const DIST = '.webar-build/studio-dist';
+const DIST = process.env.DIST ?? '.webar-build/studio-dist';
 const SHOTS = '.webar-build/studio-shots';
 const PASSWORD = 'a-long-test-password';
 const RECIPE = 'spaghetti-alla-carbonara';
@@ -32,7 +33,7 @@ const site = createServer((request, response) => {
 });
 await new Promise((resolve) => site.listen(0, resolve));
 const WEB = `http://localhost:${site.address().port}`;
-const backend = await start({ port: 3001, password: PASSWORD });
+const backend = await start({ port: Number(process.env.API_PORT) || 3001, password: PASSWORD });
 const API = `${backend.url}/api/studio`;
 const post = async (body) => {
   const form = body instanceof FormData;
@@ -388,6 +389,88 @@ const TESTS = {
     await until(async () => (await names.first().innerText()).includes('Whip the cream'), 'and English keeps its own');
     await rename('');
     await until(async () => (await names.first().innerText()) === original, 'an empty name brings the original back');
+  },
+  async ownrecipe() {
+    const visitor = await open({ signedIn: false });
+    const start = () => button(visitor, 'Skip the introduction').click();
+    await visitor.goto(`${WEB}/recipes`);
+    await start();
+    await visitor.getByRole('tab', { name: 'Recipes' }).waitFor();
+    ok(!(await visitor.getByRole('tab', { name: 'Studio' }).count()), 'visitors see no Studio tab');
+    await visitor.goto(`${WEB}/studio`);
+    await visitor.getByLabel('Password').waitFor();
+    ok(!(await visitor.getByText('Add a recipe').count()), 'and its address only shows them the password');
+
+    const page = await open();
+    await page.goto(`${WEB}/studio`);
+    await page.getByRole('tab', { name: 'Studio' }).waitFor();
+    ok(true, 'the chef has the tab');
+    await button(page, 'Add a recipe').click();
+    await page.getByLabel('Name of the recipe').fill('Focaccia genovese');
+    await page.getByLabel('Description').fill('Crisp outside, soft inside.');
+    await page.getByLabel('Minutes', { exact: true }).fill('90');
+    await page.getByLabel('Region').selectOption('Liguria');
+    await page.getByLabel('Ingredient 1', { exact: true }).fill('Strong flour');
+    await page.getByLabel('Amount 1').fill('500 g');
+    await page.reload();
+    await button(page, 'Add a recipe').click();
+    ok((await page.getByLabel('Amount 1').inputValue()) === '500 g', 'a recipe being written survives a refresh');
+    await page.getByLabel('Name of step 1').fill('Make the dough');
+    await page.getByLabel('What to do in step 1').fill('Mix flour and water.');
+    await button(page, 'Add a step').click();
+    await page.getByLabel('Name of step 2').fill('Rest');
+    await page.getByLabel('What to do in step 2').fill('Let it rise.');
+    await page.getByLabel('Timer for step 2').fill('60');
+    await page.screenshot({ path: `${SHOTS}/own-recipe-form.png`, fullPage: true });
+    ok(await page.evaluate(() => document.querySelector('.studio').scrollWidth <= innerWidth), 'the form fits a phone');
+    await button(page, 'Save recipe').click();
+    await page.getByText('Only you can see this recipe').waitFor();
+    ok(await button(page, 'Publish recipe').isDisabled(), 'saved as a draft, and without a photo it cannot be published');
+    const publishInView = () => button(page, 'Publish recipe').evaluate((item) => item.getBoundingClientRect().top < innerHeight && item.getBoundingClientRect().top > 0);
+    const id = page.url().split('/').at(-1);
+
+    await button(page, 'Edit recipe').click();
+    await page.getByLabel('Photo').setInputFiles('assets/images/recipes/pizza-margherita.jpg');
+    await page.getByAltText('The photo of this recipe').waitFor();
+    await button(page, 'Save recipe').click();
+    await button(page, 'Publish recipe').waitFor();
+    await until(publishInView, 'after saving, the button to publish is on the screen');
+    await shot(page, 'own-recipe-draft');
+    const inList = async () => {
+      await visitor.goto(`${WEB}/recipes`);
+      await start();
+      await visitor.getByText('Tiramis').first().waitFor();
+      await sleep(1000);
+      return visitor.getByText('Focaccia genovese').count();
+    };
+    ok(!(await inList()), 'visitors do not see the draft');
+    await button(page, 'Publish recipe').click();
+    await page.getByText('in the app for everybody').waitFor();
+    ok(/Everybody/.test(page.asked.at(-1)), 'publishing asks first');
+    // Browsers may show the last list once more, for up to half a minute.
+    await until(inList, 'then visitors have it, next to the recipes of the app', 40000);
+    await shot(visitor, 'own-recipe-listed');
+    await visitor.getByText('Focaccia genovese').first().click();
+    await visitor.waitForURL(new RegExp(id));
+    await visitor.getByText('Strong flour').first().waitFor();
+    ok(true, 'and it opens: not coming soon, not locked');
+    await sleep(800);
+    await shot(visitor, 'own-recipe-page');
+    await visitor.goto(`${WEB}/kitchen?recipeId=${id}`);
+    await start();
+    await until(() => visitor.getByText('Benvenuti in cucina.').count(), 'the 3D Kitchen opens');
+    await button(visitor, 'Start cooking with Chef Luca').click();
+    await until(() => visitor.getByText(/Let it rise|Make the dough/).count(), 'and shows its steps');
+    await sleep(1500);
+    await shot(visitor, 'own-recipe-kitchen');
+
+    await button(page, 'Take it out of the app').click();
+    await page.getByText('Only you can see this recipe').waitFor();
+    // Browsers may show the last list once more, for up to half a minute.
+    await until(async () => !(await inList()), 'taken offline, it is gone for visitors', 40000);
+    await button(page, 'Delete this recipe').click();
+    await page.waitForURL(/studio$/);
+    await until(async () => !(await page.getByText('Focaccia genovese').count()), 'and it can be deleted');
   },
   async script() {
     const page = await open({ context: { ...PHONE, viewport: { width: 1280, height: 860 }, isMobile: false } });

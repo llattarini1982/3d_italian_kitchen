@@ -1,10 +1,20 @@
 # Chef Studio
 
-Record Luca's own voice for the Carbonara, on a phone, in the browser. Published recordings play by themselves in the 3D Kitchen and the web AR kitchen. No new build, no code, no paid audio service.
+Record Luca's own voice for the Carbonara and for recipes written in the studio, on a phone, in the browser. Published recordings play by themselves in the 3D Kitchen and the web AR kitchen. No new build, no code, no paid audio service.
 
-Open `/studio` on the website and sign in. The **Studio** tab at the bottom goes there too; in the iOS and Android apps it opens the website in the browser. Everybody sees the tab, but only the password opens the studio.
+Open `/studio` on the website and sign in. Only the admin chef gets in: the server refuses everything in the studio without the password. After you sign in, a **Studio** tab appears at the bottom on that device. Visitors never see the tab. The iOS and Android apps have no studio.
 
-The studio lists only the Carbonara. The "Coming soon" recipes of the app are not in the studio. One appears when its id is added to `OPEN_RECIPE_IDS` in `src/state/proAccess.ts`, which also opens it for visitors.
+The studio lists only the Carbonara and the recipes you add there. The "Coming soon" recipes of the app are not in the studio. One appears when its id is added to `OPEN_RECIPE_IDS` in `src/state/proAccess.ts`, which also opens it for visitors.
+
+## Add a recipe
+
+1. On the first page, **Add a recipe**. Fill in the name, description, photo, ingredients, steps and tips. What you type stays on the device until you save it.
+2. **Save recipe**. It is a draft: only you can see it. **See its page** shows it as visitors will.
+3. **Publish recipe**. It needs a photo. Visitors find it under Recipes within about a minute, open and free for everybody. You can record your voice for it before or after.
+4. **Edit recipe** changes it. If it is already in the app, your changes are live at once. Removing a step also deletes its recordings.
+5. **Take it out of the app** hides it again and keeps everything. Then you can also delete it.
+
+This is for recipes written in the studio. The ones that come with the app are still changed in `src/data/recipes.json`, and "Coming soon" in `src/state/proAccess.ts`.
 
 ## Record a recipe
 
@@ -28,7 +38,7 @@ A recipe is complete with its welcome, every cooking scene and its goodbye. The 
 
 To replace a live recording, record it again. Visitors keep hearing the old one until you publish the new one. **Earlier versions** brings an old one back.
 
-**A new recipe** appears in the studio as soon as it is in the app's recipe list, with its steps as the starting text. Texts are written for Carbonara in English and Italian. Other recipes show the English text in Italian until you translate it with **Edit**.
+**A new recipe** from the code appears in the studio as soon as it is in the app's recipe list, with its steps as the starting text. Texts are written for Carbonara in English and Italian. Other recipes show the English text in Italian until you translate it with **Edit**.
 
 If you rename a cooking step of a recipe without a station in `src/webar/stations/`, give the step an `id` first: recordings belong to a step's `id`, or to its title when it has none.
 
@@ -90,7 +100,7 @@ A phone cannot use this address for recording, because it is not `https`. Test o
 
 | Command | Checks |
 | --- | --- |
-| `cd backend`, then `npm test` | Sign-in, strangers kept out, file checks, versions, publishing, deleting |
+| `cd backend`, then `npm test` | Sign-in, strangers kept out, file checks, versions, publishing, deleting, recipes of your own |
 | `node scripts/check-voice.mjs` | Every scene has text and an id that matches the kitchen |
 | `node scripts/e2e-voice.mjs` | The whole studio and playback in Chrome. The build it needs is described at the top of the file |
 

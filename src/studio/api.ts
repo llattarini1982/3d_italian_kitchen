@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-import { showStudioSteps } from '@/data/recipes';
+import { showStudio } from '@/data/recipes';
 import type { AddedStep } from '@/data/types';
 import { API_URL } from '@/runtime/environment';
 import type { Edits, Language, VoiceScene } from '@/voice/scenes';
@@ -34,6 +34,8 @@ export type StudioData = {
   titles: { recipeId: string; sceneId: string; language: string; title: string }[];
   /** Steps added to a recipe, oldest first. */
   steps: AddedStep[];
+  /** Recipes written in the studio, drafts too. The pages read them through useRecipes, which checks them. */
+  recipes: unknown[];
   storageBytes: number;
 };
 
@@ -41,7 +43,7 @@ type State = { signedIn: boolean; data: StudioData | null; problem: string | nul
 let state: State = { signedIn: !!studioToken(), data: null, problem: null };
 const listeners = new Set<() => void>();
 function set(next: Partial<State>) {
-  if (next.data) showStudioSteps(next.data.steps);
+  if (next.data) showStudio(next.data.steps, next.data.recipes);
   state = { ...state, ...next };
   listeners.forEach((listener) => listener());
 }
@@ -78,7 +80,7 @@ async function call(body?: object): Promise<StudioData & { token?: string }> {
       body: body && JSON.stringify(body),
     });
   } catch {
-    throw new Error(OFFLINE);
+    throw new Error('No connection to the kitchen’s server. Try again in a moment.');
   }
   const answer = await response.json().catch(() => null);
   if (!response.ok || !answer) throw problemOf(response.status, answer);
@@ -109,6 +111,9 @@ type Action =
   | { action: 'tip-add'; recipeId: string; kind: 'tip' | 'encouragement'; language: string; title: string; script: string }
   | { action: 'tip-edit'; recipeId: string; sceneId: string; language: string; title: string; script: string }
   | { action: 'tip-remove'; recipeId: string; sceneId: string }
+  | { action: 'recipe-save'; id: string; recipe: object; photo?: string }
+  | { action: 'recipe-publish'; id: string; published: boolean }
+  | { action: 'recipe-remove'; id: string }
   | { action: 'publish'; ids: string[] }
   | { action: 'ready'; id: string; ready: boolean }
   | { action: 'edit'; id: string; edits: Edits | null }

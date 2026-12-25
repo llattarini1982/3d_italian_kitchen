@@ -136,7 +136,7 @@ Open `/webar` on the web version. See [setup and deploy](docs/webar/README.md), 
 
 ## Record Luca's voice
 
-Open `/studio` on the web version to record, preview and publish Luca's own voice for every recipe. See [Chef Studio](docs/studio/README.md).
+Open `/studio` on the web version to add and publish recipes, and to record, preview and publish Luca's own voice for every recipe. Only the admin chef can sign in. See [Chef Studio](docs/studio/README.md).
 
 ## Plug in your assets
 

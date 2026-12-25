@@ -119,6 +119,13 @@
 .studio-form { display: grid; gap: 8px; margin-top: 14px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); }
 .studio-form label { font-family: var(--semi); }
 .studio-form input, .studio-form textarea, .studio-form select { width: 100%; min-height: 50px; padding: 10px 14px; border: 1px solid #b79f86; border-radius: 14px; background: var(--cream); font: inherit; color: inherit; }
+.studio-form fieldset { min-width: 0; margin: 0 0 8px; padding: 12px; display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 14px; }
+.studio-form legend { padding: 0 6px; color: var(--muted); font-size: 15px; }
+.studio-form.is-recipe h2 { margin-top: 18px; font-size: 20px; }
+.studio-form .studio-text { justify-self: start; }
+.studio-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.studio-pair > * { min-width: 0; }
+.studio-photo { width: 100%; max-width: 420px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; }
 
 /* The recording booth: text above, thumb below. */
 .studio.is-booth { padding: 0; overflow: hidden; }

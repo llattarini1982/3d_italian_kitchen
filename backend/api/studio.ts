@@ -1,5 +1,5 @@
 import { json, overLimit, preflight, sql } from '../lib/http.js';
-import { isAdmin, isSlug, isUuid, LANGUAGES, readEdits, signIn, sniffAudio, studioPassword, TYPES } from '../lib/studio.js';
+import { isAdmin, isOwnRecipe, isSlug, isUuid, LANGUAGES, ownRecipes, readEdits, readPhoto, readRecipe, signIn, sniffAudio, studioPassword, TYPES } from '../lib/studio.js';
 
 /** Vercel refuses request bodies over 4.5 MB. 4 MB is about five minutes of speech from an iPhone. */
 const MAX_BYTES = 4_000_000;
@@ -14,7 +14,7 @@ const fail = (error: string, status = 400) => json({ error }, status, { 'Cache-C
 
 /** Everything the studio shows. Small enough to send whole, so the page never has to guess what changed. */
 async function overview(db: Sql) {
-  const [recordings, scripts, titles, steps, storage] = await db.transaction([
+  const [recordings, scripts, titles, steps, storage, own] = await db.transaction([
     db`select id, recipe_id as "recipeId", scene_id as "sceneId", language, title, script, storage_path as "path", mime_type as "mime",
          duration_seconds::float8 as "duration", file_size_bytes as "bytes", edits, version, status, is_active as "active",
          created_at as "createdAt", updated_at as "updatedAt", published_at as "publishedAt"
@@ -23,9 +23,10 @@ async function overview(db: Sql) {
     db`select recipe_id as "recipeId", scene_id as "sceneId", language, title from voice_titles`,
     db`select id, recipe_id as "recipeId", after_scene as "after", case when removed_at is null then title end as title, case when removed_at is null then instruction end as instruction
        from recipe_steps order by created_at, id`,
-    db`select coalesce(sum(size_bytes), 0)::float8 as bytes from voice_files`,
+    db`select ((select coalesce(sum(size_bytes), 0) from voice_files) + (select coalesce(sum(octet_length(photo)), 0) from studio_recipes))::float8 as bytes`,
+    ownRecipes(db, true),
   ]);
-  return json({ recordings, scripts, titles, steps, storageBytes: storage[0].bytes }, 200, { 'Cache-Control': 'no-store' });
+  return json({ recordings, scripts, titles, steps, recipes: own.map((row) => row.data), storageBytes: storage[0].bytes }, 200, { 'Cache-Control': 'no-store' });
 }
 
 async function upload(db: Sql, request: Request): Promise<Response> {
@@ -161,6 +162,45 @@ async function act(db: Sql, body: Record<string, unknown>): Promise<Response> {
     const [live] = await db`select 1 from voice_recordings where recipe_id = ${recipeId} and scene_id = ${sceneId} and status = 'published' limit 1`;
     if (live) return fail('This one is live. Take its recording offline first.', 409);
     await db.transaction(forget(db, recipeId, sceneId));
+    return overview(db);
+  }
+
+  if (action === 'recipe-save') {
+    if (!isOwnRecipe(id)) return fail('Unknown recipe.');
+    const recipe = readRecipe(body.recipe);
+    if (typeof recipe === 'string') return fail(recipe);
+    const photo = body.photo === undefined ? null : readPhoto(body.photo);
+    if (body.photo !== undefined && !photo) return fail('This photo cannot be used. Try another one.');
+    const [old] = await db`select data->'steps' as steps from studio_recipes where id = ${id}`;
+    const gone = ((old?.steps ?? []) as { id: string }[]).filter((step) => !recipe.steps.some((kept) => kept.id === step.id));
+    await db.transaction([
+      db`insert into studio_recipes (id, data, photo_id, photo)
+         values (${id}, ${JSON.stringify({ id, ...recipe })}::jsonb, ${photo && crypto.randomUUID()}::uuid, decode(${photo && photo.toString('base64')}::text, 'base64'))
+         on conflict (id) do update set data = excluded.data, updated_at = now(),
+           photo_id = coalesce(excluded.photo_id, studio_recipes.photo_id), photo = coalesce(excluded.photo, studio_recipes.photo)`,
+      ...gone.flatMap((step) => forget(db, id, step.id)),
+    ]);
+    return overview(db);
+  }
+
+  if (action === 'recipe-publish' || action === 'recipe-remove') {
+    const [recipe] = isOwnRecipe(id) ? await db`select published, photo_id from studio_recipes where id = ${id}` : [];
+    if (!recipe) return fail('This recipe no longer exists.', 404);
+    if (action === 'recipe-publish') {
+      const published = body.published === true;
+      if (published && !recipe.photo_id) return fail('Add a photo before you publish this recipe.', 409);
+      await db`update studio_recipes set published = ${published}, updated_at = now() where id = ${id}`;
+      return overview(db);
+    }
+    if (recipe.published) return fail('This recipe is in the app. Take it offline first.', 409);
+    await db.transaction([
+      db`delete from voice_recordings where recipe_id = ${id}`,
+      db`delete from voice_files where path like ${`voice-recordings/${id}/%`}`,
+      db`delete from voice_scripts where recipe_id = ${id}`,
+      db`delete from voice_titles where recipe_id = ${id}`,
+      db`delete from recipe_steps where recipe_id = ${id}`,
+      db`delete from studio_recipes where id = ${id}`,
+    ]);
     return overview(db);
   }
 
