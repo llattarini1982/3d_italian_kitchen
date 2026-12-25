@@ -86,7 +86,8 @@
 .studio-head { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
 .studio-head > div { flex: 1; min-width: 0; }
 .studio-head p { color: var(--terracotta-dark); font-family: var(--semi); }
-.studio-head h1 { font-size: 26px; }
+.studio-head h1 { font-size: min(26px, 7.2vw); }
+.studio > .studio-main { margin-bottom: 14px; }
 .studio > .studio-tabs { max-width: 420px; margin: 0 0 16px; }
 .studio-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; border-block: 1px solid var(--line); background: var(--line); }
 .studio-facts div { display: flex; flex-direction: column-reverse; justify-content: flex-end; padding: 12px 10px 12px 0; background: var(--cream); }

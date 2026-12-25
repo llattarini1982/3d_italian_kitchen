@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { RecipeBadge } from '@/components/ProBadge';
@@ -21,6 +21,7 @@ export default function HomeScreen() {
   const [category, setCategory] = useState<(typeof categories)[number]>('All');
   const recipes = useRecipes();
   const { isPro } = usePro();
+  const isTiny = useWindowDimensions().width < 360;
   const chefsPick = recipes.find((recipe) => !isComingSoon(recipe.id)) ?? recipes[0];
   const popular = useMemo(
     () =>
@@ -35,7 +36,7 @@ export default function HomeScreen() {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.pad}>
           <View style={styles.topRow}>
-            <Text style={styles.title} accessibilityRole="header">
+            <Text style={[styles.title, isTiny && styles.titleTiny]} accessibilityRole="header">
               Italian Kitchen <Text style={styles.titleAccent}>3D</Text>
             </Text>
             <IconButton name="search" label="Search recipes" onPress={() => router.push('/search')} />
@@ -135,6 +136,7 @@ const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   // Slightly under largeTitle so the app name stays on one line on a 360pt-wide phone.
   title: { ...type.largeTitle, flex: 1, fontSize: 26, lineHeight: 32 },
+  titleTiny: { fontSize: 21 },
   tagline: { ...type.footnote, flex: 1 },
   titleAccent: { color: colors.terracotta },
   pick: { height: 220, borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden' },

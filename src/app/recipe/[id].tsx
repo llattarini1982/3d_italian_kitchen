@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { IngredientHologramExplainer } from '@/components/IngredientHologramExplainer';
@@ -29,6 +29,9 @@ export default function RecipeScreen() {
   // null until changed: the recipe is shown for the number of people it was written for.
   const [chosenPeople, setPeople] = useState<number | null>(null);
   const blocked = useProRecipeGate(recipe?.id);
+  // A phone on its side: a lower photo and one row of buttons, so the recipe itself is in view.
+  const { width, height } = useWindowDimensions();
+  const isShort = width > height && height < 520;
   const recordings = useRecordings(recipe?.id, preview === '1');
 
   if (blocked) {
@@ -51,7 +54,7 @@ export default function RecipeScreen() {
     <View style={styles.safe}>
       <ScrollView contentContainerStyle={styles.content}>
         <View>
-          <Image source={recipe.image} style={styles.hero} contentFit="cover" />
+          <Image source={recipe.image} style={[styles.hero, isShort && styles.heroShort]} contentFit="cover" />
           <SafeAreaView style={styles.heroBar} edges={['top']}>
             <IconButton name="chevron-back" label="Go back" onPress={() => router.back()} />
             <IconButton
@@ -145,7 +148,7 @@ export default function RecipeScreen() {
         </View>
       </ScrollView>
 
-      <SafeAreaView style={styles.actions} edges={['bottom']}>
+      <SafeAreaView style={[styles.actions, isShort && styles.actionsShort]} edges={['bottom']}>
         <PrimaryButton
           label="Launch 3D Kitchen"
           icon="cube-outline"
@@ -156,7 +159,7 @@ export default function RecipeScreen() {
             })
           }
         />
-        <View style={styles.secondaryRow}>
+        <View style={[styles.secondaryRow, isShort && styles.secondaryRowShort]}>
           <TintedButton stacked disabled label="Step-by-Step" icon="list-outline" onPress={() => router.push(`/steps/${recipe.id}`)} />
           <TintedButton
             stacked
@@ -185,6 +188,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.cream },
   content: { paddingBottom: 16 },
   hero: { width: '100%', height: 300, backgroundColor: colors.creamDark },
+  heroShort: { height: 150 },
   heroBar: {
     position: 'absolute',
     top: 0,
@@ -234,6 +238,8 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.line,
   },
+  actionsShort: { flexDirection: 'row', paddingTop: 8 },
   secondaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  secondaryRowShort: { flex: 1 },
   missing: { ...type.body, padding: 24 },
 });

@@ -83,7 +83,7 @@ export function TintedButton({
   return (
     <Tap onPress={onPress} disabled={disabled} style={[styles.tinted, stacked && styles.tintedStacked, disabled && styles.disabled]}>
       {icon ? <Ionicons name={icon} size={18} color={colors.terracotta} /> : null}
-      <Text style={styles.tintedLabel} maxFontSizeMultiplier={1.4} numberOfLines={1}>
+      <Text style={[styles.tintedLabel, stacked && styles.tintedLabelStacked]} maxFontSizeMultiplier={1.4} numberOfLines={1}>
         {label}
       </Text>
     </Tap>
@@ -264,7 +264,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
-  tintedStacked: { flexDirection: 'column', gap: 2, paddingHorizontal: 4, paddingVertical: 6 },
+  tintedStacked: { flexDirection: 'column', gap: 2, paddingHorizontal: 2, paddingVertical: 6 },
+  tintedLabelStacked: { fontSize: 14 },
   tintedLabel: { fontFamily: fonts.sansSemi, fontSize: 15, color: colors.terracotta },
   sectionHeader: {
     flexDirection: 'row',
