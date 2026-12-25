@@ -9,7 +9,7 @@ import { HologramVideo } from '@/components/HologramVideo';
 import { StepTimer } from '@/components/StepTimer';
 import { Segmented, Tap } from '@/components/ui';
 import { useRecipe } from '@/data/recipes';
-import { getHologramClip, getKitchenClip, getNaturalClip, getGreeting, GREETING_STILL, KITCHEN_HERO, LUCA_AVATAR } from '@/hologram/config';
+import { getHologramClip, getKitchenClip, getNaturalClip, getVoiceFilm, getGreeting, GREETING_STILL, KITCHEN_HERO, LUCA_AVATAR } from '@/hologram/config';
 import { API_URL } from '@/runtime/environment';
 import { usePro } from '@/state/ProContext';
 import { isComingSoon, isRecipeLocked } from '@/state/proAccess';
@@ -121,8 +121,10 @@ export default function KitchenScreen() {
   const silent = greeting ? !focused : studio.loading || recordings.loading || recorded;
 
   const mode = chosen ?? 'video';
+  // A film made for the very recording he is saying has the right lips, and wins over his other films.
+  const voiceFilm = recorded && mode !== '3d' ? getVoiceFilm(narration.path, mode !== 'video', narration.film) : undefined;
   const avatar = !!LUCA_AVATAR.model && mode === '3d';
-  const clip = (greeting && welcome) || getKitchenClip(recipe.id, welcomeOpen ? 0 : filmed, mode !== 'video');
+  const clip = (greeting && welcome) || (voiceFilm ?? getKitchenClip(recipe.id, welcomeOpen ? 0 : filmed, mode !== 'video'));
   // The overlay cannot read the kitchen's packed clips.
   const overlayClip = clip.packed ? (mode === 'video' ? getHologramClip : getNaturalClip)(recipe.id, filmed) : clip;
   const [keyingFailed, setKeyingFailed] = useState(false);

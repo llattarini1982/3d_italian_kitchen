@@ -163,7 +163,12 @@ export type Take = {
   script?: string;
   /** An unpublished recording, which needs the studio sign-in to load. */
   preview?: boolean;
+  /** A film made in the studio for this very recording. */
+  film?: VoiceFilm;
 };
+
+/** `times` pairs seconds of the recording with seconds of the film. `cut` is the part of the film to show (src/studio/film.ts). */
+export type VoiceFilm = { url: string; times: [number, number][]; cut: [number, number, number, number] };
 
 export function pickTake(takes: Take[], sceneId: string, language: string, fallback: string | null = FALLBACK_LANGUAGE): Take | undefined {
   const of = (wanted: string | null) => takes.find((take) => take.sceneId === sceneId && take.language === wanted);

@@ -242,7 +242,7 @@ export function KitchenScene({
       />
       <directionalLight position={[2, 2.6, -3]} intensity={0.42} color="#d8e9f2" />
       <CameraRig orbitRef={orbitRef} frameRef={frameRef} greeting={!!clip.front} />
-      <KitchenSet recipeId={recipeId} environment={environment} lit={!!clip.pan} />
+      <KitchenSet recipeId={recipeId} environment={environment} burner={clip.cut ? 'none' : clip.pan ? 'lit' : 'off'} />
       <ChefHologram
         hologram={hologram}
         clip={clip}

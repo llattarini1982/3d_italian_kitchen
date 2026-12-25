@@ -182,5 +182,5 @@ export function voiceNow(): VoiceNow | null {
   const { track, begins, from, length } = playing;
   // What is heard now left the page a moment ago, on Bluetooth quite a long one.
   const heard = from + Math.max(0, context.currentTime - (context.outputLatency || context.baseLatency || 0) - begins);
-  return { mouth: mouthAt(track, heard + LEAD), said: saidBy(track, from, from + length, heard) };
+  return { mouth: mouthAt(track, heard + LEAD), said: saidBy(track, from, from + length, heard), at: heard };
 }
