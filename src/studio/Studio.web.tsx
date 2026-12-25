@@ -7,13 +7,14 @@ import { useRecipes } from '@/data/recipes';
 import type { Recipe } from '@/data/types';
 import { API_URL } from '@/runtime/environment';
 import { playTake, stopVoice, unlockVoice } from '@/voice/player.web';
-import { LANGUAGES, type VoiceScene } from '@/voice/scenes';
+import { LANGUAGES, type Language, type VoiceScene } from '@/voice/scenes';
+import { findStation } from '@/webar/stations';
 import { getLanguage, onLanguage, setLanguage } from '@/voice/session';
 
 import { act, refresh, signIn, signOut, useStudio, type Recording, type StudioData } from './api';
 import Booth from './Booth.web';
 import { draftSlots } from './drafts';
-import { clock, day, heardSeconds, previewPath, progressOf, size, slotOf, takesOf, type Progress } from './progress';
+import { clock, day, heardSeconds, previewPath, progressOf, size, slotOf, takesOf, writtenScript, type Progress } from './progress';
 import './studio.css';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -253,6 +254,8 @@ function RecipePage({ recipe, data }: { recipe: Recipe; data: StudioData }) {
   const [playing, setPlaying] = useState<string | null>(null);
   /** The step being written: a new one, or one that was added before. */
   const [writing, setWriting] = useState<VoiceScene | 'new' | null>(null);
+  /** The same for a tip or an encouragement. */
+  const [tipping, setTipping] = useState<VoiceScene | 'new' | null>(null);
   useEffect(() => stopVoice, []);
 
   const play = (take: Recording) => {
@@ -267,7 +270,7 @@ function RecipePage({ recipe, data }: { recipe: Recipe; data: StudioData }) {
   };
   const { ready } = progress;
   const rename = (scene: VoiceScene) => {
-    if (scene.added) return setWriting(scene);
+    if (scene.added) return scene.type === 'cooking_step' ? setWriting(scene) : setTipping(scene);
     const title = prompt('New name for this step. Leave it empty to go back to the original name.', scene.title);
     if (title === null || title.trim() === scene.title) return;
     void run(() => act({ action: 'title', recipeId: recipe.id, sceneId: scene.id, language, title }));
@@ -323,7 +326,7 @@ function RecipePage({ recipe, data }: { recipe: Recipe; data: StudioData }) {
                     <b>{scene.number ? `${scene.number}. ` : ''}{scene.title}</b>
                     <span>{active ? `${clock(heardSeconds(active))}, ${day(active.createdAt)}` : 'Tap to record'}</span>
                   </button>
-                  {scene.type === 'cooking_step' ? (
+                  {scene.type === 'cooking_step' || scene.added ? (
                     <button type="button" className="studio-text" aria-label={`${scene.added ? 'Edit' : 'Rename'} ${scene.title}`} disabled={busy} onClick={() => rename(scene)}>
                       <Icon name="pencil-outline" size={18} />
                     </button>
@@ -337,6 +340,11 @@ function RecipePage({ recipe, data }: { recipe: Recipe; data: StudioData }) {
             <StepForm key={writing === 'new' ? 'new' : writing.id} recipe={recipe} scenes={scenes} scene={writing === 'new' ? undefined : writing} onClose={() => setWriting(null)} />
           ) : (
             <button type="button" className="studio-text" onClick={() => setWriting('new')}><Icon name="add" size={20} /> Add a step</button>
+          )}
+          {name !== 'Tips and encouragement' ? null : tipping ? (
+            <TipForm key={tipping === 'new' ? 'new' : slotOf(recipe.id, tipping.id, language)} recipe={recipe} data={data} language={language} scene={tipping === 'new' ? undefined : (scenes.find((item) => item.id === tipping.id) ?? tipping)} onClose={() => setTipping(null)} />
+          ) : (
+            <button type="button" className="studio-text" onClick={() => setTipping('new')}><Icon name="add" size={20} /> Add a tip or encouragement</button>
           )}
         </section>
       ))}
@@ -382,6 +390,55 @@ function StepForm({ recipe, scenes, scene, onClose }: { recipe: Recipe; scenes: 
         <button type="button" className="studio-second" disabled={busy} onClick={onClose}>Cancel</button>
       </div>
       {scene ? <button type="button" className="studio-text is-danger" disabled={busy} onClick={remove}><Icon name="trash-outline" size={18} /> Delete this step</button> : null}
+    </form>
+  );
+}
+
+/** Writes a tip or encouragement of Luca's own, or changes one. */
+function TipForm({ recipe, data, language, scene, onClose }: { recipe: Recipe; data: StudioData; language: Language; scene?: VoiceScene; onClose: () => void }) {
+  const [kind, setKind] = useState<'tip' | 'encouragement'>(scene?.type === 'encouragement' ? 'encouragement' : 'tip');
+  const [title, setTitle] = useState(scene?.title ?? '');
+  const [script, setScript] = useState(() => {
+    const { saved, other } = scene ? writtenScript(data, recipe.id, scene, language) : {};
+    return saved ?? other ?? '';
+  });
+  const { busy, problem, run } = useAction();
+  const send = async (work: () => Promise<unknown>) => {
+    if (await run(work)) onClose();
+  };
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    const words = { recipeId: recipe.id, language, title, script };
+    void send(() => act(scene ? { action: 'tip-edit', sceneId: scene.id, ...words } : { action: 'tip-add', kind, ...words }));
+  };
+  const remove = () => {
+    if (scene && confirm(`Delete “${scene.title}” and its recordings, in every language? This cannot be undone.`)) void send(() => act({ action: 'tip-remove', recipeId: recipe.id, sceneId: scene.id }));
+  };
+  const place = kind === 'tip' ? 'under Ingredients in the AR kitchen' : 'in Practice, when they get something right';
+  return (
+    <form className="studio-form" aria-label={scene ? 'Edit tip or encouragement' : 'New tip or encouragement'} onSubmit={save}>
+      {scene ? null : (
+        <>
+          <label htmlFor="tip-kind">What is it?</label>
+          <select id="tip-kind" value={kind} onChange={(event) => setKind(event.target.value as typeof kind)}>
+            <option value="tip">Cooking tip</option>
+            <option value="encouragement">Encouragement</option>
+          </select>
+        </>
+      )}
+      <label htmlFor="tip-title">Name</label>
+      <input id="tip-title" value={title} maxLength={80} required autoFocus onChange={(event) => setTitle(event.target.value)} />
+      <label htmlFor="tip-text">What you say</label>
+      <textarea id="tip-text" value={script} maxLength={5000} rows={4} required onChange={(event) => setScript(event.target.value)} />
+      <p className="studio-quiet">
+        {findStation(recipe.id) ? `Visitors hear it ${place}, once you publish a recording of it.` : 'This recipe has no AR kitchen yet, so visitors cannot hear its tips and encouragement for now.'}
+      </p>
+      {problem ? <p className="studio-problem" role="alert">{problem}</p> : null}
+      <div className="studio-row">
+        <button type="submit" className="studio-main" disabled={busy || !title.trim() || !script.trim()}>{scene ? 'Save' : 'Add'}</button>
+        <button type="button" className="studio-second" disabled={busy} onClick={onClose}>Cancel</button>
+      </div>
+      {scene ? <button type="button" className="studio-text is-danger" disabled={busy} onClick={remove}><Icon name="trash-outline" size={18} /> Delete it</button> : null}
     </form>
   );
 }

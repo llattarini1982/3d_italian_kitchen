@@ -36,7 +36,7 @@ const expired = `1000.${token.split('.')[1]}`;
 for (const bad of ['', forged, expired, token.slice(0, -2)]) {
   assert.equal((await call('/api/studio', { as: bad })).status, 401);
   assert.equal((await upload(m4a(1), {}, bad)).status, 401);
-  for (const action of ['script', 'title', 'step-add', 'step-edit', 'step-remove', 'publish', 'delete', 'restore', 'edit', 'ready', 'unpublish']) assert.equal((await act({ action, id: crypto.randomUUID(), ids: [] }, bad)).status, 401, action);
+  for (const action of ['script', 'title', 'step-add', 'step-edit', 'step-remove', 'tip-add', 'tip-edit', 'tip-remove', 'publish', 'delete', 'restore', 'edit', 'ready', 'unpublish']) assert.equal((await act({ action, id: crypto.randomUUID(), ids: [] }, bad)).status, 401, action);
   assert.equal((await call('/api/voice?recipe=spaghetti-alla-carbonara&preview=1', { as: bad })).status, 401);
 }
 
@@ -157,10 +157,37 @@ assert.equal((await act({ action: 'step-remove', id: 'serve' })).status, 409);
 assert.equal((await act({ action: 'step-remove', id: 'welcome' })).status, 404, 'steps of the recipe itself cannot be deleted');
 assert.equal((await act({ action: 'step-edit', id: toast.id, title: 'x', instruction: 'x' })).status, 404);
 
+// --- tips and encouragements of his own
+const R = 'spaghetti-alla-carbonara';
+const tip = { action: 'tip-add', recipeId: R, kind: 'tip', language: 'en', title: ' Salt last ', script: "Taste first; don't rush." };
+state = (await act(tip)).json;
+const tipId = state.titles.find((t) => t.title === 'Salt last').sceneId;
+assert.match(tipId, /^tip-own-[0-9a-z]{12}$/);
+assert.equal(state.scripts.find((s) => s.sceneId === tipId).script, "Taste first; don't rush.");
+for (const bad of [{ title: ' ' }, { script: '' }, { kind: 'welcome' }, { language: 'xx' }, { recipeId: '../x' }, { title: 'x'.repeat(81) }]) assert.equal((await act({ ...tip, ...bad })).status, 400, JSON.stringify(bad));
+state = (await act({ ...tip, action: 'tip-edit', sceneId: tipId, language: 'it', title: 'Il sale alla fine', script: 'Assaggiate.' })).json;
+assert.deepEqual(state.titles.filter((t) => t.sceneId === tipId).map((t) => t.title).sort(), ['Il sale alla fine', 'Salt last'], 'each language has its own name');
+state = (await upload(m4a(8), { sceneId: tipId, type: 'cooking_tip', title: 'Old name' })).json;
+const [tipTake] = versions(state, tipId);
+const heardTip = async () => (await call(`/api/voice?recipe=${R}`, { as: '' })).json.takes.find((t) => t.sceneId === tipId);
+assert.equal(await heardTip(), undefined, 'visitors do not get it before it is published');
+await act({ action: 'publish', ids: [tipTake.id] });
+assert.equal((await heardTip()).title, 'Salt last', 'with its name of today');
+assert.equal((await act({ action: 'tip-remove', recipeId: R, sceneId: tipId })).status, 409, 'a live tip cannot be deleted');
+await act({ action: 'unpublish', id: tipTake.id });
+const others = state.recordings.length - 1;
+const filesNow = (await db.query('select count(*)::int as n from voice_files')).rows[0].n;
+state = (await act({ action: 'tip-remove', recipeId: R, sceneId: tipId })).json;
+assert.ok(!JSON.stringify(state).includes(tipId), 'nothing of it is left');
+assert.equal(state.recordings.length, others, 'and nothing else is gone');
+assert.equal((await db.query('select count(*)::int as n from voice_files')).rows[0].n, filesNow - 1);
+assert.equal((await act({ ...tip, action: 'tip-edit', sceneId: tipId })).status, 404, 'an old page cannot bring it back');
+for (const sceneId of ['tip-1', 'encouragement-1', 'serve']) assert.equal((await act({ action: 'tip-remove', recipeId: R, sceneId })).status, 400, sceneId);
+
 // --- guessing the password is slow
 let last = 0;
 for (let i = 0; i < 6; i += 1) last = (await act({ action: 'login', password: 'guess' }, '')).status;
 assert.equal(last, 429);
 
 await close();
-console.log('ok: sign-in, privacy, uploads, versions, publishing, trimming, deleting, languages, renaming, own steps');
+console.log('ok: sign-in, privacy, uploads, versions, publishing, trimming, deleting, languages, renaming, own steps, own tips');

@@ -10,7 +10,7 @@ import { findStation } from '@/webar/stations';
 
 import { act, upload, type Recording, type StudioData } from './api';
 import { dropDraft, findDraft, keepDraft, keepLive } from './drafts';
-import { clock, day, heardSeconds, progressOf, slotOf, takesOf } from './progress';
+import { clock, day, heardSeconds, progressOf, slotOf, takesOf, writtenScript } from './progress';
 import { Icon, LanguageTabs, openPreview, photoOf, StatusChip, useAction, useStudioLanguage } from './Studio.web';
 import { canRecord, MAX_SECONDS, useVoiceRecorder } from './useVoiceRecorder';
 
@@ -77,8 +77,8 @@ function Scene({ recipe, scene, next, place, total, language, data }: { recipe: 
 
   // ---------------------------------------------------------------- script
   const scriptKey = `chef-studio.script.${slot}`;
-  const saved = data.scripts.find((item) => item.recipeId === recipe.id && item.sceneId === scene.id && item.language === language)?.script;
-  const starter = starterScript(recipe, scene, language);
+  const { saved, other } = writtenScript(data, recipe.id, scene, language);
+  const starter = other === undefined ? starterScript(recipe, scene, language) : { text: other, translate: saved === undefined };
   const [script, setScript] = useState(() => readJson<{ text?: string }>(scriptKey, {}).text ?? saved ?? starter.text);
   const [editing, setEditing] = useState(false);
   const words = useAction();
@@ -284,7 +284,7 @@ function Scene({ recipe, scene, next, place, total, language, data }: { recipe: 
             {/webm|ogg/.test(active.mime) ? <p className="studio-quiet">iPhones older than iOS 18.4 cannot play this file and use the kitchen’s other voice. Recording on your iPhone reaches everybody.</p> : null}
             <div className="studio-row">
               {active.status === 'published' ? (
-                <button type="button" className="studio-second" disabled={manage.busy} onClick={() => ask(scene.added ? 'Take this recording offline? Visitors will no longer see this step.' : 'Take this recording offline? Visitors will hear the kitchen’s other voice instead.', () => act({ action: 'unpublish', id: active.id }))}>Take offline</button>
+                <button type="button" className="studio-second" disabled={manage.busy} onClick={() => ask(scene.added ? 'Take this recording offline? Visitors will no longer get it.' : 'Take this recording offline? Visitors will hear the kitchen’s other voice instead.', () => act({ action: 'unpublish', id: active.id }))}>Take offline</button>
               ) : (
                 <button type="button" className="studio-main" disabled={manage.busy} onClick={() => ask(`Publish “${scene.title}”?\n\nEverybody who cooks ${recipe.name} will hear it.${live ? ' It replaces the version that is live now.' : ''}`, () => act({ action: 'publish', ids: [active.id] }))}>
                   <Icon name="cloud-upload-outline" size={18} /> Publish

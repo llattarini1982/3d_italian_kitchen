@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { API_URL } from '@/runtime/environment';
 
 import { pauseVoice, playTake, preloadTake, resumeVoice, stopVoice } from './player';
-import { pickTake, type Take } from './scenes';
+import { ownTips, pickTake, type Take, type VoiceScene } from './scenes';
 import { getLanguage, onLanguage, studioToken } from './session';
 
 /** Longer than this and the kitchen goes on with its other voices. */
@@ -30,6 +30,8 @@ export type Recordings = {
   /** Showing unpublished recordings. Only ever true after the server has accepted the studio sign-in. */
   preview: boolean;
   find: (sceneId: string) => Take | undefined;
+  /** Tips and encouragements added in the studio that can be heard in the visitor's language. */
+  own: VoiceScene[];
 };
 
 /** Which scenes of a recipe Luca has recorded, in the visitor's language. Empty when offline or not set up. */
@@ -54,14 +56,16 @@ export function useRecordings(recipeId: string | undefined, wantPreview = false)
   }, [recipeId, asking, key]);
 
   const known = answer?.key === key ? answer : null;
-  return useMemo(
-    () => ({
+  return useMemo(() => {
+    const takes = known?.takes ?? [];
+    const find = (sceneId: string) => pickTake(takes, sceneId, language);
+    return {
       loading: !!API_URL && !!recipeId && !known,
       preview: known?.preview ?? false,
-      find: (sceneId: string) => pickTake(known?.takes ?? [], sceneId, language),
-    }),
-    [known, language, recipeId],
-  );
+      find,
+      own: ownTips(takes.flatMap(({ sceneId }) => find(sceneId) ?? []).map(({ sceneId, title = '' }) => ({ sceneId, title }))),
+    };
+  }, [known, language, recipeId]);
 }
 
 /**

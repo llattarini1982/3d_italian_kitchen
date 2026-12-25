@@ -16,7 +16,7 @@ import { isAskChefLimitReached, recordAskChefQuestion } from '@/state/proAccess'
 import { pauseTimer, resetTimer, startTimer, timerKey, useTimer } from '@/state/timers';
 import { useProRecipeGate } from '@/state/useProRecipeGate';
 import { playTake, stopVoice, unlockVoice } from '@/voice/player';
-import { extraScenes, ingredientScene, LANGUAGES, voiceSource, type Language, type Take } from '@/voice/scenes';
+import { cheerAt, extraScenes, ingredientScene, LANGUAGES, voiceSource, type Language, type Take } from '@/voice/scenes';
 import { getLanguage, setLanguage } from '@/voice/session';
 import { useNarration, useRecordings } from '@/voice/useNarration';
 
@@ -404,7 +404,7 @@ function Experience({ station, recipe }: { station: Station; recipe: Recipe }) {
     return out;
   }, [station, amounts]);
   /** Recorded extras that belong to no scene: tips, common mistakes, substitutions. */
-  const advice = extraScenes(recipe).filter((item) => (item.type === 'cooking_tip' || item.type === 'substitution') && recordings.find(item.id));
+  const advice = [...extraScenes(recipe), ...recordings.own].filter((item) => (item.type === 'cooking_tip' || item.type === 'substitution') && recordings.find(item.id));
   const chosen = selected ? station.objects.find((object) => object.id === selected) : undefined;
   const chosenIngredient = chosen?.ingredient ? recipe.ingredients.find((item) => item.name === chosen.ingredient) : undefined;
   const select = useCallback(
@@ -438,7 +438,7 @@ function Experience({ station, recipe }: { station: Station; recipe: Recipe }) {
       setDone(next);
       setFeedback({ good: true, text: task.praise });
       if (voice) {
-        const cheer = recordings.find(`encouragement-${((next - 1) % 3) + 1}`);
+        const cheer = recordings.find(cheerAt(next - 1, recordings.own));
         if (cheer) playOne(cheer);
         else say(task.praise);
       }

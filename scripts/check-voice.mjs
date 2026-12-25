@@ -75,6 +75,16 @@ const plainer = voice.withAddedSteps(recipes[0], [{ ...extra('step-x', voice.coo
 assert.equal(plainer.steps[1].id, 'step-x');
 assert.equal(voice.withAddedSteps(carbonara, []), carbonara);
 
+// --- tips and encouragements added in the studio
+const tips = voice.ownTips([
+  { sceneId: 'encouragement-own-b', title: 'Forza' }, { sceneId: 'tip-1', title: 'not his own' }, { sceneId: 'tip-own-c', title: 'Second' },
+  { sceneId: 'tip-own-a', title: 'First' }, { sceneId: 'tip-own-a', title: 'another language' },
+]);
+assert.deepEqual(tips.map(({ id, type, title }) => [id, type, title]), [['tip-own-a', 'cooking_tip', 'First'], ['encouragement-own-b', 'encouragement', 'Forza'], ['tip-own-c', 'cooking_tip', 'Second']]);
+assert.deepEqual([0, 1, 2, 3, 4].map((count) => voice.cheerAt(count, tips)), ['encouragement-1', 'encouragement-2', 'encouragement-3', 'encouragement-own-b', 'encouragement-1']);
+assert.equal(voice.cheerAt(3, []), 'encouragement-1', 'without his own, as before');
+for (const scene of tips) assert.equal(voice.starterScript(carbonara, scene, 'it').text, '');
+
 // --- language and priority
 const takes = [{ sceneId: 'serve', language: 'en' }, { sceneId: 'serve', language: 'it' }, { sceneId: 'emulsify', language: 'en' }];
 assert.equal(voice.pickTake(takes, 'serve', 'it').language, 'it');
