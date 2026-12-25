@@ -2,6 +2,7 @@ import { createVideoPlayer, type VideoPlayer } from 'expo-video';
 
 import { API_URL } from '@/runtime/environment';
 
+import type { VoiceNow } from './mouth';
 import type { Take } from './scenes';
 
 /**
@@ -55,4 +56,4 @@ export const pauseVoice = () => playing?.player.pause();
 export const resumeVoice = () => playing?.player.play();
 export const unlockVoice = () => undefined;
 export const preloadTake = (_take: Take | undefined) => undefined;
-export const voiceLevel = (): number | null => null;
+export const voiceNow = (): VoiceNow | null => null;

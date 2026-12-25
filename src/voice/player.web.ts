@@ -1,6 +1,7 @@
 import { API_URL } from '@/runtime/environment';
 import { hush } from '@/webar/speech.web';
 
+import { mouthAt, mouthTrack, saidBy, type MouthTrack, type VoiceNow } from './mouth';
 import type { Edits, Take } from './scenes';
 import { studioToken } from './session';
 
@@ -11,7 +12,7 @@ import { studioToken } from './session';
  */
 let context: AudioContext | null = null;
 let analyser: AnalyserNode | null = null;
-let playing: { source: AudioBufferSourceNode; fader: GainNode } | null = null;
+let playing: { source: AudioBufferSourceNode; fader: GainNode; track?: MouthTrack; begins: number; from: number; length: number } | null = null;
 /** Goes up with every start and stop, so whatever was still loading knows it is no longer wanted. */
 let turn = 0;
 /** Paused by the visitor, also while the next recording is still loading. */
@@ -54,6 +55,8 @@ export function closeVoice() {
 
 // ---------------------------------------------------------------- loading
 const loaded = new Map<string, Promise<AudioBuffer>>();
+/** What his mouth does in each recording, worked out as it arrives. */
+const mouths = new WeakMap<AudioBuffer, MouthTrack>();
 const KEEP = 4;
 
 export function load(take: Take): Promise<AudioBuffer> {
@@ -63,7 +66,9 @@ export function load(take: Take): Promise<AudioBuffer> {
     const headers = take.preview && studioToken() ? { Authorization: `Bearer ${studioToken()}` } : undefined;
     const response = await fetch(`${API_URL}/api/voice-audio?path=${encodeURIComponent(take.path)}`, { headers });
     if (!response.ok) throw new Error(`recording: ${response.status}`);
-    return engine().context.decodeAudioData(await response.arrayBuffer());
+    const buffer = await engine().context.decodeAudioData(await response.arrayBuffer());
+    mouths.set(buffer, mouthTrack(buffer.getChannelData(0), buffer.sampleRate));
+    return buffer;
   })();
   loaded.set(take.path, request);
   request.catch(() => loaded.delete(take.path));
@@ -126,7 +131,7 @@ async function begin(get: () => Promise<AudioBuffer>, edits: Edits | null, { onS
       source.connect(rumble).connect(fader);
     } else source.connect(fader);
     fader.connect(meter);
-    playing = { source, fader };
+    playing = { source, fader, track: mouths.get(buffer), begins: now, from, length };
     source.onended = () => {
       if (mine !== turn) return;
       playing = null;
@@ -169,12 +174,13 @@ export function resumeVoice() {
   if (playing) void context?.resume();
 }
 
-const wave = new Float32Array(512);
-/** How open his mouth should be, 0 to 1, from the sound being played now. `null` when nothing plays. */
-export function voiceLevel(): number | null {
-  if (!playing || !analyser) return null;
-  analyser.getFloatTimeDomainData(wave);
-  let sum = 0;
-  for (const value of wave) sum += value * value;
-  return Math.min(1, Math.max(0, Math.sqrt(sum / wave.length) * 6 - 0.04));
+/** The mouth is a little ahead of the sound when people speak. */
+const LEAD = 0.04;
+/** His mouth at this moment, and how much of the recording has been said. `null` when nothing plays. */
+export function voiceNow(): VoiceNow | null {
+  if (!playing?.track || !context) return null;
+  const { track, begins, from, length } = playing;
+  // What is heard now left the page a moment ago, on Bluetooth quite a long one.
+  const heard = from + Math.max(0, context.currentTime - (context.outputLatency || context.baseLatency || 0) - begins);
+  return { mouth: mouthAt(track, heard + LEAD), said: saidBy(track, from, from + length, heard) };
 }

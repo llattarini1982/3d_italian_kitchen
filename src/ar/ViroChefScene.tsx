@@ -15,7 +15,7 @@ import {
 } from '@reactvision/react-viro';
 import { useEffect, useRef, useState } from 'react';
 
-import { AR_CLIP, arClipName, getARClip, HOLOGRAM_LOOK, LUCA_AVATAR, READY_VOICE, type ChefPose } from '@/hologram/config';
+import { AR_CLIP, arClipName, getARClip, AR_AVATAR_MODEL, HOLOGRAM_LOOK, LUCA_AVATAR, READY_VOICE, type ChefPose } from '@/hologram/config';
 
 import { facingAngle, spotPositions } from './layout';
 
@@ -150,7 +150,7 @@ function PlacedChef({ facing, ...props }: ARChefProps & { facing: number }) {
   const [modelFailed, setModelFailed] = useState(false);
   // Values at the start of the current pinch or twist.
   const gestureStart = useRef({ scale: 1, twist: 0 });
-  const model = LUCA_AVATAR.model;
+  const model = AR_AVATAR_MODEL;
   const avatarScale = LUCA_AVATAR.scale * LUCA_AVATAR.arScale;
   const clip = getARClip(recipeId, stepNumber);
   const settingOut = stepNumber === 0;

@@ -7,7 +7,7 @@ import { useRecipe, useRecipes } from '@/data/recipes';
 import { ingredientAmount } from '@/data/scaleAmount';
 import { stepMinutes } from '@/data/stepDuration';
 import type { Recipe, Station } from '@/data/types';
-import { hasFilmedVoice, LUCA_AVATAR } from '@/hologram/config';
+import { AR_AVATAR_MODEL, hasFilmedVoice } from '@/hologram/config';
 import { API_URL } from '@/runtime/environment';
 import { answerQuestion, type ChefTurn } from '@/services/chefService';
 import { canListen, listen } from '@/services/voice';
@@ -275,7 +275,7 @@ function Experience({ station, recipe }: { station: Station; recipe: Recipe }) {
     takes: narration.takes,
     failed: narration.failed,
     // Filmed sound belongs to the filmed Luca: a 3D avatar has none.
-    recorded: chef === 'luca' && !LUCA_AVATAR.model && (mode === 'explore' || hasFilmedVoice(recipe.id, scene.id)),
+    recorded: chef === 'luca' && !AR_AVATAR_MODEL && (mode === 'explore' || hasFilmedVoice(recipe.id, scene.id)),
   });
   const saidIt = source === 'mine' && narration.finished;
 

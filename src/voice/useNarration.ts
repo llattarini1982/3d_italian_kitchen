@@ -95,6 +95,7 @@ export function useNarration({
   const key = `${take}:${queue.map((item) => item.path).join()}`;
   const [ended, setEnded] = useState<{ key: string; failed: boolean } | null>(null);
   const [speaking, setSpeaking] = useState(false);
+  const [heard, setHeard] = useState<Take | null>(null);
   const tell = useRef(onSpeaking);
   useEffect(() => {
     tell.current = onSpeaking;
@@ -116,6 +117,7 @@ export function useNarration({
       playTake(queue[index], {
         onStart: () => {
           started = true;
+          setHeard(queue[index]);
           say(true);
           preloadTake(queue[index + 1] ?? following);
         },
@@ -140,6 +142,8 @@ export function useNarration({
     else resumeVoice();
   }, [on, paused]);
 
+  /** The words of the recording playing now, or of the one that is about to. */
+  const script = (heard && queue.includes(heard) ? heard : queue[0])?.script;
   const over = ended?.key === key ? ended : null;
-  return { takes: queue.length, failed: over?.failed ?? false, finished: !!over && !over.failed && !speaking, speaking };
+  return { takes: queue.length, failed: over?.failed ?? false, finished: !!over && !over.failed && !speaking, speaking, script };
 }
