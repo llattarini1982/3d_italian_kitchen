@@ -5,7 +5,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
 import { HOLOGRAM_LOOK, KITCHEN_CHEF, KITCHEN_GREETER, LUCA_AVATAR, type ChefPose, type HologramClip } from '@/hologram/config';
 
-import { EYE, frameChef, frameGreeting } from './framing';
+import { EYE, frameChef, frameGreeting, greeterX } from './framing';
 import { KitchenSet } from './KitchenSet';
 import { LucaAvatar } from './LucaAvatar';
 import { ProjectionBase } from './ProjectionBase';
@@ -142,7 +142,8 @@ function ChefHologram({
   const onReady = useCallback(() => setLoaded(true), []);
   const [filmedVoice, setFilmedVoice] = useState(false);
   const front = !!clip.front;
-  const place = front ? KITCHEN_GREETER : KITCHEN_CHEF;
+  const { width, height } = useThree(({ size }) => size);
+  const place = front ? { x: greeterX(width, height), z: KITCHEN_GREETER.z } : KITCHEN_CHEF;
   return (
     <group position={[place.x, 0, place.z]}>
       {front || hologram === 'video' ? (
@@ -241,7 +242,7 @@ export function KitchenScene({
       />
       <directionalLight position={[2, 2.6, -3]} intensity={0.42} color="#d8e9f2" />
       <CameraRig orbitRef={orbitRef} frameRef={frameRef} greeting={!!clip.front} />
-      <KitchenSet recipeId={recipeId} environment={environment} />
+      <KitchenSet recipeId={recipeId} environment={environment} lit={!!clip.pan} />
       <ChefHologram
         hologram={hologram}
         clip={clip}

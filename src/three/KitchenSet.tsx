@@ -6,17 +6,19 @@ import { useFrame, useThree } from '@react-three/fiber';
 import {
   AdditiveBlending,
   BoxGeometry,
+  ConeGeometry,
   LatheGeometry,
-  SphereGeometry,
   SRGBColorSpace,
   TextureLoader,
-  TorusGeometry,
   Vector2,
   type Group,
   type Material,
+  type Mesh,
   type Texture,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+
+import { KITCHEN_BURNER } from '@/hologram/config';
 
 import { CarbonaraCounter } from './CarbonaraCounter';
 import { ContactShadow } from './ContactShadow';
@@ -34,7 +36,6 @@ import {
   createKitchenMaterials,
   createKitchenTextures,
   disposeKitchenResources,
-  seededRandom,
   type KitchenMaterials,
 } from './kitchenMaterials';
 
@@ -240,62 +241,6 @@ function lathe(profile: [number, number][], segments = 40) {
   return new LatheGeometry(profile.map(([x, y]) => new Vector2(x, y)), segments);
 }
 
-function PanIngredients() {
-  const shapes = useMemo(() => {
-    const random = seededRandom(207);
-    const garlic = Array.from({ length: 10 }, () => {
-      const angle = random() * Math.PI * 2;
-      const reach = Math.sqrt(random()) * 0.13;
-      const slice = new SphereGeometry(0.014 + random() * 0.006, 8, 5);
-      slice.scale(1, 0.22, 0.7);
-      slice.rotateY(angle);
-      slice.translate(Math.cos(angle) * reach, 0.067, Math.sin(angle) * reach);
-      return slice;
-    });
-    const chili = Array.from({ length: 5 }, () => {
-      const angle = random() * Math.PI * 2;
-      const reach = 0.04 + random() * 0.1;
-      return new TorusGeometry(0.011, 0.003, 4, 9)
-        .rotateX(Math.PI / 2)
-        .translate(Math.cos(angle) * reach, 0.071, Math.sin(angle) * reach);
-    });
-    return { garlic: mergeAll(garlic), chili: mergeAll(chili) };
-  }, []);
-  useEffect(() => () => {
-    shapes.garlic.dispose();
-    shapes.chili.dispose();
-  }, [shapes]);
-  return (
-    <>
-      <mesh geometry={shapes.garlic}><meshStandardMaterial envMapIntensity={0.3} color="#ead9ad" roughness={0.72} /></mesh>
-      <mesh geometry={shapes.chili}><meshStandardMaterial envMapIntensity={0.3} color="#a83220" roughness={0.55} /></mesh>
-    </>
-  );
-}
-
-function FryingPan({ materials, garlic }: { materials: KitchenMaterials; garlic: boolean }) {
-  const body = useMemo(() => lathe([
-    [0, 0], [0.12, 0], [0.19, 0.018], [0.232, 0.075], [0.24, 0.1],
-    [0.229, 0.108], [0.218, 0.087], [0.18, 0.04], [0.11, 0.018], [0, 0.018],
-  ]), []);
-  useEffect(() => () => body.dispose(), [body]);
-  return (
-    <group rotation={[0, -0.18, 0]}>
-      <mesh geometry={body} material={materials.iron} castShadow receiveShadow />
-      <mesh material={materials.oil} position={[0, 0.059, 0]}>
-        <cylinderGeometry args={[0.192, 0.182, 0.009, 40]} />
-      </mesh>
-      {garlic ? <PanIngredients /> : null}
-      <mesh material={materials.steel} position={[-0.34, 0.064, 0]} castShadow>
-        <boxGeometry args={[0.29, 0.035, 0.055]} />
-      </mesh>
-      <mesh material={materials.iron} position={[-0.56, 0.064, 0]} castShadow>
-        <boxGeometry args={[0.2, 0.045, 0.065]} />
-      </mesh>
-    </group>
-  );
-}
-
 function Stockpot({ materials }: { materials: KitchenMaterials }) {
   const body = useMemo(() => lathe([
     [0, 0], [0.19, 0], [0.22, 0.018], [0.23, 0.34], [0.226, 0.36],
@@ -321,32 +266,56 @@ function Stockpot({ materials }: { materials: KitchenMaterials }) {
   );
 }
 
-function CookingStation({ materials, garlic }: { materials: KitchenMaterials; garlic: boolean }) {
-  const narrow = useNarrow();
-  // Phones see 1.1 m of the hob: bring both pans in, kept low so Luca's hands stay in view.
-  const pan = narrow ? -0.5 : -0.82;
-  const pot = narrow ? 0.52 : 0.78;
-  const hob = useMemo(() => new RoundedBoxGeometry(2.28, 0.026, 0.46, 3, 0.022), []);
-  const grille = useMemo(() => mergeAll(Array.from({ length: 9 }, (_, index) =>
-    new BoxGeometry(0.19, 0.009, 0.009).translate(0, 0, -0.16 + index * 0.04),
-  )), []);
+/** Gas flames under a pan or a pot, and the iron bars that carry it. */
+const BARS = 0.036;
+function Burner({ materials, lit = true }: { materials: KitchenMaterials; lit?: boolean }) {
+  const fire = useRef<Mesh>(null);
+  const shapes = useMemo(() => ({
+    flames: mergeAll(Array.from({ length: 22 }, (_, index) =>
+      new ConeGeometry(0.0095, 0.036, 6).translate(0, 0.019, 0).rotateZ(-0.5).translate(0.128, 0, 0).rotateY((index / 22) * Math.PI * 2),
+    )),
+    bars: mergeAll([0, 1, 2].map((index) => new BoxGeometry(0.43, 0.009, 0.011).translate(0, BARS - 0.005, 0).rotateY((index * Math.PI) / 3))),
+  }), []);
   useEffect(() => () => {
-    hob.dispose();
-    grille.dispose();
-  }, [hob, grille]);
+    shapes.flames.dispose();
+    shapes.bars.dispose();
+  }, [shapes]);
+  useFrame(({ clock }) => {
+    const time = clock.getElapsedTime();
+    fire.current?.scale.set(1, 0.95 + 0.1 * Math.sin(time * 17) + 0.07 * Math.sin(time * 29), 1);
+  });
+  return (
+    <>
+      <mesh geometry={shapes.bars} material={materials.iron} />
+      <mesh ref={fire} geometry={shapes.flames} visible={lit}>
+        <meshBasicMaterial color="#3f9bff" transparent opacity={0.9} depthWrite={false} blending={AdditiveBlending} toneMapped={false} />
+      </mesh>
+    </>
+  );
+}
+
+/** `lit` is about the burner in front of Luca, where the pan of his film stands. */
+function CookingStation({ materials, lit }: { materials: KitchenMaterials; lit: boolean }) {
+  const narrow = useNarrow();
+  // Phones see 1.1 m of the hob: bring the pot in, kept low so Luca's hands stay in view.
+  const pot = narrow ? 0.52 : 0.78;
+  const front = KITCHEN_BURNER.x / 0.85;
+  const hob = useMemo(() => new RoundedBoxGeometry(1.32, 0.026, 0.46, 3, 0.022).translate(0.48, 0, 0), []);
+  useEffect(() => () => hob.dispose(), [hob]);
   return (
     <group>
       <mesh geometry={hob} material={materials.blackGlass} position={[0, 0.99, -1]} castShadow receiveShadow />
-      {[pan, pot].map((x) => (
+      {[front, pot].map((x) => (
         <mesh key={x} position={[x, 1.005, -1]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[0.215, 0.218, 48]} />
           <meshStandardMaterial envMapIntensity={0.3} color="#53605f" roughness={0.32} metalness={0.5} />
         </mesh>
       ))}
-      <Box size={[0.25, 0.014, 0.4]} position={[0, 1.007, -1]} material={materials.iron} />
-      <mesh geometry={grille} material={materials.steel} position={[0, 1.017, -1]} />
-      <group position={[pan, 1.008, -1]} scale={narrow ? 0.72 : 1}><FryingPan materials={materials} garlic={garlic} /></group>
-      <group position={[pot, 1.008, -1.01]} scale={narrow ? 0.56 : 0.84}><Stockpot materials={materials} /></group>
+      <group position={[front, 1.004, -1]}><Burner materials={materials} lit={lit} /></group>
+      <group position={[pot, 1.004, -1.01]} scale={narrow ? 0.56 : 0.84}>
+        <Burner materials={materials} />
+        <group position={[0, BARS, 0]}><Stockpot materials={materials} /></group>
+      </group>
     </group>
   );
 }
@@ -608,7 +577,7 @@ function ItalianTouches({ materials }: { materials: KitchenMaterials }) {
   }), []);
   useEffect(() => () => Object.values(shapes).forEach((shape) => shape.dispose()), [shapes]);
   return (
-    <group position={narrow ? [0.33, 0.978, -0.68] : [1.12, 0.978, -0.7]} scale={narrow ? 0.9 : 1.15}>
+    <group position={narrow ? [0.42, 0.978, -0.68] : [1.12, 0.978, -0.7]} scale={narrow ? 0.9 : 1.15}>
       <group rotation={[0, -0.25, 0]}>
         {TRICOLOUR.map((color, index) => (
           <mesh key={color} position={[(index - 1) * 0.075, 0.004, 0]} receiveShadow>
@@ -662,7 +631,7 @@ function SinkAndTable({ materials }: { materials: KitchenMaterials }) {
   );
 }
 
-export function KitchenSet({ recipeId, environment }: { recipeId?: string; environment: Texture }) {
+export function KitchenSet({ recipeId, environment, lit }: { recipeId?: string; environment: Texture; lit: boolean }) {
   const textures = useMemo(() => createKitchenTextures(), []);
   const materials = useMemo(() => createKitchenMaterials(textures, environment), [textures, environment]);
   useEffect(() => () => disposeKitchenResources(textures, materials), [textures, materials]);
@@ -674,7 +643,7 @@ export function KitchenSet({ recipeId, environment }: { recipeId?: string; envir
       <ContactShadow materials={materials} position={[0, 0.006, -2.25]} scale={[7.2, 1.5, 1]} />
 
       <group position={[0, 0, -0.2]} scale={[0.85, 1, 0.85]}>
-        <CookingStation materials={materials} garlic={recipeId !== 'spaghetti-alla-carbonara'} />
+        <CookingStation materials={materials} lit={lit} />
       </group>
 
       <CabinetRun materials={materials} width={2.68} doors={3} depth={1.05} position={[0, 0, -0.68]} />

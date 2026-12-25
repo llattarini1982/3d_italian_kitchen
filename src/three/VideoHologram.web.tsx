@@ -1,9 +1,11 @@
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { Asset } from 'expo-asset';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Color, DoubleSide, type Mesh, ShaderMaterial, SRGBColorSpace, Vector2, VideoTexture } from 'three';
 
-import { CHROMA_KEY, HOLOGRAM_LOOK, KITCHEN_CHEF, KITCHEN_FRAME, KITCHEN_GREETER, type HologramClip } from '@/hologram/config';
+import { CHROMA_KEY, HOLOGRAM_LOOK, KITCHEN_BURNER, KITCHEN_CHEF, KITCHEN_FRAME, KITCHEN_GREETER, type HologramClip } from '@/hologram/config';
+
+import { greeterX } from './framing';
 
 export const videoHologramInScene = true;
 
@@ -25,6 +27,8 @@ const vertexShader = /* glsl */ `
 const fragmentShader = /* glsl */ `
   uniform sampler2D uMap;
   uniform sampler2D uFrom;
+  uniform float uCounter;
+  uniform float uPan;
   uniform float uFade;
   uniform float uPacked;
   // Points of light across and down the frame, or 0 for none.
@@ -47,6 +51,11 @@ const fragmentShader = /* glsl */ `
 
   // Picture in the top half, mask in the bottom half. Kept a pixel apart so they never bleed together.
   vec4 packedClip(sampler2D map, vec2 at) {
+    if (at.y < uCounter) {
+      // The hob hides him from here down, but his pan stands on it: PAN's rim to its base, round at the corners.
+      float side = (at.x * 496.0 - 250.5) / 81.0;
+      if (uPan < 0.5 || abs(side) > 1.0 || (1.0 - at.y) * 624.0 > 432.0 + 30.0 * sqrt(1.0 - side * side * side * side)) return vec4(0.0);
+    }
     float y = clamp(at.y, 0.004, 0.996) * 0.5;
     return vec4(texture2D(map, vec2(at.x, y + 0.5)).rgb, smoothstep(0.1, 0.9, texture2D(map, vec2(at.x, y)).g));
   }
@@ -59,6 +68,7 @@ const fragmentShader = /* glsl */ `
     vec3 body = mix(from.rgb * from.a, to.rgb * to.a, uFade) / max(there, 0.01);
     return vec2(clamp((dot(body, vec3(0.299, 0.587, 0.114)) - 0.12) / 0.68, 0.0, 1.0), there);
   }
+
 
   // From the deep blue of his shadows to nearly white, as in the welcome film.
   vec3 glow(float light) {
@@ -126,7 +136,7 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
-type Playing = { video: HTMLVideoElement; texture: VideoTexture; uri: string };
+type Playing = { video: HTMLVideoElement; texture: VideoTexture; uri: string; pan?: boolean };
 
 function release({ video, texture }: Playing) {
   video.onloadeddata = video.onended = video.onerror = null;
@@ -136,6 +146,10 @@ function release({ video, texture }: Playing) {
   texture.dispose();
 }
 
+/** The pan in a film with one: the lowest row of its base (of 624), and how far its base reaches towards the camera, in metres. */
+const PAN = { base: 462, reach: 0.125 };
+/** The back edge of the hob, in metres. */
+const HOB = { back: -1.245, top: 1.003 };
 const uriOf = (source: number | string) => (typeof source === 'number' ? Asset.fromModule(source).uri : source);
 
 /**
@@ -172,7 +186,8 @@ export function VideoHologram({
   const take = uriOf(clip.source);
   const rest = clip.rest === undefined ? null : uriOf(clip.rest);
   const { packed = false, repeat = false, front = false } = clip;
-  const place = front ? KITCHEN_GREETER : KITCHEN_CHEF;
+  const { width, height: tall } = useThree(({ size }) => size);
+  const place = front ? { x: greeterX(width, tall), z: KITCHEN_GREETER.z } : KITCHEN_CHEF;
 
   const material = useMemo(
     () =>
@@ -185,6 +200,8 @@ export function VideoHologram({
         uniforms: {
           uMap: { value: null },
           uFrom: { value: null },
+          uCounter: { value: 0 },
+          uPan: { value: 0 },
           uFade: { value: 1 },
           uPacked: { value: 0 },
           uDots: { value: new Vector2() },
@@ -202,6 +219,12 @@ export function VideoHologram({
     [],
   );
 
+  // The pan belongs to the film: it never changes while the same one plays.
+  const pan = useRef(clip.pan);
+  useEffect(() => {
+    pan.current = clip.pan;
+  });
+
   useEffect(() => {
     let loading: Playing | null = null;
     const start = (uri: string, muted: boolean) => {
@@ -211,7 +234,7 @@ export function VideoHologram({
       video.muted = muted;
       const texture = new VideoTexture(video);
       texture.colorSpace = SRGBColorSpace;
-      const next = { video, texture, uri };
+      const next = { video, texture, uri, pan: pan.current };
       loading = next;
       video.onerror = () => onUnavailable?.();
       video.onloadeddata = () => {
@@ -264,6 +287,7 @@ export function VideoHologram({
 
   const frame = KITCHEN_FRAME[front ? 'front' : packed ? 'packed' : 'full'];
   const base = frame.top - (front ? 0 : KITCHEN_CHEF.drop) - frame.height / 2;
+  const height = useRef(base);
 
   useFrame(({ camera, clock }, delta) => {
     if (!mesh.current || !shown.current) return;
@@ -279,7 +303,21 @@ export function VideoHologram({
     }
     // Eased with the melt, so it reads as him shifting his weight.
     const lift = shown.current.uri === take ? (clip.lift ?? 0) : 0;
-    mesh.current.position.y += (base + lift - mesh.current.position.y) * (1 - Math.exp(-delta * 9));
+    // A pan stands on the burner: the picture moves there from behind the worktop, smaller by as much, so he looks the same.
+    const onHob = !!shown.current.pan;
+    const away = Math.hypot(camera.position.x - KITCHEN_BURNER.x, camera.position.z - KITCHEN_BURNER.z);
+    const closer = away / Math.hypot(camera.position.x - place.x, camera.position.z - place.z);
+    const foot = camera.position.y - ((camera.position.y - KITCHEN_BURNER.top) * away) / (away - PAN.reach);
+    const stand = camera.position.y + (foot - camera.position.y) / closer - frame.height * (0.5 - PAN.base / 624);
+    height.current += ((onHob ? stand : base + lift) - height.current) * (1 - Math.exp(-delta * 9));
+    const near = onHob ? closer : 1;
+    mesh.current.position.set((camera.position.x - place.x) * (1 - near), camera.position.y + (height.current - camera.position.y) * near, (camera.position.z - place.z) * (1 - near));
+    if (onHob) mesh.current.position.setX(KITCHEN_BURNER.x - place.x).setZ(KITCHEN_BURNER.z - place.z);
+    mesh.current.scale.setScalar(near);
+    // Then the worktop no longer hides the legs of his other films while they melt into each other.
+    const edge = camera.position.y - ((camera.position.y - HOB.top) * away) / (away + KITCHEN_BURNER.z - HOB.back);
+    uniforms.uCounter.value = onHob ? 0.5 + (edge - mesh.current.position.y) / (frame.height * near) : 0;
+    uniforms.uPan.value = onHob ? 1 : 0;
     uniforms.uMap.value = shown.current.texture;
     uniforms.uFrom.value = (leaving.current ?? shown.current).texture;
     uniforms.uFade.value = fade.current;
