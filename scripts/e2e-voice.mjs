@@ -362,7 +362,7 @@ const TESTS = {
   async rename() {
     const page = await open();
     page.removeAllListeners('dialog');
-    await page.goto(`${WEB}/studio/voice/tiramisu`);
+    await page.goto(`${WEB}/studio/voice/${RECIPE}`);
     const names = page.locator('.studio-group', { hasText: 'Cooking steps' }).locator('.studio-scene b');
     const original = await names.first().innerText();
     const rename = async (answer) => {
@@ -380,7 +380,7 @@ const TESTS = {
     await names.first().click();
     await page.getByRole('heading', { name: '1. Whip the cream; gently, with love' }).waitFor();
     ok(true, 'the recording page shows it too');
-    await page.goto(`${WEB}/studio/voice/tiramisu`);
+    await page.goto(`${WEB}/studio/voice/${RECIPE}`);
     await button(page, 'Italiano').click();
     await rename('Montare la panna');
     await until(async () => (await names.first().innerText()) === '1. Montare la panna', 'Italian has its own name');
@@ -406,13 +406,14 @@ const TESTS = {
     await button(page, 'English').click();
     await page.getByText('First my own words.').waitFor();
     ok(true, 'and English is still there');
-    await page.goto(booth('welcome', 'tiramisu'));
-    await button(page, 'Italiano').click();
-    ok(true, 'other recipes start from their own text');
+    await page.goto(`${WEB}/studio/voice/tiramisu`);
+    await page.getByRole('heading', { name: 'No such recipe' }).waitFor();
+    ok(true, 'the other recipes of the app are not in the studio');
     await page.goto(`${WEB}/studio`);
     await page.getByLabel('Find a recipe').fill('tira');
-    ok((await page.locator('.studio-card').count()) === 1, 'search');
+    await page.getByText('No recipe matches').waitFor();
     await page.getByLabel('Find a recipe').fill('');
+    ok((await page.locator('.studio-card').count()) === 1, 'search, and only the Carbonara is listed');
     await button(page, 'Completed', true).click();
     await page.getByText('No recipe matches').waitFor();
     ok(true, 'filters');

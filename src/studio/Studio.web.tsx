@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore, type ComponentProps
 import { useRecipes } from '@/data/recipes';
 import type { Recipe } from '@/data/types';
 import { API_URL } from '@/runtime/environment';
+import { isComingSoon } from '@/state/proAccess';
 import { playTake, stopVoice, unlockVoice } from '@/voice/player.web';
 import { LANGUAGES, type Language, type VoiceScene } from '@/voice/scenes';
 import { findStation } from '@/webar/stations';
@@ -77,7 +78,9 @@ export function useAction() {
 
 export default function Studio({ recipeId, sceneId }: { recipeId?: string; sceneId?: string }) {
   const { signedIn, data, problem } = useStudio();
-  const recipes = useRecipes();
+  const everything = useRecipes();
+  // Only the Carbonara for now: the "Coming soon" recipes are not in the studio.
+  const recipes = useMemo(() => everything.filter((recipe) => !isComingSoon(recipe.id)), [everything]);
   useEffect(() => {
     if (signedIn) void refresh();
   }, [signedIn]);

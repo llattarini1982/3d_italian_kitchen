@@ -1,8 +1,10 @@
 # Chef Studio
 
-Record Luca's own voice for every recipe, on a phone, in the browser. Published recordings play by themselves in the 3D Kitchen and the web AR kitchen. No new build, no code, no paid audio service.
+Record Luca's own voice for the Carbonara, on a phone, in the browser. Published recordings play by themselves in the 3D Kitchen and the web AR kitchen. No new build, no code, no paid audio service.
 
 Open `/studio` on the website and sign in. The **Studio** tab at the bottom goes there too; in the iOS and Android apps it opens the website in the browser. Everybody sees the tab, but only the password opens the studio.
+
+The studio lists only the Carbonara. The "Coming soon" recipes of the app are not in the studio. One appears when its id is added to `OPEN_RECIPE_IDS` in `src/state/proAccess.ts`, which also opens it for visitors.
 
 ## Record a recipe
 
