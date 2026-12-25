@@ -300,4 +300,7 @@ export const HOLOGRAM_STILL = require('../../assets/images/kitchen/hologram-chef
 
 export const KITCHEN_HERO = require('../../assets/images/kitchen/hero.jpg');
 
+/** His welcome in front of the counter, shown until the 3D scene has loaded: a picture of that scene. */
+export const GREETING_STILL = require('../../assets/images/kitchen/welcome.jpg');
+
 export const ASK_CHEF_HERO = require('../../assets/images/kitchen/ask-chef.jpg');
