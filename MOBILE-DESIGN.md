@@ -11,9 +11,13 @@ Dials: expression 5, motion 3, density 4.
 
 ## Navigation
 
-Tabs (4): Home, Recipes, 3D Kitchen, Favorites. Pushed: `recipe/[id]`, `steps/[id]`, `region/[id]`, `search`, `ask-chef`, `ar/[id]`.
+Tabs: Home, Recipes, 3D Kitchen, Favorites, plus Studio on devices signed in as the chef. On the web the bar is 60pt high with the icon above the label, at every width. Pushed: `recipe/[id]`, `steps/[id]`, `region/[id]`, `search`, `ask-chef`, `ar/[id]`.
 `region/all` lists every region. Pushed list screens use the native stack header (large title on `search` and `region`).
 Immersive screens (recipe hero, 3D kitchen, ask-chef, AR) draw their own round 44pt back button over the media.
+
+## Web on wide screens
+
+From 600pt wide (and over 520pt high) the website runs in a centred 430pt phone column (`src/theme/frame.ts`, applied in `src/app/_layout.tsx`). `/webar` keeps its own full-width layout. Screens that branch on the window width must use the column width when `usePhoneFrame()` is true.
 
 ## Tokens (`src/theme/colors.ts`)
 

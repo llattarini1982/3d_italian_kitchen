@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { Alert, Linking, Platform, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, fonts } from '@/theme/colors';
 
@@ -26,20 +27,26 @@ const openStudioInBrowser = {
 };
 
 export default function TabLayout() {
+  const { bottom } = useSafeAreaInsets();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.terracotta,
         tabBarInactiveTintColor: colors.muted,
+        // Always the phone layout, icon above label, also in a wide browser window.
+        tabBarLabelPosition: 'below-icon',
         tabBarStyle: {
+          // The default 49pt leaves 10pt for the label, which cuts it off in a browser.
+          ...(Platform.OS === 'web' && { height: 60 + bottom }),
           backgroundColor: colors.card,
           borderTopColor: colors.line,
           borderTopWidth: StyleSheet.hairlineWidth,
         },
         tabBarLabelStyle: {
           fontFamily: fonts.sansSemi,
-          fontSize: 11,
+          fontSize: 12,
+          lineHeight: 16,
         },
       }}>
       {tabs.map((tab) => (

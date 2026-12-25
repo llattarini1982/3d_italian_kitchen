@@ -33,21 +33,23 @@ export default function HomeScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={[styles.pad, styles.topRow]}>
-          <View style={styles.titleBlock}>
-            <Text style={styles.title} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit>
+        <View style={styles.pad}>
+          <View style={styles.topRow}>
+            <Text style={styles.title} accessibilityRole="header">
               Italian Kitchen <Text style={styles.titleAccent}>3D</Text>
             </Text>
-            <Text style={type.subhead}>authentic recipes. immersive kitchen.</Text>
+            <IconButton name="search" label="Search recipes" onPress={() => router.push('/search')} />
           </View>
-          <Tap
-            style={styles.proButton}
-            accessibilityLabel={isPro ? 'Italian Kitchen Pro is active' : 'Upgrade to Italian Kitchen Pro'}
-            onPress={() => router.push('/paywall')}>
-            <Ionicons name={isPro ? 'checkmark-circle' : 'sparkles'} size={14} color="#1A120C" />
-            <Text style={styles.proButtonLabel}>{isPro ? 'Pro' : 'Upgrade'}</Text>
-          </Tap>
-          <IconButton name="search" label="Search recipes" onPress={() => router.push('/search')} />
+          <View style={styles.topRow}>
+            <Text style={styles.tagline}>authentic recipes. immersive kitchen.</Text>
+            <Tap
+              style={styles.proButton}
+              accessibilityLabel={isPro ? 'Italian Kitchen Pro is active' : 'Upgrade to Italian Kitchen Pro'}
+              onPress={() => router.push('/paywall')}>
+              <Ionicons name={isPro ? 'checkmark-circle' : 'sparkles'} size={14} color="#1A120C" />
+              <Text style={styles.proButtonLabel}>{isPro ? 'Pro' : 'Upgrade'}</Text>
+            </Tap>
+          </View>
         </View>
 
         <Chips options={categories} value={category} onChange={setCategory} />
@@ -131,9 +133,9 @@ const styles = StyleSheet.create({
   pad: { paddingHorizontal: gutter },
   section: { gap: 12 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  titleBlock: { flex: 1 },
-  // Slightly under largeTitle so the app name stays on one line on a 375pt-wide phone.
-  title: { ...type.largeTitle, fontSize: 28, lineHeight: 34 },
+  // Slightly under largeTitle so the app name stays on one line on a 360pt-wide phone.
+  title: { ...type.largeTitle, flex: 1, fontSize: 26, lineHeight: 32 },
+  tagline: { ...type.footnote, flex: 1 },
   titleAccent: { color: colors.terracotta },
   pick: { height: 220, borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden' },
   pickImage: { ...StyleSheet.absoluteFill },
