@@ -1,7 +1,7 @@
 // Self-check: Luca's cap clears the header and the ingredients clear the recipe card. Run: node scripts/check-kitchen-framing.mjs
 import assert from 'node:assert/strict';
 
-import { EYE, FOV, frameChef } from '../src/three/framing.ts';
+import { EYE, FOV, frameChef, frameGreeting } from '../src/three/framing.ts';
 
 for (const [width, height, top, bottom] of [
   [390, 796, 118, 560], // iPhone, welcome card
@@ -19,6 +19,23 @@ for (const [width, height, top, bottom] of [
   assert.ok(row(0.98, 1.24) <= bottom + 1, `${name}: ingredients are behind the card`);
   assert.ok((width * distance) / focal >= 1.15, `${name}: his gestures are cut off`);
   assert.ok((focal * 0.8) / distance > height * 0.2, `${name}: he looks miniature`);
+}
+// The welcome hologram in front of the counter: from his cap to the ring under his feet, above Start cooking.
+for (const [width, height, top, bottom] of [
+  [320, 508, 66, 386], // smallest phone
+  [390, 784, 70, 662], // iPhone
+  [844, 330, 10, 264], // phone on its side
+  [820, 1120, 70, 998], // tablet
+  [1440, 840, 70, 718], // computer
+]) {
+  const { distance, horizon } = frameGreeting(width, height, top, bottom);
+  const focal = height / 2 / Math.tan((FOV * Math.PI) / 360);
+  const row = (y, z = 0) => horizon + (focal * (EYE - y)) / (distance - z);
+  const name = `welcome ${width}x${height}`;
+  assert.ok(row(1.82) >= top, `${name}: cap is under the header`);
+  assert.ok(row(0, 0.52) <= bottom + 1, `${name}: the ring is behind Start cooking`);
+  assert.ok((width * distance) / focal >= 1.2, `${name}: his wave is cut off`);
+  assert.ok(row(0) - row(1.82) > (bottom - top) * 0.6, `${name}: he looks miniature`);
 }
 // Zooming in keeps his cap at the same row.
 const near = frameChef(390, 796, 118, 560, 0.75);

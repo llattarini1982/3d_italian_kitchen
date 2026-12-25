@@ -1,11 +1,14 @@
 import { useFrame } from '@react-three/fiber';
 import { Asset } from 'expo-asset';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Color, DoubleSide, ShaderMaterial, SRGBColorSpace, VideoTexture, type Mesh } from 'three';
+import { Color, DoubleSide, type Mesh, ShaderMaterial, SRGBColorSpace, Vector2, VideoTexture } from 'three';
 
-import { CHROMA_KEY, HOLOGRAM_LOOK, KITCHEN_CHEF, KITCHEN_FRAME, type HologramClip } from '@/hologram/config';
+import { CHROMA_KEY, HOLOGRAM_LOOK, KITCHEN_CHEF, KITCHEN_FRAME, KITCHEN_GREETER, type HologramClip } from '@/hologram/config';
 
 export const videoHologramInScene = true;
+
+/** Metres between his points of light. The welcome film has 200 from cap to feet; close by, finer ones keep his face clear. */
+const DOT = { whole: 0.00985, close: 0.007 };
 
 /** Seconds to melt from one clip into the next. */
 const FADE = 0.4;
@@ -24,6 +27,8 @@ const fragmentShader = /* glsl */ `
   uniform sampler2D uFrom;
   uniform float uFade;
   uniform float uPacked;
+  // Points of light across and down the frame, or 0 for none.
+  uniform vec2 uDots;
   uniform vec3 uKey;
   uniform vec3 uTint;
   uniform vec3 uRim;
@@ -41,15 +46,50 @@ const fragmentShader = /* glsl */ `
   }
 
   // Picture in the top half, mask in the bottom half. Kept a pixel apart so they never bleed together.
-  vec4 packedClip(sampler2D map) {
-    float y = clamp(vUv.y, 0.004, 0.996) * 0.5;
-    return vec4(texture2D(map, vec2(vUv.x, y + 0.5)).rgb, smoothstep(0.1, 0.9, texture2D(map, vec2(vUv.x, y)).g));
+  vec4 packedClip(sampler2D map, vec2 at) {
+    float y = clamp(at.y, 0.004, 0.996) * 0.5;
+    return vec4(texture2D(map, vec2(at.x, y + 0.5)).rgb, smoothstep(0.1, 0.9, texture2D(map, vec2(at.x, y)).g));
+  }
+
+  // How bright he is at a place, and whether he is there at all.
+  vec2 figure(vec2 at) {
+    vec4 to = packedClip(uMap, at);
+    vec4 from = packedClip(uFrom, at);
+    float there = mix(from.a, to.a, uFade);
+    vec3 body = mix(from.rgb * from.a, to.rgb * to.a, uFade) / max(there, 0.01);
+    return vec2(clamp((dot(body, vec3(0.299, 0.587, 0.114)) - 0.12) / 0.68, 0.0, 1.0), there);
+  }
+
+  // From the deep blue of his shadows to nearly white, as in the welcome film.
+  vec3 glow(float light) {
+    vec3 low = mix(vec3(0.0, 0.17, 0.34), vec3(0.1, 0.76, 0.98), min(1.0, light * 2.0));
+    return mix(low, vec3(0.92, 1.0, 1.0), max(0.0, light * 2.0 - 1.0));
   }
 
   void main() {
+    if (uDots.x > 0.5) {
+      vec2 grid = vUv * uDots;
+      vec2 cell = floor(grid);
+      vec2 soft = figure(vUv);
+      vec2 point = figure((cell + 0.5) / uDots);
+      soft.x = pow(soft.x, 0.62);
+      point.x = pow(point.x, 0.62);
+      if (soft.y + point.y < 0.02) discard;
+      float light = point.x - 0.2 * step(2.0, mod(cell.y + floor(uTime * 3.0), 3.0));
+      light = clamp(light + 0.18 * step(abs(cell.y - fract(-uTime / 5.0) * uDots.y * 1.3), 3.0), 0.0, 1.0);
+      // Points smaller than a few pixels would shimmer: they melt into an even glow.
+      float dots = mix(1.0 - smoothstep(0.28, 0.44, length(fract(grid) - 0.5)), 0.41, smoothstep(0.3, 0.6, fwidth(grid.y)));
+      dots *= step(0.4, point.y);
+      vec3 colour = glow(light);
+      // The kitchen is brighter than the dark room of the film, so he brings his own shade.
+      vec3 body = glow(soft.x) * 0.7;
+      gl_FragColor = vec4(mix(body, colour, dots), max(soft.y * 0.95, dots) * (0.97 + 0.03 * sin(uTime * 8.2)));
+      return;
+    }
+
     if (uPacked > 0.5) {
-      vec4 to = packedClip(uMap);
-      vec4 from = packedClip(uFrom);
+      vec4 to = packedClip(uMap, vUv);
+      vec4 from = packedClip(uFrom, vUv);
       float shown = mix(from.a, to.a, uFade);
       if (shown < 0.01) discard;
       // Weight by the masks: a hidden pixel has no colour to give.
@@ -131,7 +171,8 @@ export function VideoHologram({
   const [ready, setReady] = useState(false);
   const take = uriOf(clip.source);
   const rest = clip.rest === undefined ? null : uriOf(clip.rest);
-  const { packed = false, repeat = false } = clip;
+  const { packed = false, repeat = false, front = false } = clip;
+  const place = front ? KITCHEN_GREETER : KITCHEN_CHEF;
 
   const material = useMemo(
     () =>
@@ -146,6 +187,7 @@ export function VideoHologram({
           uFrom: { value: null },
           uFade: { value: 1 },
           uPacked: { value: 0 },
+          uDots: { value: new Vector2() },
           uKey: { value: new Color() },
           uTint: { value: new Color(HOLOGRAM_LOOK.color) },
           uRim: { value: new Color(HOLOGRAM_LOOK.rim) },
@@ -220,8 +262,8 @@ export function VideoHologram({
     [packed],
   );
 
-  const frame = KITCHEN_FRAME[packed ? 'packed' : 'full'];
-  const base = frame.top - KITCHEN_CHEF.drop - frame.height / 2;
+  const frame = KITCHEN_FRAME[front ? 'front' : packed ? 'packed' : 'full'];
+  const base = frame.top - (front ? 0 : KITCHEN_CHEF.drop) - frame.height / 2;
 
   useFrame(({ camera, clock }, delta) => {
     if (!mesh.current || !shown.current) return;
@@ -242,6 +284,9 @@ export function VideoHologram({
     uniforms.uFrom.value = (leaving.current ?? shown.current).texture;
     uniforms.uFade.value = fade.current;
     uniforms.uPacked.value = packed ? 1 : 0;
+    // His hologram is drawn like his welcome film. In his own colours he has no points.
+    const dot = front ? DOT.whole : packed && key.hologramTint > 0 ? DOT.close : Infinity;
+    uniforms.uDots.value.set(frame.width / dot, frame.height / dot);
     uniforms.uKey.value.set(key.color);
     uniforms.uSimilarity.value = key.similarity;
     uniforms.uSmoothness.value = key.smoothness;
@@ -250,13 +295,13 @@ export function VideoHologram({
     uniforms.uBlackKey.value = key.blackKey;
     uniforms.uTime.value = clock.getElapsedTime();
     // Turn around the vertical axis so the flat clip always faces the viewer.
-    mesh.current.rotation.y = Math.atan2(camera.position.x - KITCHEN_CHEF.x, camera.position.z - KITCHEN_CHEF.z);
+    mesh.current.rotation.y = Math.atan2(camera.position.x - place.x, camera.position.z - place.z);
   });
 
   if (!ready) return null;
   return (
-    // Drawn after the see-through things behind him (the wall sign), whatever the angle.
-    <mesh ref={mesh} position-y={base} material={material} renderOrder={2} visible={!hidden}>
+    // Drawn after the see-through things behind him (the wall sign, and the steam when he is in front), whatever the angle.
+    <mesh ref={mesh} position-y={base} material={material} renderOrder={front ? 4 : 2} visible={!hidden}>
       <planeGeometry args={[frame.width, frame.height]} />
     </mesh>
   );

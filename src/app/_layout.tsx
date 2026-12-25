@@ -12,7 +12,7 @@ import { Stack, useGlobalSearchParams, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { WelcomeIntro } from '@/components/WelcomeIntro';
@@ -33,8 +33,10 @@ export default function RootLayout() {
   // And so do the pages it opens to hear a recording.
   const { preview } = useGlobalSearchParams();
   const skipsIntro = path.startsWith('/webar') || path.startsWith('/studio') || preview === '1';
-  // On a computer the website looks like the phone app. WebAR has its own wide layout.
-  const framed = usePhoneFrame() && !path.startsWith('/webar');
+  // On the website the kitchen has this same welcome in front of its counter. Who enters there has been welcomed.
+  if (Platform.OS === 'web' && path === '/kitchen' && !introDone) setIntroDone(true);
+  // On a computer the website looks like the phone app. WebAR and the 3D Kitchen have their own wide layout.
+  const framed = usePhoneFrame() && !path.startsWith('/webar') && path !== '/kitchen';
   const [loaded] = useFonts({
     LibreBaskerville_400Regular,
     LibreBaskerville_700Bold,

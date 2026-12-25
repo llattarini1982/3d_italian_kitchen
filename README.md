@@ -142,7 +142,7 @@ Open `/studio` on the web version to add and publish recipes, and to record, pre
 
 ### 1. Luca's `.glb` avatar
 
-Luca's own 3D scan is already in place, as the "3D" tab of the 3D Kitchen. When a step has a Chef Studio recording it is also the "Hologram" tab, in blue: his lips form the sounds of the recording (`src/voice/mouth.ts`) and his hands follow its words (`src/voice/cues.ts`). While it has no recording to say, his filmed clip gives it his voice. To replace it:
+The 3D Kitchen shows Luca's own films: "Hologram" draws them in the points of light of his welcome, "Natural" in his own colours. The rigged model from his phone scan is off (`LUCA_AVATAR.model` is `null`), because the scan deforms him. A better model gets its own "3D" tab: his lips form the sounds of a Chef Studio recording (`src/voice/mouth.ts`) and his hands follow its words (`src/voice/cues.ts`). To add one:
 
 1. Export a rigged, animated model as a single binary glTF file and save it as `assets/models/chef/luca-speaking.glb`. Stand it upright, feet at the origin, about 1.8 m tall. Keep it small (aim under 10 MB) because it ships inside the app.
 2. In `src/hologram/config.ts`, change `LUCA_AVATAR`:
@@ -184,7 +184,7 @@ The app keeps the model's own colours. A model without textures gets the blue ho
    A step with no clip uses the recipe's `default`, then the placeholder clip.
 4. Tune the key in `CHROMA_KEY` (or per clip with `key`): `color` is your screen's green, raise `similarity` if green remains, raise `smoothness` for softer edges, raise `spill` if Luca has a green fringe, and set `hologramTint` to 0 to keep natural colours.
 
-On web the 3D Kitchen shows Luca with real cut-out masks from `assets/hologram-kitchen/` (his black cap stays solid). Rebuild them with `python scripts/make-kitchen-clips.py` after changing a clip, and list new ones in `PACKED` in the config. The wall sign is drawn by `python scripts/make-sign.py`. `node scripts/check-kitchen-framing.mjs` checks that the camera keeps him clear of the header and the recipe card.
+On web the 3D Kitchen shows Luca with real cut-out masks from `assets/hologram-kitchen/` (his black cap stays solid). Rebuild them with `python scripts/make-kitchen-clips.py` after changing a clip, and list new ones in `PACKED` in the config. His welcome in front of the counter is `greeting.mp4` and `greeting-idle.mp4` there: the hologram page's packed welcome and idle clips, drawn as points of light by the shader. The wall sign is drawn by `python scripts/make-sign.py`. `node scripts/check-kitchen-framing.mjs` checks that the camera keeps him clear of the header and the recipe card.
 
 On web the green is removed inside the 3D scene by a WebGL shader. On iOS and Android, expo-gl cannot read video frames, so the clip plays as a tinted overlay and the green stays visible. For a keyed result on phones today, export the clips with the background already removed.
 

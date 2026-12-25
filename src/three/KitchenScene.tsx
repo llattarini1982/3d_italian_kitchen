@@ -3,9 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { PMREMGenerator, type PerspectiveCamera } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
-import { HOLOGRAM_LOOK, KITCHEN_CHEF, LUCA_AVATAR, type ChefPose, type HologramClip } from '@/hologram/config';
+import { HOLOGRAM_LOOK, KITCHEN_CHEF, KITCHEN_GREETER, LUCA_AVATAR, type ChefPose, type HologramClip } from '@/hologram/config';
 
-import { EYE, frameChef } from './framing';
+import { EYE, frameChef, frameGreeting } from './framing';
 import { KitchenSet } from './KitchenSet';
 import { LucaAvatar } from './LucaAvatar';
 import { ProjectionBase } from './ProjectionBase';
@@ -23,11 +23,13 @@ export const ORBIT_LIMITS = {
 /** Across the counter from Luca, at a guest's eye level. */
 export const DEFAULT_ORBIT: Orbit = { azimuth: 0, height: EYE, distance: 1 };
 
-/** Free part of the screen in pixels, between the header and the card. */
-export type SafeFrame = { top: number; bottom: number };
+/** Free part of the screen in pixels, between the header and the card. `centre` is the middle of it, left to right. */
+export type SafeFrame = { top: number; bottom: number; centre: number };
 
 /** The camera turns around a point just in front of Luca, so he stays in the picture. */
 const PIVOT_Z = -1.25;
+/** The room's light while his hologram welcomes you, so that he shines. */
+const HOUSE_LIGHTS_DOWN = 0.62;
 
 export function clampOrbit(orbit: Orbit) {
   for (const key of ['azimuth', 'height', 'distance'] as const) {
@@ -36,25 +38,32 @@ export function clampOrbit(orbit: Orbit) {
   }
 }
 
-function CameraRig({ orbitRef, frameRef }: { orbitRef: RefObject<Orbit>; frameRef: RefObject<SafeFrame | null> }) {
-  const current = useRef({ ...DEFAULT_ORBIT, reach: 0, horizon: 0 });
+function CameraRig({ orbitRef, frameRef, greeting }: { orbitRef: RefObject<Orbit>; frameRef: RefObject<SafeFrame | null>; greeting: boolean }) {
+  const current = useRef({ ...DEFAULT_ORBIT, reach: 0, horizon: 0, centre: 0, pivot: 0, light: 1 });
 
-  useFrame(({ camera, size }, delta) => {
+  useFrame(({ camera, size, gl }, delta) => {
     const orbit = orbitRef.current;
-    const safe = frameRef.current ?? { top: size.height * 0.15, bottom: size.height * 0.68 };
-    const fit = frameChef(size.width, size.height, safe.top, safe.bottom, orbit.distance);
+    const safe = frameRef.current ?? { top: size.height * 0.15, bottom: size.height * 0.68, centre: size.width / 2 };
+    const room = 2 * Math.min(safe.centre, size.width - safe.centre);
+    const fit = (greeting ? frameGreeting : frameChef)(room, size.height, safe.top, safe.bottom, orbit.distance);
     const c = current.current;
     const ease = c.reach ? 1 - Math.exp(-delta * 6) : 1; // Start in place: no swoop when the screen opens.
     c.azimuth += (orbit.azimuth - c.azimuth) * ease;
     c.height += (orbit.height - c.height) * ease;
-    c.reach += (fit.distance - c.reach) * ease;
+    // From the point it turns around: his hologram itself, or just in front of him behind the counter.
+    const pivot = greeting ? KITCHEN_GREETER.z : PIVOT_Z;
+    c.reach += (fit.distance + (greeting ? 0 : KITCHEN_CHEF.z - PIVOT_Z) - c.reach) * ease;
+    c.pivot += (pivot - c.pivot) * ease;
     c.horizon += (fit.horizon - c.horizon) * ease;
+    c.centre += (safe.centre - c.centre) * ease;
+    c.light += ((greeting ? HOUSE_LIGHTS_DOWN : 1) - c.light) * ease;
+    gl.toneMappingExposure = c.light;
     // Keep the camera inside the side walls at the widest zoom.
     const lateral = Math.sin(c.azimuth);
-    const distance = Math.min(c.reach + KITCHEN_CHEF.z - PIVOT_Z, 3.72 / Math.max(0.01, Math.abs(lateral)));
-    camera.position.set(lateral * distance, c.height, PIVOT_Z + Math.cos(c.azimuth) * distance);
-    camera.lookAt(0, EYE, PIVOT_Z);
-    (camera as PerspectiveCamera).setViewOffset(size.width, size.height, 0, size.height / 2 - c.horizon, size.width, size.height);
+    const distance = Math.min(c.reach, 3.72 / Math.max(0.01, Math.abs(lateral)));
+    camera.position.set(lateral * distance, c.height, c.pivot + Math.cos(c.azimuth) * distance);
+    camera.lookAt(0, EYE, c.pivot);
+    (camera as PerspectiveCamera).setViewOffset(size.width, size.height, size.width / 2 - c.centre, size.height / 2 - c.horizon, size.width, size.height);
   });
 
   return null;
@@ -132,31 +141,37 @@ function ChefHologram({
   const [loaded, setLoaded] = useState(false);
   const onReady = useCallback(() => setLoaded(true), []);
   const [filmedVoice, setFilmedVoice] = useState(false);
+  const front = !!clip.front;
+  const place = front ? KITCHEN_GREETER : KITCHEN_CHEF;
   return (
-    <group position={[KITCHEN_CHEF.x, 0, KITCHEN_CHEF.z]}>
-      {hologram === 'video' ? (
+    <group position={[place.x, 0, place.z]}>
+      {front || hologram === 'video' ? (
         <>
-          <ProjectionBase radius={0.46} />
+          <ProjectionBase key={String(front)} radius={front ? 0.52 : 0.46} />
           <pointLight position={[0, 1.25, 0.22]} intensity={0.35} color={HOLOGRAM_LOOK.color} distance={3.2} />
         </>
       ) : null}
       {avatar ? (
-        <LucaAvatar
-          words={words}
-          pose={pose}
-          speaking={speaking || filmedVoice}
-          hologram={hologram === 'video'}
-          onReady={onReady}
-          fallback={videoHologramInScene ? null : undefined}
-        />
+        // Loads unseen during the welcome, so he is at the counter when the cooking starts.
+        <group visible={!front}>
+          <LucaAvatar
+            words={words}
+            pose={pose}
+            speaking={speaking || filmedVoice}
+            hologram={hologram === 'video'}
+            onReady={onReady}
+            fallback={videoHologramInScene ? null : undefined}
+          />
+        </group>
       ) : null}
       <VideoHologram
+        key={front ? 'front' : 'counter'}
         clip={clip}
         replayKey={replayKey}
         onUnavailable={onVideoUnavailable}
         onScreenRect={onChefScreenRect}
         silent={silent}
-        hidden={avatar && loaded}
+        hidden={avatar && loaded && !front}
         onVoice={setFilmedVoice}
       />
     </group>
@@ -225,7 +240,7 @@ export function KitchenScene({
         shadow-bias={-0.00035}
       />
       <directionalLight position={[2, 2.6, -3]} intensity={0.42} color="#d8e9f2" />
-      <CameraRig orbitRef={orbitRef} frameRef={frameRef} />
+      <CameraRig orbitRef={orbitRef} frameRef={frameRef} greeting={!!clip.front} />
       <KitchenSet recipeId={recipeId} environment={environment} />
       <ChefHologram
         hologram={hologram}

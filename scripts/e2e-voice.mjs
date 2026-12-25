@@ -457,8 +457,7 @@ const TESTS = {
     await sleep(800);
     await shot(visitor, 'own-recipe-page');
     await visitor.goto(`${WEB}/kitchen?recipeId=${id}`);
-    await start();
-    await until(() => visitor.getByText('Benvenuti in cucina.').count(), 'the 3D Kitchen opens');
+    await until(() => visitor.getByText('Hear Luca').count(), 'the 3D Kitchen opens');
     await button(visitor, 'Start cooking with Chef Luca').click();
     await until(() => visitor.getByText(/Let it rise|Make the dough/).count(), 'and shows its steps');
     await sleep(1500);
@@ -585,14 +584,13 @@ const PLAYBACK = {
     const page = await open({ signedIn: false });
     await page.goto(`${WEB}/kitchen?recipeId=${RECIPE}&step=2`);
     await sleep(2500);
-    const skip = page.getByText('Skip intro');
-    if (await skip.count()) await skip.click();
-    await sleep(1500);
+    ok(!(await page.getByText('Skip intro').count()), 'one welcome: no app intro in front of the kitchen');
     await button(page, 'Replay Chef Luca').click();
-    await until(async () => (await starts(page)).at(-1) === 7.5, 'Hear Luca plays his recorded welcome');
-    ok(!(await page.evaluate(() => heard.video() + heard.speech)), 'without the sound of the film');
+    await until(() => page.evaluate(() => heard.video() === 1), 'Hear Luca plays the welcome hologram in its own voice');
+    ok(!(await starts(page)).length, 'without a recording on top');
     await button(page, 'Start cooking with Chef Luca').click();
-    await until(async () => (await starts(page)).at(-1) !== 7.5, 'the step on screen plays');
+    await until(async () => (await starts(page)).length > 0, 'the step on screen plays');
+    ok(!(await page.evaluate(() => heard.video() + heard.speech)), 'without the sound of a film');
     const first = (await starts(page)).at(-1);
     await button(page, 'Next recipe step').click();
     await until(async () => (await starts(page)).at(-1) > first, 'the next step plays the next recording');
@@ -604,30 +602,27 @@ const PLAYBACK = {
     ok(!(await page.evaluate(() => heard.now())), 'leaving the kitchen stops him');
     ok(!(await page.evaluate(() => heard.twice.length)), `never two voices in the kitchen ${await page.evaluate(() => JSON.stringify(heard.twice.slice(0, 3)))}`);
   },
-  async avatar() {
+  async hologram() {
     const page = await open({ signedIn: false });
     const complaints = [];
-    page.on('console', (message) => /avatar failed|GLTFLoader|WebGL.*error/i.test(message.text()) && complaints.push(message.text()));
+    const models = [];
+    page.on('console', (message) => /WebGL.*error|shader/i.test(message.text()) && complaints.push(message.text()));
+    page.on('request', (request) => /\.glb/.test(request.url()) && models.push(request.url()));
     await page.route('**/api/voice**', (route) => route.abort());
-    const model = page.waitForResponse((response) => /luca-speaking\.[0-9a-f]+\.glb/.test(response.url()));
-    await page.goto(`${WEB}/kitchen?recipeId=${RECIPE}&step=2&mode=3d`);
-    ok((await model).ok(), 'the 3D tab loads his avatar');
-    const skip = page.getByText('Skip intro');
-    if (await skip.count()) await skip.click();
+    await page.goto(`${WEB}/kitchen?recipeId=${RECIPE}&step=2`);
     await button(page, 'Replay Chef Luca').click();
-    await until(() => page.evaluate(() => heard.video() === 1), 'the avatar speaks with his filmed voice');
+    await until(() => page.evaluate(() => heard.video() === 1), 'his hologram welcomes in his own voice');
     await sleep(1500);
-    await shot(page, 'avatar-welcome');
+    await shot(page, 'hologram-welcome');
     await button(page, 'Start cooking with Chef Luca').click();
     await sleep(2500);
-    await shot(page, 'avatar-step2');
-    await button(page, 'Next recipe step').click();
-    await sleep(2500);
-    await shot(page, 'avatar-step3');
+    await shot(page, 'hologram-step2');
+    ok(!(await page.getByRole('tab', { name: '3D', exact: true }).count()), 'there is no 3D tab');
     await page.getByRole('tab', { name: 'Natural' }).click();
     await sleep(1200);
-    await shot(page, 'avatar-natural');
-    ok(!complaints.length, `no loading errors ${complaints.slice(0, 2)}`);
+    await shot(page, 'natural-step2');
+    ok(!models.length, 'his 3D scan is not downloaded');
+    ok(!complaints.length, `no drawing errors ${complaints.slice(0, 2)}`);
   },
   async steps() {
     const title = 'Toast the pepper';
@@ -681,7 +676,6 @@ const PLAYBACK = {
     await visitor.getByText(title).first().scrollIntoViewIfNeeded();
     await shot(visitor, 'step-recipe');
     await visitor.goto(`${WEB}/kitchen?recipeId=${RECIPE}&step=4`);
-    await visitor.getByText('Skip intro').click();
     await button(visitor, 'Start cooking with Chef Luca').click();
     await visitor.getByText(title).locator('visible=true').first().waitFor();
     await until(async () => (await starts(visitor)).at(-1) === 5.7, 'and he says it in the 3D Kitchen');
@@ -787,6 +781,8 @@ const PLAYBACK = {
     await button(before, 'Hear the introduction again').click();
     await until(async () => (await film(before)) === 1, 'recipe page, nothing recorded: the film speaks');
     ok(!(await starts(before)).length, 'and nobody else');
+    ok(await before.getByRole('button', { name: 'Step-by-Step' }).isDisabled(), 'Step-by-Step is switched off');
+    await shot(before, 'recipe-buttons');
 
     // Recorded but not published: only the studio's preview has it.
     const id = await put('recipe-page', 5.3, { type: 'welcome', publish: false });

@@ -2,19 +2,18 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { HologramVideo } from '@/components/HologramVideo';
 import { StepTimer } from '@/components/StepTimer';
 import { Segmented, Tap } from '@/components/ui';
 import { useRecipe } from '@/data/recipes';
-import { getHologramClip, getKitchenClip, getNaturalClip, KITCHEN_HERO, LUCA_AVATAR } from '@/hologram/config';
+import { getHologramClip, getKitchenClip, getNaturalClip, GREETING_CLIP, KITCHEN_HERO, LUCA_AVATAR } from '@/hologram/config';
 import { API_URL } from '@/runtime/environment';
 import { usePro } from '@/state/ProContext';
 import { isComingSoon, isRecipeLocked } from '@/state/proAccess';
 import { colors, fonts } from '@/theme/colors';
-import { PHONE_WIDTH, usePhoneFrame } from '@/theme/frame';
 import { KitchenCanvas } from '@/three/KitchenCanvas';
 import { clampOrbit, DEFAULT_ORBIT, ORBIT_LIMITS, type SafeFrame } from '@/three/KitchenScene';
 import { videoHologramInScene, type ChefScreenRect } from '@/three/VideoHologram';
@@ -32,6 +31,9 @@ const MODES: { id: KitchenMode; label: string }[] = [
 ];
 /** On phones the clip lies over the scene. With the 3D avatar only its sound is wanted. */
 const VOICE_ONLY: ChefScreenRect = { left: 0, top: 0, width: 1, height: 1, visibleHeight: 0 };
+
+/** Space around the header and the card, and between them. */
+const EDGE = { side: 14, bottom: 12 };
 
 export default function KitchenScreen() {
   const params = useLocalSearchParams<{ recipeId?: string; step?: string; mode?: string; preview?: string }>();
@@ -51,43 +53,60 @@ export default function KitchenScreen() {
   const orbitRef = useRef({ ...DEFAULT_ORBIT });
   // The camera fits Luca and the worktop between the header and the card, whatever their size.
   const frameRef = useRef<SafeFrame | null>(null);
-  const edges = useRef<{ top?: number; bottom?: number }>({});
-  const measure = (edge: Partial<SafeFrame>) => {
-    const { top, bottom } = Object.assign(edges.current, edge);
-    if (top !== undefined && bottom !== undefined) frameRef.current = { top, bottom };
-  };
   const [infoOpen, setInfoOpen] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(!(params.preview && params.step));
   const [replayKey, setReplayKey] = useState(0);
   const [chosen, setMode] = useState<KitchenMode | undefined>(MODES.find((item) => item.id === params.mode)?.id);
   const [chefRect, setChefRect] = useState<ChefScreenRect | null>(null);
-  const window = useWindowDimensions();
-  const width = usePhoneFrame() ? PHONE_WIDTH : window.width;
-  const isWide = width >= 900;
+  // His hologram welcomes visitors in front of the counter. Chef Studio's preview plays the recorded welcome behind it.
+  const greeting = welcomeOpen && !!GREETING_CLIP && !params.preview;
+  const { width, height } = useWindowDimensions();
   const isCompact = width < 480;
+  /** The smallest phones have no room for these two buttons: dragging and pinching do the same. */
+  const isTiny = width < 360;
+  /** A phone on its side: every row counts. */
+  const isShort = height < 520;
+  // On computers, and phones on their side, the card stands beside Luca instead of under him.
+  const beside = !greeting && (width >= 900 || (isShort && width > height));
+  const cardWidth = Math.min(410, Math.round(width * 0.44));
+  const sizes = useRef({ top: 0, card: 0, width: 0, height: 0 });
+  const measure = useCallback(
+    (part: Partial<typeof sizes.current>) => {
+      const now = Object.assign(sizes.current, part);
+      if (!now.top || !now.card || !now.height) return;
+      frameRef.current = {
+        // On its side the title is gone, and he stands between the two round buttons.
+        top: greeting && isShort ? 10 : now.top,
+        bottom: now.height - EDGE.bottom - (beside ? 0 : now.card + 8),
+        centre: (now.width - (beside ? cardWidth + EDGE.side : 0)) / 2,
+      };
+    },
+    [beside, cardWidth, greeting, isShort],
+  );
+  useEffect(() => measure({}), [measure]);
 
   const step = recipe.steps[stepIndex] ?? recipe.steps[0];
   // Steps added in Chef Studio have no film: Luca waits at the counter while he talks.
   const filmed = filmedStep(recipe, stepIndex);
-  const pose = welcomeOpen ? 'idle' : stepIndex % 2 === 0 ? 'stir' : 'pasta';
+  const pose = welcomeOpen && !greeting ? 'idle' : stepIndex % 2 === 0 ? 'stir' : 'pasta';
   // Luca's studio recording wins over the sound of his filmed clip. Nobody speaks while we find out which it is.
   const recordings = useRecordings(recipe.id, studio.preview);
   const focused = useIsFocused();
   const language = useSyncExternalStore(onLanguage, getLanguage, getLanguage);
   const narration = useNarration({
     recordings,
-    scenes: welcomeOpen ? ['welcome'] : scenesOfStep(recipe, stepIndex),
-    next: welcomeOpen ? scenesOfStep(recipe, stepIndex)[0] : scenesOfStep(recipe, stepIndex + 1)[0],
-    on: focused && !studio.loading,
+    // During the hologram's welcome, which has its own voice, the first step gets ready.
+    scenes: welcomeOpen && !greeting ? ['welcome'] : scenesOfStep(recipe, stepIndex),
+    next: welcomeOpen && !greeting ? scenesOfStep(recipe, stepIndex)[0] : scenesOfStep(recipe, stepIndex + 1)[0],
+    on: focused && !studio.loading && !greeting,
     take: replayKey,
   });
   const recorded = narration.takes > 0 && !narration.failed;
-  const silent = studio.loading || recordings.loading || recorded;
+  const silent = greeting ? !focused : studio.loading || recordings.loading || recorded;
 
-  // His films were shot with other words. With a recording the hologram is his 3D avatar, whose lips and hands follow it.
-  const mode = chosen ?? (recorded && LUCA_AVATAR.model ? 'video' : 'avatar');
-  const avatar = !!LUCA_AVATAR.model && (mode === '3d' || (mode === 'video' && recorded));
-  const clip = getKitchenClip(recipe.id, welcomeOpen ? 0 : filmed, mode !== 'video');
+  const mode = chosen ?? 'video';
+  const avatar = !!LUCA_AVATAR.model && mode === '3d';
+  const clip = (greeting && GREETING_CLIP) || getKitchenClip(recipe.id, welcomeOpen ? 0 : filmed, mode !== 'video');
   // The overlay cannot read the kitchen's packed clips.
   const overlayClip = clip.packed ? (mode === 'video' ? getHologramClip : getNaturalClip)(recipe.id, filmed) : clip;
   const [keyingFailed, setKeyingFailed] = useState(false);
@@ -102,6 +121,30 @@ export default function KitchenScreen() {
     Object.assign(orbitRef.current, DEFAULT_ORBIT);
   };
 
+  const hearButton = (
+    <Tap
+      key="hear"
+      style={[styles.replayButton, greeting && styles.greetingReplay, greeting && !isShort && styles.stacked]}
+      onPress={hearAgain}
+      accessibilityLabel="Replay Chef Luca's welcome with sound">
+      <Ionicons name="volume-high-outline" size={19} color={colors.white} />
+      <Text style={styles.replayLabel}>Hear Luca</Text>
+    </Tap>
+  );
+  const startButton = (
+    <Tap
+      key="start"
+      style={[styles.startButton, greeting && !isShort && styles.stacked]}
+      onPress={() => {
+        unlockVoice();
+        setWelcomeOpen(false);
+      }}
+      accessibilityLabel="Start cooking with Chef Luca">
+      <Text style={styles.startLabel}>Start cooking</Text>
+      <Ionicons name="arrow-forward" size={19} color={colors.ink} />
+    </Tap>
+  );
+
   return (
     <View style={styles.screen}>
       <Image source={KITCHEN_HERO} style={StyleSheet.absoluteFill} contentFit="cover" />
@@ -115,7 +158,7 @@ export default function KitchenScreen() {
         onChefScreenRect={videoHologramInScene ? undefined : setChefRect}
         recipeId={recipe.id}
         avatar={avatar}
-        words={narration.script ?? (welcomeOpen ? '' : step.instruction)}
+        words={narration.script ?? (welcomeOpen && !greeting ? '' : step.instruction)}
         pose={pose}
         silent={silent}
         speaking={narration.speaking}
@@ -124,20 +167,27 @@ export default function KitchenScreen() {
         <HologramVideo key={`${mode}-${replayKey}-${overlayClip.source}-${silent}`} clip={overlayClip} rect={videoHologramInScene ? null : avatar ? VOICE_ONLY : chefRect} silent={silent} />
       ) : null}
 
-      <SafeAreaView style={styles.overlay} edges={['top']} pointerEvents="box-none">
+      <SafeAreaView
+        style={[styles.overlay, beside && styles.overlayBeside]}
+        edges={['top']}
+        pointerEvents="box-none"
+        onLayout={({ nativeEvent: { layout } }) => measure({ width: layout.width, height: layout.height })}>
         <View
-          style={styles.topSection}
-          onLayout={({ nativeEvent: { layout } }: LayoutChangeEvent) => measure({ top: layout.y + layout.height + 10 })}>
-          <View style={styles.header}>
+          style={[styles.topSection, beside && styles.topSectionBeside]}
+          pointerEvents="box-none"
+          onLayout={({ nativeEvent: { layout } }) => measure({ top: layout.y + layout.height + 10 })}>
+          <View style={styles.header} pointerEvents="box-none">
             <Tap style={styles.round} onPress={() => router.back()} accessibilityLabel="Go back">
               <Ionicons name="chevron-back" size={20} color={colors.white} />
             </Tap>
+            {isShort ? null : (
             <View style={styles.headerCopy}>
-              <Text style={[styles.headerTitle, isCompact && styles.headerTitleCompact]} numberOfLines={1} adjustsFontSizeToFit>
+              <Text style={[styles.headerTitle, isCompact && styles.headerTitleCompact, isTiny && styles.headerTitleSmall]} numberOfLines={1} adjustsFontSizeToFit>
                 {isCompact ? 'Italian Kitchen 3D' : '3D AI Italian Kitchen'}
               </Text>
               <Text style={styles.headerSub}>{isCompact ? 'Benvenuti • Chef Luca is here' : 'Benvenuti • Chef Luca is here to guide you'}</Text>
             </View>
+            )}
             <Tap
               style={styles.round}
               onPress={() => setInfoOpen((open) => !open)}
@@ -147,6 +197,7 @@ export default function KitchenScreen() {
             </Tap>
           </View>
 
+          {greeting ? null : (
           <View style={styles.modeRow}>
             <View style={styles.modes}>
               <Segmented
@@ -156,6 +207,8 @@ export default function KitchenScreen() {
                 onChange={(label) => setMode(MODES.find((item) => item.label === label)!.id)}
               />
             </View>
+            {isTiny ? null : (
+            <>
             <Tap
               style={styles.control}
               accessibilityLabel="Rotate the kitchen"
@@ -177,17 +230,20 @@ export default function KitchenScreen() {
               }}>
               <Ionicons name="search-outline" size={19} color={colors.white} />
             </Tap>
+            </>
+            )}
             <Tap style={styles.control} onPress={resetView} accessibilityLabel="Reset kitchen view">
               <Ionicons name="scan-outline" size={19} color={colors.white} />
             </Tap>
           </View>
+          )}
         </View>
 
         <View
-          style={[styles.bottomSection, isWide && styles.bottomSectionWide]}
+          style={[styles.bottomSection, greeting && !isShort && styles.bottomSectionGreeting, beside && [styles.bottomSectionBeside, { width: cardWidth }]]}
           // The information card covers the kitchen for a moment: the camera does not move for it.
-          onLayout={({ nativeEvent: { layout } }: LayoutChangeEvent) => {
-            if (!infoOpen) measure({ bottom: layout.y - 8 });
+          onLayout={({ nativeEvent: { layout } }) => {
+            if (!infoOpen) measure({ card: layout.height });
           }}>
           {infoOpen ? (
             <View style={styles.infoCard}>
@@ -216,9 +272,12 @@ export default function KitchenScreen() {
                 />
               ) : null}
             </View>
-          ) : null}
-
-          {welcomeOpen ? (
+          ) : greeting ? (
+            <View style={[styles.greetingActions, isShort && styles.greetingActionsShort]}>
+              {startButton}
+              {hearButton}
+            </View>
+          ) : welcomeOpen ? (
             <View style={styles.welcomeCard}>
               <View style={styles.liveRow}>
                 <View style={styles.liveDot} />
@@ -227,17 +286,8 @@ export default function KitchenScreen() {
               <Text style={styles.welcomeTitle}>Benvenuti in cucina.</Text>
               <Text style={styles.welcomeCopy}>I’m Luca. Let’s cook something beautiful together, one simple step at a time.</Text>
               <View style={styles.welcomeActions}>
-                <Tap
-                  style={styles.replayButton}
-                  onPress={hearAgain}
-                  accessibilityLabel="Replay Chef Luca's welcome with sound">
-                  <Ionicons name="volume-high-outline" size={19} color={colors.white} />
-                  <Text style={styles.replayLabel}>Hear Luca</Text>
-                </Tap>
-                <Tap style={styles.startButton} onPress={() => { unlockVoice(); setWelcomeOpen(false); }} accessibilityLabel="Start cooking with Chef Luca">
-                  <Text style={styles.startLabel}>Start cooking</Text>
-                  <Ionicons name="arrow-forward" size={19} color={colors.ink} />
-                </Tap>
+                {hearButton}
+                {startButton}
               </View>
             </View>
           ) : (
@@ -256,7 +306,7 @@ export default function KitchenScreen() {
                   <Ionicons name="person-outline" size={18} color={colors.hologramDeep} />
                 </Tap>
               </View>
-              <ScrollView style={styles.stepScroll}>
+              <ScrollView style={[styles.stepScroll, height < 700 && !beside && styles.stepScrollSmall]}>
                 <Text style={styles.stepCopy}>{step.instruction.trim()}</Text>
               </ScrollView>
               <StepTimer recipeId={recipe.id} stepIndex={stepIndex} step={step} />
@@ -285,9 +335,11 @@ export default function KitchenScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.kitchen },
-  overlay: { ...StyleSheet.absoluteFill, justifyContent: 'space-between', paddingHorizontal: 14, paddingBottom: 12 },
+  overlay: { ...StyleSheet.absoluteFill, justifyContent: 'space-between', paddingHorizontal: EDGE.side, paddingBottom: EDGE.bottom },
+  overlayBeside: { flexDirection: 'row', gap: EDGE.side },
   // Space under the edge for screens without a notch, where the safe area adds none.
   topSection: { paddingTop: 10, width: '100%', maxWidth: 780, alignSelf: 'center' },
+  topSectionBeside: { flex: 1, maxWidth: 'auto', alignSelf: 'flex-start' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   round: {
     width: 44,
@@ -311,6 +363,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: { color: colors.white, fontFamily: fonts.serif, fontSize: 22 },
   headerTitleCompact: { fontSize: 18 },
+  headerTitleSmall: { fontSize: 15 },
   headerSub: { color: '#f0e2d2', fontFamily: fonts.sans, fontSize: 13 },
   // Mode and view controls share one row, so nothing sits over Luca or his hands.
   modeRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', width: '100%', maxWidth: 420, gap: 8, marginTop: 8 },
@@ -326,8 +379,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  bottomSection: { width: '100%', gap: 8 },
-  bottomSectionWide: { width: 410, alignSelf: 'center', marginBottom: 10 },
+  bottomSection: { width: '100%', maxWidth: 560, alignSelf: 'center' },
+  bottomSectionGreeting: { maxWidth: 420 },
+  bottomSectionBeside: { alignSelf: 'flex-end', maxHeight: '100%', paddingTop: 10 },
+  // Under his feet: the way in first, as in his welcome film.
+  greetingActions: { gap: 10 },
+  greetingActionsShort: { flexDirection: 'row' },
+  stacked: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
+  greetingReplay: { backgroundColor: 'rgba(23, 27, 25, 0.8)' },
   welcomeCard: {
     backgroundColor: 'rgba(23, 27, 25, 0.91)',
     borderRadius: 20,
@@ -373,14 +432,15 @@ const styles = StyleSheet.create({
   infoCopy: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 20, color: colors.muted },
   infoAction: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36 },
   infoLink: { fontFamily: fonts.sansSemi, fontSize: 16, color: colors.terracotta },
-  stepCard: { backgroundColor: '#fffdf9', borderRadius: 20, borderCurve: 'continuous', padding: 16 },
+  stepCard: { backgroundColor: '#fffdf9', borderRadius: 20, borderCurve: 'continuous', padding: 16, flexShrink: 1 },
   stepHeading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   stepHeadingCopy: { flex: 1 },
   chefButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#dff4fa', alignItems: 'center', justifyContent: 'center' },
   stepCount: { fontFamily: fonts.sans, fontSize: 13, color: colors.muted },
   stepTitle: { fontFamily: fonts.serif, color: colors.terracotta, fontSize: 22, marginTop: 2 },
   // Long instructions scroll instead of pushing the card up over the worktop.
-  stepScroll: { maxHeight: 92, flexGrow: 0, marginTop: 5 },
+  stepScroll: { maxHeight: 92, flexGrow: 0, flexShrink: 1, marginTop: 5 },
+  stepScrollSmall: { maxHeight: 48 },
   stepCopy: { fontFamily: fonts.sans, color: colors.ink, fontSize: 16, lineHeight: 22 },
   stepActions: { marginTop: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 },
   stepNav: { fontFamily: fonts.sansSemi, fontSize: 17, color: colors.terracotta },

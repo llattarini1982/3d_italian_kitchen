@@ -71,15 +71,17 @@ export function TintedButton({
   onPress,
   icon,
   stacked,
+  disabled,
 }: {
   label: string;
   onPress: () => void;
   icon?: keyof typeof Ionicons.glyphMap;
   /** Icon above the label, so three fit side by side on a phone. */
   stacked?: boolean;
+  disabled?: boolean;
 }) {
   return (
-    <Tap onPress={onPress} style={[styles.tinted, stacked && styles.tintedStacked]}>
+    <Tap onPress={onPress} disabled={disabled} style={[styles.tinted, stacked && styles.tintedStacked, disabled && styles.disabled]}>
       {icon ? <Ionicons name={icon} size={18} color={colors.terracotta} /> : null}
       <Text style={styles.tintedLabel} maxFontSizeMultiplier={1.4} numberOfLines={1}>
         {label}
