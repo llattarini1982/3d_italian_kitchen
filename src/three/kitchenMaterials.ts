@@ -223,7 +223,6 @@ export function createKitchenMaterials(textures: KitchenTextures, environment?: 
     steel: new MeshStandardMaterial({ color: '#c9c4bb', roughness: 0.22, metalness: 1 }),
     blackGlass: new MeshPhysicalMaterial({ color: '#111718', roughness: 0.12, metalness: 0.38, clearcoat: 0.7, clearcoatRoughness: 0.13 }),
     clearGlass: new MeshPhysicalMaterial({ color: '#e7f0eb', roughness: 0.08, metalness: 0.02, transparent: true, opacity: 0.3, side: DoubleSide, depthWrite: false }),
-    oil: new MeshPhysicalMaterial({ color: '#b59a36', roughness: 0.16, metalness: 0.05, transparent: true, opacity: 0.82, clearcoat: 0.6 }),
     water: new MeshPhysicalMaterial({ color: '#8fa9aa', roughness: 0.13, metalness: 0.18, transparent: true, opacity: 0.72, clearcoat: 0.8 }),
     brick: new MeshStandardMaterial({ map: textures.brick, bumpMap: textures.brickHeight, bumpScale: 1.6, roughness: 0.93 }),
     floor: standard(textures.floor, 0.84, 0.028),

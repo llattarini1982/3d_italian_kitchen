@@ -1,7 +1,7 @@
 // Self-check: Luca's cap clears the header and the ingredients clear the recipe card. Run: node scripts/check-kitchen-framing.mjs
 import assert from 'node:assert/strict';
 
-import { EYE, FOV, frameChef, frameGreeting } from '../src/three/framing.ts';
+import { EYE, FOV, frameChef, frameGreeting, greeterX } from '../src/three/framing.ts';
 
 for (const [width, height, top, bottom] of [
   [390, 796, 118, 560], // iPhone, welcome card
@@ -34,7 +34,9 @@ for (const [width, height, top, bottom] of [
   const name = `welcome ${width}x${height}`;
   assert.ok(row(1.82) >= top, `${name}: cap is under the header`);
   assert.ok(row(0, 0.52) <= bottom + 1, `${name}: the ring is behind Start cooking`);
-  assert.ok((width * distance) / focal >= 1.2, `${name}: his wave is cut off`);
+  const x = greeterX(width, height);
+  assert.ok(x <= -0.3, `${name}: he is not at the left`);
+  assert.ok((width * distance) / focal / 2 + x >= 0.52, `${name}: his ring is cut off`);
   assert.ok(row(0) - row(1.82) > (bottom - top) * 0.6, `${name}: he looks miniature`);
 }
 // Zooming in keeps his cap at the same row.

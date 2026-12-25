@@ -269,10 +269,10 @@ const ROW: Record<Spot, Vec3> = {
   board: [-0.86, 0, -0.46], pepper: [-0.5, 0, -0.46], eggs: [-0.23, 0, -0.44],
   guanciale: [0.13, 0, -0.3], pecorino: [0.54, 0, -0.46], spaghetti: [0.89, 0, -0.45],
 };
-/** Phones: guanciale, cheese and pasta in front, pepper and eggs behind them. */
+/** Phones: the flat plate of pasta in front of Luca, so his chopping board stays in view, and the tall things beside it. */
 const PHONE: Record<Spot, Vec3> = {
-  board: [-0.25, 0, -0.29], pepper: [-0.29, 0, -0.63], eggs: [-0.06, 0, -0.6],
-  guanciale: [0.015, 0, -0.29], pecorino: [0.255, 0, -0.29], spaghetti: [-0.25, 0.02, -0.28],
+  board: [0.035, 0, -0.29], pepper: [-0.36, 0, -0.6], eggs: [-0.17, 0, -0.58],
+  guanciale: [-0.245, 0, -0.29], pecorino: [0.295, 0, -0.29], spaghetti: [0.035, 0.02, -0.28],
 };
 /** Close to life size, and low enough to leave Luca's hands in view. */
 const SCALE = { row: 0.8, phone: 0.62 };

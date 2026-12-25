@@ -17,14 +17,20 @@ const FARTHEST = 5.2;
 const STEP_BACK = 1.2;
 
 /** What must stay in view of his welcome hologram, in metres: a little air above his cap, and the ring under his feet, which reaches towards the camera. */
-const GREETING = { top: 1.9, bottom: -0.28, width: 1.3 };
+const GREETING = { top: 1.9, bottom: -0.28, reach: 0.6 };
+
+/** His welcome hologram stands at the left of the counter, in metres from its middle: as far as the screen has room. */
+export const greeterX = (width: number, height: number) => -Math.min(1.15, Math.max(0.3, (1.3 * width) / height - 0.6));
+
+/** How far that is on the screen, in pixels, so that Start cooking (`button` wide) stays below him without leaving the screen. */
+export const greeterShift = (width: number, height: number, button: number) => -Math.min(-greeterX(width, height) * height * 0.35, Math.max(0, (width - button) / 2 - 14));
 
 /** Like frameChef, for the hologram that stands in front of the counter: all of him fits, from cap to feet. */
 export function frameGreeting(width: number, height: number, top: number, bottom: number, zoom = 1) {
   const focal = height / 2 / Math.tan((FOV * Math.PI) / 360);
   const tall = (GREETING.top - GREETING.bottom) * focal;
   // The back of the room ends 5.4 m behind the camera's furthest place.
-  const distance = Math.min(5.2, Math.max(tall / (bottom - top), (GREETING.width * focal) / width) * zoom);
+  const distance = Math.min(5.2, Math.max(tall / (bottom - top), (2 * (GREETING.reach - greeterX(width, height)) * focal) / width) * zoom);
   return { distance, horizon: bottom - ((EYE - GREETING.bottom) * focal) / distance };
 }
 

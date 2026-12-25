@@ -9,7 +9,7 @@ import { HologramVideo } from '@/components/HologramVideo';
 import { StepTimer } from '@/components/StepTimer';
 import { Segmented, Tap } from '@/components/ui';
 import { useRecipe } from '@/data/recipes';
-import { getHologramClip, getKitchenClip, getNaturalClip, GREETING_CLIP, GREETING_STILL, KITCHEN_HERO, LUCA_AVATAR } from '@/hologram/config';
+import { getHologramClip, getKitchenClip, getNaturalClip, getGreeting, GREETING_STILL, KITCHEN_HERO, LUCA_AVATAR } from '@/hologram/config';
 import { API_URL } from '@/runtime/environment';
 import { usePro } from '@/state/ProContext';
 import { isComingSoon, isRecipeLocked } from '@/state/proAccess';
@@ -17,6 +17,7 @@ import { colors, fonts } from '@/theme/colors';
 import { KitchenCanvas } from '@/three/KitchenCanvas';
 import { clampOrbit, DEFAULT_ORBIT, ORBIT_LIMITS, type SafeFrame } from '@/three/KitchenScene';
 import { videoHologramInScene, type ChefScreenRect } from '@/three/VideoHologram';
+import { greeterShift } from '@/three/framing';
 import { unlockVoice } from '@/voice/player';
 import { LANGUAGES, scenesOfStep } from '@/voice/scenes';
 import { filmedStep } from '@/webar/stations';
@@ -34,6 +35,20 @@ const VOICE_ONLY: ChefScreenRect = { left: 0, top: 0, width: 1, height: 1, visib
 
 /** Space around the header and the card, and between them. */
 const EDGE = { side: 14, bottom: 12 };
+
+/** "1. Trim it" gets its number in a column of its own, so every step starts, and goes on, at the same edge. */
+function StepCopy({ text }: { text: string }) {
+  return text.split('\n').map((line, index) => {
+    const [, number, words] = /^(\d+\.)\s+(.*)$/.exec(line) ?? [];
+    if (!number) return <Text key={index} style={styles.stepCopy}>{line || ' '}</Text>;
+    return (
+      <View key={index} style={styles.stepLine}>
+        <Text style={[styles.stepCopy, styles.stepLineNumber]}>{number}</Text>
+        <Text style={[styles.stepCopy, styles.stepLineWords]}>{words}</Text>
+      </View>
+    );
+  });
+}
 
 export default function KitchenScreen() {
   const params = useLocalSearchParams<{ recipeId?: string; step?: string; mode?: string; preview?: string }>();
@@ -59,7 +74,8 @@ export default function KitchenScreen() {
   const [chosen, setMode] = useState<KitchenMode | undefined>(MODES.find((item) => item.id === params.mode)?.id);
   const [chefRect, setChefRect] = useState<ChefScreenRect | null>(null);
   // His hologram welcomes visitors in front of the counter. Chef Studio's preview plays the recorded welcome behind it.
-  const greeting = welcomeOpen && !!GREETING_CLIP && !params.preview;
+  const welcome = getGreeting(recipe.id);
+  const greeting = welcomeOpen && !!welcome && !params.preview;
   const { width, height } = useWindowDimensions();
   const isCompact = width < 480;
   /** The smallest phones have no room for these two buttons: dragging and pinching do the same. */
@@ -106,7 +122,7 @@ export default function KitchenScreen() {
 
   const mode = chosen ?? 'video';
   const avatar = !!LUCA_AVATAR.model && mode === '3d';
-  const clip = (greeting && GREETING_CLIP) || getKitchenClip(recipe.id, welcomeOpen ? 0 : filmed, mode !== 'video');
+  const clip = (greeting && welcome) || getKitchenClip(recipe.id, welcomeOpen ? 0 : filmed, mode !== 'video');
   // The overlay cannot read the kitchen's packed clips.
   const overlayClip = clip.packed ? (mode === 'video' ? getHologramClip : getNaturalClip)(recipe.id, filmed) : clip;
   const [keyingFailed, setKeyingFailed] = useState(false);
@@ -147,7 +163,7 @@ export default function KitchenScreen() {
 
   return (
     <View style={styles.screen}>
-      <Image source={greeting ? GREETING_STILL : KITCHEN_HERO} style={StyleSheet.absoluteFill} contentFit="cover" />
+      <Image source={greeting ? GREETING_STILL : KITCHEN_HERO} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={greeting ? { left: '21%', top: '50%' } : 'center'} />
       <KitchenCanvas
         orbitRef={orbitRef}
         frameRef={frameRef}
@@ -240,7 +256,7 @@ export default function KitchenScreen() {
         </View>
 
         <View
-          style={[styles.bottomSection, greeting && !isShort && styles.bottomSectionGreeting, beside && [styles.bottomSectionBeside, { width: cardWidth }]]}
+          style={[styles.bottomSection, greeting && !isShort && styles.bottomSectionGreeting, greeting && { transform: [{ translateX: greeterShift(width, height, isShort ? 560 : 420) }] }, beside && [styles.bottomSectionBeside, { width: cardWidth }]]}
           // The information card covers the kitchen for a moment: the camera does not move for it.
           onLayout={({ nativeEvent: { layout } }) => {
             if (!infoOpen) measure({ card: layout.height });
@@ -306,8 +322,8 @@ export default function KitchenScreen() {
                   <Ionicons name="person-outline" size={18} color={colors.hologramDeep} />
                 </Tap>
               </View>
-              <ScrollView style={[styles.stepScroll, height < 700 && !beside && styles.stepScrollSmall]}>
-                <Text style={styles.stepCopy}>{step.instruction.trim()}</Text>
+              <ScrollView style={[styles.stepScroll, height < 700 && !beside && styles.stepScrollSmall, beside && !isShort && styles.stepScrollTall]}>
+                <StepCopy text={step.instruction.trim()} />
               </ScrollView>
               <StepTimer recipeId={recipe.id} stepIndex={stepIndex} step={step} />
               <View style={styles.stepActions}>
@@ -441,6 +457,11 @@ const styles = StyleSheet.create({
   // Long instructions scroll instead of pushing the card up over the worktop.
   stepScroll: { maxHeight: 92, flexGrow: 0, flexShrink: 1, marginTop: 5 },
   stepScrollSmall: { maxHeight: 48 },
+  // Beside Luca there is room for all of it.
+  stepScrollTall: { maxHeight: 220 },
+  stepLine: { flexDirection: 'row' },
+  stepLineNumber: { width: 24, fontVariant: ['tabular-nums'] },
+  stepLineWords: { flex: 1 },
   stepCopy: { fontFamily: fonts.sans, color: colors.ink, fontSize: 16, lineHeight: 22 },
   stepActions: { marginTop: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 },
   stepNav: { fontFamily: fonts.sansSemi, fontSize: 17, color: colors.terracotta },
