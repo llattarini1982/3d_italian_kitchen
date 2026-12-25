@@ -9,7 +9,7 @@ import { HologramVideo } from '@/components/HologramVideo';
 import { StepTimer } from '@/components/StepTimer';
 import { Segmented, Tap } from '@/components/ui';
 import { useRecipe } from '@/data/recipes';
-import { getHologramClip, getKitchenClip, getNaturalClip, GREETING_CLIP, KITCHEN_HERO, LUCA_AVATAR } from '@/hologram/config';
+import { getHologramClip, getKitchenClip, getNaturalClip, GREETING_CLIP, GREETING_STILL, KITCHEN_HERO, LUCA_AVATAR } from '@/hologram/config';
 import { API_URL } from '@/runtime/environment';
 import { usePro } from '@/state/ProContext';
 import { isComingSoon, isRecipeLocked } from '@/state/proAccess';
@@ -147,7 +147,7 @@ export default function KitchenScreen() {
 
   return (
     <View style={styles.screen}>
-      <Image source={KITCHEN_HERO} style={StyleSheet.absoluteFill} contentFit="cover" />
+      <Image source={greeting ? GREETING_STILL : KITCHEN_HERO} style={StyleSheet.absoluteFill} contentFit="cover" />
       <KitchenCanvas
         orbitRef={orbitRef}
         frameRef={frameRef}
@@ -177,7 +177,7 @@ export default function KitchenScreen() {
           pointerEvents="box-none"
           onLayout={({ nativeEvent: { layout } }) => measure({ top: layout.y + layout.height + 10 })}>
           <View style={styles.header} pointerEvents="box-none">
-            <Tap style={styles.round} onPress={() => router.back()} accessibilityLabel="Go back">
+            <Tap style={styles.round} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} accessibilityLabel="Go back">
               <Ionicons name="chevron-back" size={20} color={colors.white} />
             </Tap>
             {isShort ? null : (

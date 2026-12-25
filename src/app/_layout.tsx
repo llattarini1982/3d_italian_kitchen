@@ -8,7 +8,7 @@ import {
   SourceSans3_700Bold,
 } from '@expo-google-fonts/source-sans-3';
 import { useFonts } from 'expo-font';
-import { Stack, useGlobalSearchParams, usePathname } from 'expo-router';
+import { router, Stack, useGlobalSearchParams, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -35,8 +35,10 @@ export default function RootLayout() {
   const skipsIntro = path.startsWith('/webar') || path.startsWith('/studio') || preview === '1';
   // On the website the kitchen has this same welcome in front of its counter. Who enters there has been welcomed.
   if (Platform.OS === 'web' && path === '/kitchen' && !introDone) setIntroDone(true);
+  // So the website's front door opens into that kitchen. Afterwards Home is the home page.
+  const opensKitchen = Platform.OS === 'web' && path === '/' && !introDone;
   // On a computer the website looks like the phone app. WebAR and the 3D Kitchen have their own wide layout.
-  const framed = usePhoneFrame() && !path.startsWith('/webar') && path !== '/kitchen';
+  const framed = usePhoneFrame() && !path.startsWith('/webar') && path !== '/kitchen' && !opensKitchen;
   const [loaded] = useFonts({
     LibreBaskerville_400Regular,
     LibreBaskerville_700Bold,
@@ -50,6 +52,11 @@ export default function RootLayout() {
       SplashScreen.hideAsync();
     }
   }, [loaded]);
+
+  useEffect(() => {
+    // Step 1: without it the kitchen starts cooking at step 3.
+    if (loaded && opensKitchen) router.replace({ pathname: '/kitchen', params: { step: '1' } });
+  }, [loaded, opensKitchen]);
 
   if (!loaded) {
     return null;
@@ -83,7 +90,8 @@ export default function RootLayout() {
           <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
           <Stack.Screen name="privacy-policy" options={{ presentation: 'modal' }} />
         </Stack>
-        {!introDone && !skipsIntro && <WelcomeIntro onDone={() => { unlockVoice(); setIntroDone(true); }} />}
+        {opensKitchen && <View style={styles.entrance} />}
+        {!introDone && !skipsIntro && !opensKitchen && <WelcomeIntro onDone={() => { unlockVoice(); setIntroDone(true); }} />}
         </ProProvider>
       </FavoritesProvider>
       </View>
@@ -93,6 +101,8 @@ export default function RootLayout() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.cream },
+  // Hides the home page for the moment before the kitchen opens.
+  entrance: { ...StyleSheet.absoluteFill, backgroundColor: colors.kitchen },
   backdrop: { backgroundColor: colors.creamDark },
   phone: {
     width: '100%',
