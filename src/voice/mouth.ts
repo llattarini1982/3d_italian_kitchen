@@ -7,8 +7,8 @@
  */
 export type Mouth = { open: number; round: number; wide: number };
 export type MouthTrack = { open: Float32Array; round: Float32Array; wide: Float32Array };
-/** The mouth now, and how much of the recording has been said, 0 to 1. */
-export type VoiceNow = { mouth: Mouth; said: number };
+/** The mouth now, how much of the recording has been said, 0 to 1, and the second of the recording being heard. */
+export type VoiceNow = { mouth: Mouth; said: number; at: number };
 
 /** Mouth positions per second. */
 export const MOUTH_RATE = 60;

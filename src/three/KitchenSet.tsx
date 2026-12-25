@@ -294,24 +294,30 @@ function Burner({ materials, lit = true }: { materials: KitchenMaterials; lit?: 
   );
 }
 
-/** `lit` is about the burner in front of Luca, where the pan of his film stands. */
-function CookingStation({ materials, lit }: { materials: KitchenMaterials; lit: boolean }) {
+/** `burner` is the one in front of Luca, where the pan of his film stands. A film with a chopping board needs the bare worktop there. */
+type FrontBurner = 'lit' | 'off' | 'none';
+
+function CookingStation({ materials, burner }: { materials: KitchenMaterials; burner: FrontBurner }) {
   const narrow = useNarrow();
   // Phones see 1.1 m of the hob: bring the pot in, kept low so Luca's hands stay in view.
   const pot = narrow ? 0.52 : 0.78;
   const front = KITCHEN_BURNER.x / 0.85;
-  const hob = useMemo(() => new RoundedBoxGeometry(1.32, 0.026, 0.46, 3, 0.022).translate(0.48, 0, 0), []);
+  const bare = burner === 'none';
+  const hob = useMemo(() => {
+    const [width, x] = bare ? [0.76, 0.76] : [1.32, 0.48];
+    return new RoundedBoxGeometry(width, 0.026, 0.46, 3, 0.022).translate(x, 0, 0);
+  }, [bare]);
   useEffect(() => () => hob.dispose(), [hob]);
   return (
     <group>
       <mesh geometry={hob} material={materials.blackGlass} position={[0, 0.99, -1]} castShadow receiveShadow />
-      {[front, pot].map((x) => (
+      {(bare ? [pot] : [front, pot]).map((x) => (
         <mesh key={x} position={[x, 1.005, -1]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[0.215, 0.218, 48]} />
           <meshStandardMaterial envMapIntensity={0.3} color="#53605f" roughness={0.32} metalness={0.5} />
         </mesh>
       ))}
-      <group position={[front, 1.004, -1]}><Burner materials={materials} lit={lit} /></group>
+      {bare ? null : <group position={[front, 1.004, -1]}><Burner materials={materials} lit={burner === 'lit'} /></group>}
       <group position={[pot, 1.004, -1.01]} scale={narrow ? 0.56 : 0.84}>
         <Burner materials={materials} />
         <group position={[0, BARS, 0]}><Stockpot materials={materials} /></group>
@@ -631,7 +637,7 @@ function SinkAndTable({ materials }: { materials: KitchenMaterials }) {
   );
 }
 
-export function KitchenSet({ recipeId, environment, lit }: { recipeId?: string; environment: Texture; lit: boolean }) {
+export function KitchenSet({ recipeId, environment, burner }: { recipeId?: string; environment: Texture; burner: FrontBurner }) {
   const textures = useMemo(() => createKitchenTextures(), []);
   const materials = useMemo(() => createKitchenMaterials(textures, environment), [textures, environment]);
   useEffect(() => () => disposeKitchenResources(textures, materials), [textures, materials]);
@@ -643,7 +649,7 @@ export function KitchenSet({ recipeId, environment, lit }: { recipeId?: string; 
       <ContactShadow materials={materials} position={[0, 0.006, -2.25]} scale={[7.2, 1.5, 1]} />
 
       <group position={[0, 0, -0.2]} scale={[0.85, 1, 0.85]}>
-        <CookingStation materials={materials} lit={lit} />
+        <CookingStation materials={materials} burner={burner} />
       </group>
 
       <CabinetRun materials={materials} width={2.68} doors={3} depth={1.05} position={[0, 0, -0.68]} />

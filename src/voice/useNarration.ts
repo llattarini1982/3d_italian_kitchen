@@ -142,8 +142,8 @@ export function useNarration({
     else resumeVoice();
   }, [on, paused]);
 
-  /** The words of the recording playing now, or of the one that is about to. */
-  const script = (heard && queue.includes(heard) ? heard : queue[0])?.script;
+  /** The recording playing now, or the one that is about to. */
+  const current = heard && queue.includes(heard) ? heard : queue[0];
   const over = ended?.key === key ? ended : null;
-  return { takes: queue.length, failed: over?.failed ?? false, finished: !!over && !over.failed && !speaking, speaking, script };
+  return { takes: queue.length, failed: over?.failed ?? false, finished: !!over && !over.failed && !speaking, speaking, script: current?.script, path: current?.path, film: current?.film };
 }

@@ -1,5 +1,7 @@
 import { Platform } from 'react-native';
 
+import { API_URL } from '@/runtime/environment';
+
 /**
  * Hologram integration points.
  *
@@ -81,6 +83,10 @@ export type HologramClip = {
   pan?: boolean;
   /** Metres to raise Luca during this take, so a pan he holds low still clears the worktop. */
   lift?: number;
+  /** Made to fit one Chef Studio recording: the picture waits for that voice and keeps to it. Web kitchen only. */
+  follow?: [number, number][];
+  /** A film on flat magenta, straight from Chef Studio: the part of it that fills the packed frame. */
+  cut?: [number, number, number, number];
   /** Luca from head to feet, drawn in points of light on the floor in front of the counter. Web kitchen only. */
   front?: boolean;
 };
@@ -220,6 +226,29 @@ const GREETINGS: Record<string, number> =
 
 /** His hologram welcome, in his own voice: the recipe's, or the film of WelcomeIntro without its background. */
 export const getGreeting = (recipeId: string): HologramClip | null => GREETING && { ...GREETING, source: GREETINGS[recipeId] ?? GREETING.source };
+
+/**
+ * Films whose lips fit one Chef Studio recording, by that recording's path. "times" and "cut" are what the studio
+ * worked out for the film (see StepHologram). A new recording has a new path, so his lips never say something else.
+ */
+type VoiceFilm = { times: [number, number][]; cut: [number, number, number, number] };
+const VOICE_FILMS: Record<string, VoiceFilm & { source: number }> =
+  Platform.OS === 'web'
+    ? {
+        'voice-recordings/spaghetti-alla-carbonara/en/cut-guanciale/20261224151207-829f906b.m4a': {
+          source: require('../../assets/hologram-kitchen/carbonara-cut-guanciale.mp4'),
+          times: [[0.06, 0.16], [1.06, 1.16], [2.36, 3.14], [3.04, 3.82], [5.2, 6.5], [5.74, 7.04], [6.04, 7.1], [7.42, 8.48], [9.58, 9.04]],
+          cut: [-0.4443, -0.2762, 1.9553, 1.3837],
+        },
+      }
+    : {};
+
+/** The film made for a recording, if there is one: first one from Chef Studio, then one that comes with the app. */
+export function getVoiceFilm(path: string | undefined, natural: boolean, studio?: VoiceFilm & { url: string }): HologramClip | undefined {
+  const film = studio ? { ...studio, source: `${API_URL}${studio.url}` } : path ? VOICE_FILMS[path] : undefined;
+  if (!film || !PACKED) return undefined;
+  return { source: film.source, packed: true, follow: film.times, cut: film.cut, rest: PACKED.idle, key: { hologramTint: natural ? 0 : CHROMA_KEY.hologramTint } };
+}
 
 /**
  * What Luca does in the 3D Kitchen. Step 0 is his welcome. On web he cooks the step, rests, and cooks it
