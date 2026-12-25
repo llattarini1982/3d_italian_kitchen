@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useStudio } from '@/studio/api';
@@ -21,6 +21,7 @@ export default function TabLayout() {
   // Only the chef sees the studio: its tab appears once this device has signed in at /studio.
   const { signedIn } = useStudio();
   const { bottom } = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   return (
     <Tabs
       screenOptions={{
@@ -38,7 +39,8 @@ export default function TabLayout() {
         },
         tabBarLabelStyle: {
           fontFamily: fonts.sansSemi,
-          fontSize: 12,
+          // Five names fit side by side on the smallest phones too.
+          fontSize: width < 360 ? 11 : 12,
           lineHeight: 16,
         },
       }}>
