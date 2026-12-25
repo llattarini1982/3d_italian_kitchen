@@ -157,7 +157,7 @@ export default function RecipeScreen() {
           }
         />
         <View style={styles.secondaryRow}>
-          <TintedButton stacked label="Step-by-Step" icon="list-outline" onPress={() => router.push(`/steps/${recipe.id}`)} />
+          <TintedButton stacked disabled label="Step-by-Step" icon="list-outline" onPress={() => router.push(`/steps/${recipe.id}`)} />
           <TintedButton
             stacked
             label="AR Chef"

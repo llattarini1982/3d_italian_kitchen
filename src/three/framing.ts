@@ -16,6 +16,18 @@ const FARTHEST = 5.2;
 /** How far to step back from the closest fit, so the room shows and the ingredients do not crowd the picture. */
 const STEP_BACK = 1.2;
 
+/** What must stay in view of his welcome hologram, in metres: a little air above his cap, and the ring under his feet, which reaches towards the camera. */
+const GREETING = { top: 1.9, bottom: -0.28, width: 1.3 };
+
+/** Like frameChef, for the hologram that stands in front of the counter: all of him fits, from cap to feet. */
+export function frameGreeting(width: number, height: number, top: number, bottom: number, zoom = 1) {
+  const focal = height / 2 / Math.tan((FOV * Math.PI) / 360);
+  const tall = (GREETING.top - GREETING.bottom) * focal;
+  // The back of the room ends 5.4 m behind the camera's furthest place.
+  const distance = Math.min(5.2, Math.max(tall / (bottom - top), (GREETING.width * focal) / width) * zoom);
+  return { distance, horizon: bottom - ((EYE - GREETING.bottom) * focal) / distance };
+}
+
 /**
  * `top` and `bottom` are the free part of the screen in pixels. Returns the camera's distance from Luca and
  * the screen row of its horizon. The picture is shifted, not tilted, so walls stay upright like in a TV studio.

@@ -1,11 +1,11 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
-import { AdditiveBlending, DoubleSide, type Mesh } from 'three';
+import { AdditiveBlending, DoubleSide, NormalBlending, type Mesh } from 'three';
 
 import { HOLOGRAM_LOOK } from '@/hologram/config';
 
-/** Projector ring on the floor with a faint light cone, drawn under any hologram. */
-export function ProjectionBase({ radius = 0.42 }: { radius?: number }) {
+/** Projector ring on the floor with a light beam that opens upwards, drawn under any hologram, as in his welcome film. */
+export function ProjectionBase({ radius }: { radius: number }) {
   const pulse = useRef<Mesh>(null);
 
   useFrame(({ clock }) => {
@@ -18,24 +18,26 @@ export function ProjectionBase({ radius = 0.42 }: { radius?: number }) {
   return (
     <group position={[0, 0.01, 0]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[radius * 0.86, radius, 48]} />
-        <meshBasicMaterial color={HOLOGRAM_LOOK.rim} transparent opacity={0.85} blending={AdditiveBlending} />
+        <ringGeometry args={[radius * 0.965, radius, 96]} />
+        {/* On the bright floor added light would turn white. */}
+        <meshBasicMaterial color="#7fe6ff" transparent opacity={0.85} toneMapped={false} blending={NormalBlending} />
       </mesh>
       <mesh ref={pulse} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[radius * 0.9, radius * 0.96, 48]} />
-        <meshBasicMaterial color={HOLOGRAM_LOOK.color} transparent blending={AdditiveBlending} />
+        <meshBasicMaterial color={HOLOGRAM_LOOK.color} transparent toneMapped={false} blending={NormalBlending} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[radius * 0.86, 48]} />
-        <meshBasicMaterial color={HOLOGRAM_LOOK.color} transparent opacity={0.12} blending={AdditiveBlending} />
+        <circleGeometry args={[radius * 0.965, 48]} />
+        <meshBasicMaterial color={HOLOGRAM_LOOK.color} transparent opacity={0.2} toneMapped={false} blending={AdditiveBlending} />
       </mesh>
       {/* Light cone from the ring up to shoulder height. */}
-      <mesh position={[0, 0.8, 0]}>
-        <cylinderGeometry args={[radius * 0.55, radius * 0.86, 1.6, 32, 1, true]} />
+      <mesh position={[0, 1, 0]}>
+        <cylinderGeometry args={[radius * 1.2, radius * 0.86, 2, 48, 1, true]} />
         <meshBasicMaterial
           color={HOLOGRAM_LOOK.color}
           transparent
-          opacity={0.03}
+          opacity={0.09}
+          toneMapped={false}
           side={DoubleSide}
           depthWrite={false}
           blending={AdditiveBlending}

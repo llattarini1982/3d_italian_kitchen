@@ -8,12 +8,12 @@ import { Platform } from 'react-native';
  */
 
 /**
- * Luca's rigged avatar, made from his own 3D scan: the 3D Kitchen's "3D" tab. `null` hides that tab.
- * A remote `https://...glb` URL string also works. The file has the clips idle, talk and stir.
+ * Luca's rigged avatar for the 3D Kitchen's "3D" tab. `null` hides that tab. His phone scan
+ * (`require('../../assets/models/chef/luca-speaking.glb')`) is off since 2026-12-25: it deforms him, and the
+ * hologram is made from his films. A remote `https://...glb` URL string also works.
  */
 export const LUCA_AVATAR = {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  model: require('../../assets/models/chef/luca-speaking.glb') as number | string | null,
+  model: null as number | string | null,
   /** Uniform scale so the avatar stands about 1.8 units (metres) tall. */
   scale: 1,
   /** Turn the model to face the camera, in radians. */
@@ -79,6 +79,8 @@ export type HologramClip = {
   repeat?: boolean;
   /** Metres to raise Luca during this take, so a pan he holds low still clears the worktop. */
   lift?: number;
+  /** Luca from head to feet, drawn in points of light on the floor in front of the counter. Web kitchen only. */
+  front?: boolean;
 };
 
 /**
@@ -158,10 +160,15 @@ export function getNaturalClip(recipeId: string | undefined, stepNumber: number)
  */
 export const KITCHEN_CHEF = { x: 0.12, z: -1.42, height: 1.82, drop: 0.07 };
 
+/** Where his welcome hologram stands, in metres: on the floor between the visitor and the island (its front is at z -0.16). */
+export const KITCHEN_GREETER = { x: 0, z: 0.45 };
+
 /** Size of a clip's frame and how far its top edge is above the floor, with Luca at his real height. */
 export const KITCHEN_FRAME = {
   /** scripts/make-kitchen-clips.py: 496x624, he is 729 px tall with his cap at row 100. */
   packed: { width: (KITCHEN_CHEF.height * 496) / 729, height: (KITCHEN_CHEF.height * 624) / 729, top: (KITCHEN_CHEF.height * 829) / 729 },
+  /** The welcome hologram: 360x640, he is 485 px tall with his feet at row 575. */
+  front: { width: (KITCHEN_CHEF.height * 360) / 485, height: (KITCHEN_CHEF.height * 640) / 485, top: (KITCHEN_CHEF.height * 575) / 485 },
   /** The full-body 9:16 clips: he fills 76% of the frame, with 10% of it below his feet. */
   full: { width: (KITCHEN_CHEF.height * 9) / 16 / 0.76, height: KITCHEN_CHEF.height / 0.76, top: (KITCHEN_CHEF.height * 0.9) / 0.76 },
 };
@@ -184,6 +191,17 @@ const PACKED =
           ],
         } as Record<string, number[]>,
         lifts: { 'spaghetti-alla-carbonara': { 2: 0.07, 5: 0.06 } } as Record<string, Record<number, number>>,
+      }
+    : null;
+
+/** His hologram welcome, in his own voice: the film of WelcomeIntro without its background. */
+export const GREETING_CLIP: HologramClip | null =
+  Platform.OS === 'web'
+    ? {
+        source: require('../../assets/hologram-kitchen/greeting.mp4'),
+        rest: require('../../assets/hologram-kitchen/greeting-idle.mp4'),
+        packed: true,
+        front: true,
       }
     : null;
 

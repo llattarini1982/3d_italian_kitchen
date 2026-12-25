@@ -63,8 +63,8 @@ because that file is measured by step 1. A model that is missing or broken is re
 
 ### Use a rigged 3D Luca later
 
-1. His avatar is `assets/models/chef/luca-speaking.glb`, already used by the 3D Kitchen. Its clips are named in `src/voice/cues.ts`.
-2. In `src/hologram/config.ts` set `AR_AVATAR_MODEL = LUCA_AVATAR.model`.
+1. His avatar is `assets/models/chef/luca-speaking.glb`, made from a phone scan and switched off in the 3D Kitchen because it deforms him. Its clips are named in `src/voice/cues.ts`.
+2. In `src/hologram/config.ts` set `LUCA_AVATAR.model` to the file and `AR_AVATAR_MODEL = LUCA_AVATAR.model`.
 3. Name its animations `idle`, `talk`, `wave`, `point`, `stir`, `pasta`, `chop`, `pour`, `mix`, `serve`, `celebrate`.
    Missing ones fall back to `idle`.
 4. Face shapes are optional. Blink and mouth names from ARKit and Ready Player Me are recognised.

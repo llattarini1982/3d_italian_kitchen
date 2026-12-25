@@ -17,7 +17,7 @@ Immersive screens (recipe hero, 3D kitchen, ask-chef, AR) draw their own round 4
 
 ## Web on wide screens
 
-From 600pt wide (and over 520pt high) the website runs in a centred 430pt phone column (`src/theme/frame.ts`, applied in `src/app/_layout.tsx`). `/webar` keeps its own full-width layout. Screens that branch on the window width must use the column width when `usePhoneFrame()` is true.
+From 600pt wide (and over 520pt high) the website runs in a centred 430pt phone column (`src/theme/frame.ts`, applied in `src/app/_layout.tsx`). `/webar` and `/kitchen` keep their own full-width layouts: in the 3D Kitchen the step card stands beside Luca from 900pt wide, and on a phone on its side. Screens that branch on the window width must use the column width when `usePhoneFrame()` is true.
 
 ## Tokens (`src/theme/colors.ts`)
 
