@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { IngredientHologramExplainer } from '@/components/IngredientHologramExplainer';
 import { IconButton, PrimaryButton, Segmented, TintedButton } from '@/components/ui';
 import { useRecipe } from '@/data/recipes';
-import { scaleAmount } from '@/data/scaleAmount';
+import { ingredientAmount } from '@/data/scaleAmount';
 import { EXPLAINER_WELCOMES } from '@/hologram/config';
 import { useFavorites } from '@/state/FavoritesProvider';
 import { useProRecipeGate } from '@/state/useProRecipeGate';
@@ -104,7 +104,7 @@ export default function RecipeScreen() {
               key={recipe.id}
               ingredients={recipe.ingredients.map((item) => ({
                 ...item,
-                amount: scaleAmount(item.amount, recipe.servings, people),
+                amount: ingredientAmount(recipe, item, people),
               }))}
               recipeName={recipe.name}
               talkingClip={EXPLAINER_WELCOMES[recipe.id]?.clip}

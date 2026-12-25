@@ -1,5 +1,5 @@
 import type { Recipe, Station } from '../data/types';
-import { scaleAmount } from '../data/scaleAmount';
+import { ingredientAmount } from '../data/scaleAmount';
 import { stepText } from './stations';
 
 /**
@@ -90,7 +90,7 @@ export function interpret(input: string, context: AssistantContext): AssistantRe
   const text = input.toLowerCase().replace(/[’']/g, "'").replace(/^\s*(hey |ciao |ok )?(luca|chef)[,!. ]*/, '').trim();
   const { recipe, station, step, servings } = context;
   const steps = station.steps;
-  const amountOf = (item: Recipe['ingredients'][number]) => scaleAmount(item.amount, recipe.servings, servings);
+  const amountOf = (item: Recipe['ingredients'][number]) => ingredientAmount(recipe, item, servings);
   const goTo = (index: number, lead: string): AssistantReply => ({
     reply: `${lead} ${stepText(recipe, steps[index]).replace(/\n/g, ' ')}`,
     action: { type: 'step', step: index },

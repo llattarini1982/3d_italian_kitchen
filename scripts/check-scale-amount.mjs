@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { scaleAmount } from '../src/data/scaleAmount.ts';
+import { ingredientAmount, scaleAmount } from '../src/data/scaleAmount.ts';
 
 assert.equal(scaleAmount('400 g', 4, 6), '600 g');
 assert.equal(scaleAmount('150 g', 4, 1), '40 g');
@@ -16,14 +16,21 @@ for (const asWritten of ['to taste', 'to serve', '1/2 cup', '2-3']) assert.equal
 
 const recipes = JSON.parse(readFileSync(new URL('../src/data/recipes.json', import.meta.url), 'utf8'));
 for (const recipe of recipes) {
-  for (const { name, amount } of recipe.ingredients) {
-    assert.equal(scaleAmount(amount, recipe.servings, recipe.servings), amount);
+  for (const item of recipe.ingredients) {
+    const { name, amount } = item;
+    assert.equal(ingredientAmount(recipe, item, recipe.servings), amount);
     for (let people = 1; people <= 12; people++) {
-      assert.doesNotMatch(scaleAmount(amount, recipe.servings, people), /^0|NaN|undefined/, `${recipe.id}: ${name}`);
+      assert.doesNotMatch(ingredientAmount(recipe, item, people), /^0|NaN|undefined/, `${recipe.id}: ${name}`);
     }
   }
 }
 const carbonara = recipes.find((r) => r.id === 'spaghetti-alla-carbonara');
-for (const people of [1, 2, 4, 6, 12]) {
-  console.log(people, carbonara.ingredients.map((i) => `${i.name} ${scaleAmount(i.amount, carbonara.servings, people)}`).join(', '));
+// Luca's rule: [people, whole eggs, yolks]
+for (const [people, whole, yolks] of [[1, '1', 'none'], [2, '1', '1'], [3, '2', '1'], [4, '3', '1'], [12, '11', '1']]) {
+  const of = (name) => ingredientAmount(carbonara, carbonara.ingredients.find((i) => i.name === name), people);
+  assert.deepEqual([of('Whole egg'), of('Egg yolks')], [whole, yolks], `${people} people`);
+  assert.equal(of('White wine'), 'to serve');
+}
+for (const people of [1, 2, 3, 4, 6, 12]) {
+  console.log(people, carbonara.ingredients.map((i) => `${i.name} ${ingredientAmount(carbonara, i, people)}`).join(', '));
 }

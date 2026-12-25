@@ -52,12 +52,12 @@ export const CARBONARA: Record<string, Words> = {
     it: 'Il guanciale dà alla vera Carbonara il suo grasso morbido. Se non lo trovate usate la pancetta, ma mai il bacon affumicato!',
   },
   'ingredient-egg-yolks': {
-    en: 'The yolks make the sauce creamy without any cream. Let them come to room temperature, so they blend smoothly.',
-    it: 'I tuorli rendono la salsa cremosa senza panna. Portateli a temperatura ambiente, così si amalgamano bene.',
+    en: 'The extra yolk makes the sauce creamy without any cream. Let it come to room temperature, so it blends smoothly.',
+    it: 'Il tuorlo in più rende la salsa cremosa senza panna. Portatelo a temperatura ambiente, così si amalgama bene.',
   },
   'ingredient-whole-egg': {
-    en: 'One whole egg lightens the yolks. No milk and no cream. Carbonara is only eggs, cheese, pork and pepper.',
-    it: 'Un uovo intero alleggerisce i tuorli. Niente latte e niente panna. La Carbonara è solo uova, formaggio, guanciale e pepe.',
+    en: 'For two, one whole egg and one yolk. For every other friend at the table, one more whole egg. No milk and no cream!',
+    it: 'Per due, un uovo intero e un tuorlo. Per ogni amico in più a tavola, un altro uovo intero. Niente latte e niente panna!',
   },
   'ingredient-pecorino-romano': {
     en: 'Pecorino Romano is salty and sharp, the true Roman cheese. Parmigiano can stand in, but then use a little less salt.',
@@ -66,6 +66,10 @@ export const CARBONARA: Record<string, Words> = {
   'ingredient-black-pepper': {
     en: 'Toast whole peppercorns if you can, then grind them generously. In Carbonara you should really taste the pepper.',
     it: 'Se potete, tostate il pepe in grani e poi macinatelo con generosità. Nella Carbonara il pepe si deve sentire.',
+  },
+  'ingredient-white-wine': {
+    en: 'A dry white wine from Lazio, like a Frascati, is lovely with Carbonara. Serve it cold. It goes in the glass, not in the pan!',
+    it: 'Un bianco secco del Lazio, come un Frascati, è perfetto con la Carbonara. Servitelo freddo. Va nel bicchiere, non in padella!',
   },
   'tip-1': {
     en: 'Take the pan off the heat before adding the eggs, so they turn creamy, not scrambled.',

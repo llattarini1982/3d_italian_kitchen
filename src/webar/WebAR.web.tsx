@@ -4,7 +4,7 @@ import qr from 'qrcode-generator';
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from 'react';
 
 import { useRecipe, useRecipes } from '@/data/recipes';
-import { scaleAmount } from '@/data/scaleAmount';
+import { ingredientAmount } from '@/data/scaleAmount';
 import { stepMinutes } from '@/data/stepDuration';
 import type { Recipe, Station } from '@/data/types';
 import { hasFilmedVoice, LUCA_AVATAR } from '@/hologram/config';
@@ -387,7 +387,7 @@ function Experience({ station, recipe }: { station: Station; recipe: Recipe }) {
 
   // ---------------------------------------------------------------- ingredients
   const amounts = useMemo(
-    () => Object.fromEntries(recipe.ingredients.map((item) => [item.name, scaleAmount(item.amount, recipe.servings, servings)])),
+    () => Object.fromEntries(recipe.ingredients.map((item) => [item.name, ingredientAmount(recipe, item, servings)])),
     [recipe, servings],
   );
   const labels = useMemo(() => {
@@ -395,7 +395,7 @@ function Experience({ station, recipe }: { station: Station; recipe: Recipe }) {
     const out: Record<string, string> = {};
     for (const object of station.objects) {
       if (object.ingredient) {
-        // Four yolks are one label.
+        // Several eggs are one label.
         if (seen.has(object.ingredient)) continue;
         seen.add(object.ingredient);
         out[object.id] = `${object.ingredient} · ${amounts[object.ingredient] ?? ''}`;
@@ -821,7 +821,7 @@ function Experience({ station, recipe }: { station: Station; recipe: Recipe }) {
                         const object = station.objects.find((candidate) => candidate.ingredient === item.name);
                         return (
                           <li key={item.name}>
-                            <button type="button" disabled={!object} onClick={() => object && select(object.id)}>
+                            <button type="button" disabled={!object} style={object ? undefined : { opacity: 1 }} onClick={() => object && select(object.id)}>
                               {object ? <img src={ASSETS[object.asset].thumbnail} alt="" loading="lazy" /> : null}
                               <b>{item.name}</b>
                               <span>{amounts[item.name]}</span>

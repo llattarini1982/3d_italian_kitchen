@@ -25,7 +25,9 @@ for (const states of Object.values(ASSET_STATES)) for (const id of states) asser
 // --- stations
 for (const station of STATIONS) {
   const recipe = recipes.find((item) => item.id === station.recipeId);
-  assert.deepEqual(engine.stationProblems(station, new Set(Object.keys(ASSETS)), recipe.ingredients.map((i) => i.name), recipe.steps.length), []);
+  assert.deepEqual(engine.stationProblems(station, new Set(Object.keys(ASSETS)), 
+    // What is only served beside the dish, like the wine, needs no 3D model.
+    recipe.ingredients.filter((i) => i.amount !== 'to serve').map((i) => i.name), recipe.steps.length), []);
 
   // Every step begins exactly where the one before it ended: no jumps when pressing Next.
   station.steps.forEach((step, index) => {
@@ -83,7 +85,8 @@ assert.deepEqual(ask('cook for 6 people').action, { type: 'servings', servings: 
 assert.equal(ask('change servings to 90').action, undefined);
 assert.deepEqual(ask('Show me how to emulsify the sauce.').action, { type: 'step', step: 5 });
 assert.deepEqual(ask('how do I whisk the eggs').action, { type: 'step', step: 3 });
-assert.match(ask('How many eggs?').reply, /Egg yolks, 4; Whole egg, 1/);
+assert.match(ask('How many eggs?').reply, /Egg yolks, 1; Whole egg, 3/);
+assert.match(ask('How many eggs?', { servings: 2 }).reply, /Egg yolks, 1; Whole egg, 1/);
 assert.match(ask('next', { step: 6 }).reply, /last step/i);
 assert.equal(ask('When is the pasta al dente?'), null); // goes to Ask the Chef
 assert.equal(stepText(recipe, station.steps[1]).split('\n').length, 3);

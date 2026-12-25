@@ -126,13 +126,13 @@
       },
       {
         "name": "Egg yolks",
-        "amount": "4",
-        "chefTip": "The yolks make the sauce creamy without any cream. Let them come to room temperature so they blend smoothly."
+        "amount": "1",
+        "chefTip": "The extra yolk makes the sauce creamy without any cream. Let it come to room temperature, so it blends smoothly."
       },
       {
         "name": "Whole egg",
-        "amount": "1",
-        "chefTip": "One whole egg lightens the yolks. No milk and no cream — carbonara is only eggs, cheese, pork and pepper."
+        "amount": "3",
+        "chefTip": "For two, one whole egg and one yolk. For every other friend at the table, one more whole egg. No milk and no cream!"
       },
       {
         "name": "Pecorino Romano",
@@ -143,6 +143,11 @@
         "name": "Black pepper",
         "amount": "to taste",
         "chefTip": "Toast whole peppercorns if you can, then grind them generously. In carbonara the pepper should be noticeable, not just a dusting."
+      },
+      {
+        "name": "White wine",
+        "amount": "to serve",
+        "chefTip": "A dry white wine from Lazio, like a Frascati, is lovely with Carbonara. Serve it cold. It goes in the glass, not in the pan!"
       }
     ],
     "steps": [
@@ -156,7 +161,7 @@
       },
       {
         "title": "Mix the eggs",
-        "instruction": "Whisk yolks, egg, pecorino, and plenty of black pepper."
+        "instruction": "Whisk the whole eggs, the yolk, pecorino, and plenty of black pepper."
       },
       {
         "title": "Cook the spaghetti",
