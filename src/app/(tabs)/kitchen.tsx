@@ -24,8 +24,14 @@ import { filmedStep } from '@/webar/stations';
 import { getLanguage, onLanguage, setLanguage } from '@/voice/session';
 import { useNarration, useRecordings } from '@/voice/useNarration';
 
-type KitchenMode = 'avatar' | 'video';
-const modeLabels = ['Hologram', 'Natural'] as const;
+type KitchenMode = 'avatar' | 'video' | '3d';
+const MODES: { id: KitchenMode; label: string }[] = [
+  { id: 'video', label: 'Hologram' },
+  { id: 'avatar', label: 'Natural' },
+  ...(LUCA_AVATAR.model ? [{ id: '3d' as const, label: '3D' }] : []),
+];
+/** On phones the clip lies over the scene. With the 3D avatar only its sound is wanted. */
+const VOICE_ONLY: ChefScreenRect = { left: 0, top: 0, width: 1, height: 1, visibleHeight: 0 };
 
 export default function KitchenScreen() {
   const params = useLocalSearchParams<{ recipeId?: string; step?: string; mode?: string; preview?: string }>();
@@ -53,7 +59,7 @@ export default function KitchenScreen() {
   const [infoOpen, setInfoOpen] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(!(params.preview && params.step));
   const [replayKey, setReplayKey] = useState(0);
-  const [mode, setMode] = useState<KitchenMode>(params.mode === 'video' ? 'video' : 'avatar');
+  const [chosen, setMode] = useState<KitchenMode | undefined>(MODES.find((item) => item.id === params.mode)?.id);
   const [chefRect, setChefRect] = useState<ChefScreenRect | null>(null);
   const window = useWindowDimensions();
   const width = usePhoneFrame() ? PHONE_WIDTH : window.width;
@@ -63,15 +69,7 @@ export default function KitchenScreen() {
   const step = recipe.steps[stepIndex] ?? recipe.steps[0];
   // Steps added in Chef Studio have no film: Luca waits at the counter while he talks.
   const filmed = filmedStep(recipe, stepIndex);
-  const pose = stepIndex % 2 === 0 ? 'stir' : 'pasta';
-  const clip = getKitchenClip(recipe.id, welcomeOpen ? 0 : filmed, mode === 'avatar');
-  // The overlay cannot read the kitchen's packed clips.
-  const overlayClip = clip.packed ? (mode === 'avatar' ? getNaturalClip : getHologramClip)(recipe.id, filmed) : clip;
-  const showsClip = mode === 'video' || !LUCA_AVATAR.model;
-  const [keyingFailed, setKeyingFailed] = useState(false);
-  const onVideoUnavailable = useCallback(() => setKeyingFailed(true), []);
-  const overlayVideo = showsClip && (!videoHologramInScene || keyingFailed);
-
+  const pose = welcomeOpen ? 'idle' : stepIndex % 2 === 0 ? 'stir' : 'pasta';
   // Luca's studio recording wins over the sound of his filmed clip. Nobody speaks while we find out which it is.
   const recordings = useRecordings(recipe.id, studio.preview);
   const focused = useIsFocused();
@@ -83,7 +81,18 @@ export default function KitchenScreen() {
     on: focused && !studio.loading,
     take: replayKey,
   });
-  const silent = studio.loading || recordings.loading || (narration.takes > 0 && !narration.failed);
+  const recorded = narration.takes > 0 && !narration.failed;
+  const silent = studio.loading || recordings.loading || recorded;
+
+  // His films were shot with other words. With a recording the hologram is his 3D avatar, whose lips and hands follow it.
+  const mode = chosen ?? (recorded && LUCA_AVATAR.model ? 'video' : 'avatar');
+  const avatar = !!LUCA_AVATAR.model && (mode === '3d' || (mode === 'video' && recorded));
+  const clip = getKitchenClip(recipe.id, welcomeOpen ? 0 : filmed, mode !== 'video');
+  // The overlay cannot read the kitchen's packed clips.
+  const overlayClip = clip.packed ? (mode === 'video' ? getHologramClip : getNaturalClip)(recipe.id, filmed) : clip;
+  const [keyingFailed, setKeyingFailed] = useState(false);
+  const onVideoUnavailable = useCallback(() => setKeyingFailed(true), []);
+  const overlayVideo = !videoHologramInScene || (keyingFailed && !avatar);
   const hearAgain = () => {
     unlockVoice();
     setReplayKey((key) => key + 1);
@@ -105,13 +114,14 @@ export default function KitchenScreen() {
         onVideoUnavailable={onVideoUnavailable}
         onChefScreenRect={videoHologramInScene ? undefined : setChefRect}
         recipeId={recipe.id}
-        stepNumber={filmed}
+        avatar={avatar}
+        words={narration.script ?? (welcomeOpen ? '' : step.instruction)}
         pose={pose}
         silent={silent}
         speaking={narration.speaking}
       />
       {overlayVideo ? (
-        <HologramVideo key={`${mode}-${replayKey}-${overlayClip.source}-${silent}`} clip={overlayClip} rect={videoHologramInScene ? null : chefRect} silent={silent} />
+        <HologramVideo key={`${mode}-${replayKey}-${overlayClip.source}-${silent}`} clip={overlayClip} rect={videoHologramInScene ? null : avatar ? VOICE_ONLY : chefRect} silent={silent} />
       ) : null}
 
       <SafeAreaView style={styles.overlay} edges={['top']} pointerEvents="box-none">
@@ -141,9 +151,9 @@ export default function KitchenScreen() {
             <View style={styles.modes}>
               <Segmented
                 onDark
-                options={modeLabels}
-                value={mode === 'avatar' ? modeLabels[1] : modeLabels[0]}
-                onChange={(label) => setMode(label === modeLabels[1] ? 'avatar' : 'video')}
+                options={MODES.map((item) => item.label)}
+                value={MODES.find((item) => item.id === mode)!.label}
+                onChange={(label) => setMode(MODES.find((item) => item.label === label)!.id)}
               />
             </View>
             <Tap
@@ -212,7 +222,7 @@ export default function KitchenScreen() {
             <View style={styles.welcomeCard}>
               <View style={styles.liveRow}>
                 <View style={styles.liveDot} />
-                <Text style={styles.liveLabel}>{recordings.preview ? 'STUDIO PREVIEW, WITH UNPUBLISHED RECORDINGS' : mode === 'avatar' ? 'COOKING WITH LUCA' : 'CHEF LUCA • HOLOGRAM WELCOME'}</Text>
+                <Text style={styles.liveLabel}>{recordings.preview ? 'STUDIO PREVIEW, WITH UNPUBLISHED RECORDINGS' : mode === 'video' ? 'CHEF LUCA • HOLOGRAM WELCOME' : 'COOKING WITH LUCA'}</Text>
               </View>
               <Text style={styles.welcomeTitle}>Benvenuti in cucina.</Text>
               <Text style={styles.welcomeCopy}>I’m Luca. Let’s cook something beautiful together, one simple step at a time.</Text>

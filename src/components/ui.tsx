@@ -163,7 +163,7 @@ export function Segmented<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             onPress={() => onChange(item)}
-            style={[styles.segment, active && styles.segmentActive]}>
+            style={[styles.segment, onDark && styles.segmentDark, active && styles.segmentActive]}>
             <Text
               numberOfLines={1}
               maxFontSizeMultiplier={1.3}
@@ -291,6 +291,8 @@ const styles = StyleSheet.create({
     padding: 2,
   },
   segmentedDark: { backgroundColor: 'rgba(28, 20, 16, 0.6)' },
+  // As wide as its word needs, for the narrow row above the 3D kitchen.
+  segmentDark: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', paddingHorizontal: 6 },
   segment: {
     flex: 1,
     minHeight: 32,

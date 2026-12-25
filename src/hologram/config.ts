@@ -8,17 +8,12 @@ import { Platform } from 'react-native';
  */
 
 /**
- * Luca's rigged avatar. `null` shows the procedural hologram chef.
- *
- * To enable: put the file at `assets/models/chef/luca.glb` and set
- *   model: require('../../assets/models/chef/luca.glb'),
- * The older place, `assets/models/luca.glb`, and a remote `https://...glb` URL string also work.
- *
- * The web AR kitchen (/webar) plays these clips when the file has them, and "idle" otherwise:
- * idle, talk, wave, point, stir, pasta, chop, pour, mix, serve, celebrate.
+ * Luca's rigged avatar, made from his own 3D scan: the 3D Kitchen's "3D" tab. `null` hides that tab.
+ * A remote `https://...glb` URL string also works. The file has the clips idle, talk and stir.
  */
 export const LUCA_AVATAR = {
-  model: null as number | string | null,
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  model: require('../../assets/models/chef/luca-speaking.glb') as number | string | null,
   /** Uniform scale so the avatar stands about 1.8 units (metres) tall. */
   scale: 1,
   /** Turn the model to face the camera, in radians. */
@@ -27,19 +22,14 @@ export const LUCA_AVATAR = {
   arScale: 0.25,
 };
 
-/** Kept for existing imports. */
-export const LUCA_AVATAR_MODEL = LUCA_AVATAR.model;
-
-export type ChefPose = 'pasta' | 'stir' | 'talk';
-
 /**
- * Animation clip names tried in order for a recipe step. The first one that
- * exists in the GLB plays, so one avatar file can carry per-step, per-pose and idle clips.
- * Example for step 3 of the ragu: "tagliatelle-al-ragu:step-3", "step-3", "stir", "idle".
+ * The avatar in AR (/webar and the phone app). `null` keeps Luca's filmed cooking and voice there, because the avatar
+ * cannot do most of the movements yet. Set it to `LUCA_AVATAR.model` once the file also has the clips
+ * wave, point, pasta, chop, pour, mix, serve and celebrate (/webar plays "idle" for a missing one; ViroReact cannot).
  */
-export function avatarClipNames(recipeId: string | undefined, stepNumber: number, pose: ChefPose): string[] {
-  return [`${recipeId}:step-${stepNumber}`, `step-${stepNumber}`, pose, 'idle'];
-}
+export const AR_AVATAR_MODEL = null as number | string | null;
+
+export type ChefPose = 'pasta' | 'stir' | 'talk' | 'idle';
 
 /**
  * The one clip AR plays for a step. ViroReact cannot check which clips a model contains,
@@ -104,7 +94,7 @@ const DEFAULT_CLIP: HologramClip = {
 };
 
 /**
- * The 3D Kitchen's "3D avatar" tab while LUCA_AVATAR.model is null: the same take in Luca's own colours.
+ * The 3D Kitchen's "Natural" tab: the same take in Luca's own colours.
  * Web keys the green copy with no blue tint; native plays the plain black-background copy.
  */
 export const AVATAR_CLIP: HologramClip =

@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { PMREMGenerator, type PerspectiveCamera } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
@@ -9,7 +9,7 @@ import { EYE, frameChef } from './framing';
 import { KitchenSet } from './KitchenSet';
 import { LucaAvatar } from './LucaAvatar';
 import { ProjectionBase } from './ProjectionBase';
-import { VideoHologram, type ChefScreenRect } from './VideoHologram';
+import { VideoHologram, videoHologramInScene, type ChefScreenRect } from './VideoHologram';
 
 /** Camera controls, mutated by gestures and the view controls without re-rendering React. `distance` multiplies the fitted one. */
 export type Orbit = { azimuth: number; height: number; distance: number };
@@ -121,12 +121,17 @@ function ChefHologram({
   replayKey,
   onVideoUnavailable,
   onChefScreenRect,
-  recipeId,
-  stepNumber,
+  avatar: wanted,
+  words = '',
   pose = 'pasta',
   silent,
   speaking,
-}: Pick<KitchenSceneProps, 'hologram' | 'clip' | 'replayKey' | 'onVideoUnavailable' | 'onChefScreenRect' | 'recipeId' | 'stepNumber' | 'pose' | 'silent' | 'speaking'>) {
+}: Pick<KitchenSceneProps, 'hologram' | 'clip' | 'replayKey' | 'onVideoUnavailable' | 'onChefScreenRect' | 'avatar' | 'words' | 'pose' | 'silent' | 'speaking'>) {
+  // The avatar has no voice of its own: his filmed clip keeps playing unseen, and is seen until the avatar has loaded.
+  const avatar = !!wanted && !!LUCA_AVATAR.model;
+  const [loaded, setLoaded] = useState(false);
+  const onReady = useCallback(() => setLoaded(true), []);
+  const [filmedVoice, setFilmedVoice] = useState(false);
   return (
     <group position={[KITCHEN_CHEF.x, 0, KITCHEN_CHEF.z]}>
       {hologram === 'video' ? (
@@ -135,17 +140,25 @@ function ChefHologram({
           <pointLight position={[0, 1.25, 0.22]} intensity={0.35} color={HOLOGRAM_LOOK.color} distance={3.2} />
         </>
       ) : null}
-      {hologram === 'avatar' && LUCA_AVATAR.model ? (
-        <LucaAvatar recipeId={recipeId} stepNumber={stepNumber} pose={pose} speaking={speaking} />
-      ) : (
-        <VideoHologram
-          clip={clip}
-          replayKey={replayKey}
-          onUnavailable={onVideoUnavailable}
-          onScreenRect={onChefScreenRect}
-          silent={silent}
+      {avatar ? (
+        <LucaAvatar
+          words={words}
+          pose={pose}
+          speaking={speaking || filmedVoice}
+          hologram={hologram === 'video'}
+          onReady={onReady}
+          fallback={videoHologramInScene ? null : undefined}
         />
-      )}
+      ) : null}
+      <VideoHologram
+        clip={clip}
+        replayKey={replayKey}
+        onUnavailable={onVideoUnavailable}
+        onScreenRect={onChefScreenRect}
+        silent={silent}
+        hidden={avatar && loaded}
+        onVoice={setFilmedVoice}
+      />
     </group>
   );
 }
@@ -153,14 +166,18 @@ function ChefHologram({
 export type KitchenSceneProps = {
   orbitRef: RefObject<Orbit>;
   frameRef: RefObject<SafeFrame | null>;
-  hologram: 'avatar' | 'video';
+  /** His own colours on film, a blue hologram, or his own colours in 3D. */
+  hologram: 'avatar' | 'video' | '3d';
   clip: HologramClip;
   /** Increment to replay Luca's audible welcome after a user gesture. */
   replayKey?: number;
   onVideoUnavailable?: () => void;
   onChefScreenRect?: (rect: ChefScreenRect) => void;
   recipeId?: string;
-  stepNumber: number;
+  /** Show his 3D avatar, whose lips and hands follow the voice, instead of his film. */
+  avatar?: boolean;
+  /** What he says or does in this step. */
+  words?: string;
   pose?: ChefPose;
   /** Luca's separate voice recording is used, so his clip plays without its sound. */
   silent?: boolean;
@@ -177,7 +194,8 @@ export function KitchenScene({
   onVideoUnavailable,
   onChefScreenRect,
   recipeId,
-  stepNumber,
+  avatar,
+  words,
   pose = 'pasta',
   silent,
   speaking,
@@ -215,8 +233,8 @@ export function KitchenScene({
         replayKey={replayKey}
         onVideoUnavailable={onVideoUnavailable}
         onChefScreenRect={onChefScreenRect}
-        recipeId={recipeId}
-        stepNumber={stepNumber}
+        avatar={avatar}
+        words={words}
         pose={pose}
         silent={silent}
         speaking={speaking}

@@ -108,6 +108,8 @@ export function VideoHologram({
   replayKey = 0,
   onUnavailable,
   silent = false,
+  hidden = false,
+  onVoice,
 }: {
   clip: HologramClip;
   replayKey?: number;
@@ -116,7 +118,12 @@ export function VideoHologram({
   onScreenRect?: unknown;
   /** Never play the clip's own sound: Luca's separate recording is used instead. */
   silent?: boolean;
+  /** Only his voice: the 3D avatar stands in his place. */
+  hidden?: boolean;
+  /** The clip's own sound starts or stops being heard. */
+  onVoice?: (speaking: boolean) => void;
 }) {
+  const voiced = useRef(false);
   const mesh = useRef<Mesh>(null);
   const shown = useRef<Playing | null>(null);
   const leaving = useRef<Playing | null>(null);
@@ -218,6 +225,9 @@ export function VideoHologram({
 
   useFrame(({ camera, clock }, delta) => {
     if (!mesh.current || !shown.current) return;
+    const { video } = shown.current;
+    const heard = !video.muted && !video.paused;
+    if (heard !== voiced.current) onVoice?.((voiced.current = heard));
     const key = { ...CHROMA_KEY, ...clip.key };
     const uniforms = (mesh.current.material as ShaderMaterial).uniforms;
     fade.current = Math.min(1, fade.current + delta / FADE);
@@ -246,7 +256,7 @@ export function VideoHologram({
   if (!ready) return null;
   return (
     // Drawn after the see-through things behind him (the wall sign), whatever the angle.
-    <mesh ref={mesh} position-y={base} material={material} renderOrder={2}>
+    <mesh ref={mesh} position-y={base} material={material} renderOrder={2} visible={!hidden}>
       <planeGeometry args={[frame.width, frame.height]} />
     </mesh>
   );

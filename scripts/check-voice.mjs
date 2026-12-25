@@ -117,4 +117,47 @@ assert.match(analyse(new Float32Array(rate), rate).warnings.join(), /almost noth
 assert.ok(analyse(new Float32Array(rate), rate).silent, 'a blocked microphone');
 assert.ok(!quiet.silent && !analyse(make(0, 0.001), rate).silent, 'a whisper or an empty room is not a blocked microphone');
 
-console.log(`ok: ${recipes.length} recipes, ${recipes.reduce((sum, recipe) => sum + voice.coreScenes(recipe).length, 0)} scenes to record, scripts, priority, sound analysis`);
+// --- lips: a buzz shaped like each vowel gives that vowel's mouth, and hiss or silence closes it
+const { mouthTrack, mouthAt, saidBy } = await import('../src/voice/mouth.ts');
+const vowel = (...peaks) => {
+  let sound = Float32Array.from({ length: rate }, (_, i) => (i % Math.round(rate / 120) === 0 ? 1 : 0));
+  for (const hz of peaks) {
+    const pull = Math.exp((-Math.PI * 90) / rate);
+    const turn = 2 * pull * Math.cos((2 * Math.PI * hz) / rate);
+    let [one, two] = [0, 0];
+    sound = sound.map((value) => {
+      const next = value + turn * one - pull * pull * two;
+      [two, one] = [one, next];
+      return next;
+    });
+  }
+  const top = sound.reduce((most, value) => Math.max(most, Math.abs(value)), 0);
+  return sound.map((value) => (value / top) * 0.4);
+};
+const middle = (sound) => mouthAt(mouthTrack(sound, rate), 0.5);
+const [ah, oh, ee] = [middle(vowel(750, 1250, 2600)), middle(vowel(420, 800, 2500)), middle(vowel(300, 2250, 2950))];
+assert.ok(ah.open > 0.7 && ah.open > oh.open && ah.open > ee.open, JSON.stringify({ ah, oh, ee }));
+assert.ok(oh.round > 0.5 && ah.round < 0.2 && ee.round < 0.1, JSON.stringify({ ah, oh, ee }));
+assert.ok(ee.wide > 0.5 && ah.wide < 0.2 && oh.wide < 0.1, JSON.stringify({ ah, oh, ee }));
+const hiss = middle(Float32Array.from({ length: rate }, (_, i) => (i % 2 ? 0.2 : -0.2)));
+assert.ok(hiss.open < 0.2, 'teeth together on "s"');
+assert.deepEqual(middle(new Float32Array(rate)), { open: 0, round: 0, wide: 0 });
+// A pause does not move his hands on: 1 s of voice, 2 s of nothing, 1 s of voice.
+const paused = mouthTrack(Float32Array.from([...vowel(750, 1250), ...new Float32Array(rate * 2), ...vowel(750, 1250)]), rate);
+assert.ok(Math.abs(saidBy(paused, 0, 4, 1.2) - 0.5) < 0.05 && Math.abs(saidBy(paused, 0, 4, 2.9) - 0.5) < 0.05);
+
+// --- hands: they follow the words, in the order he says them
+const { cuesOf, moveAt } = await import('../src/voice/cues.ts');
+const moves = (text) => cuesOf(text).map((cue) => cue.move);
+assert.deepEqual(moves('Now cut the guanciale into strips, and cook it in the pan.'), ['chop', 'stir']);
+assert.deepEqual(moves('Mix the eggs. Add the pecorino and a little pasta water, and toss.'), ['mix', 'sprinkle', 'pour', 'toss']);
+assert.deepEqual(moves('Taglia il guanciale. Mescola le uova, poi aggiungi il pecorino.'), ['chop', 'mix', 'sprinkle']);
+assert.deepEqual(moves(''), []);
+const steps = cuesOf('Cut the guanciale. Cook it in the pan. Mamma mia!');
+assert.deepEqual([moveAt(steps, 0), moveAt(steps, 0.5), moveAt(steps, 1), moveAt(steps, null), moveAt([], null), moveAt([], 0)], ['chop', 'stir', 'kiss', 'stir', 'idle', 'talk']);
+// Every movement a script can ask for is in his 3D file.
+const glb = readFileSync(new URL('../assets/models/chef/luca-speaking.glb', import.meta.url));
+const clips = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString()).animations.map((clip) => clip.name);
+for (const lines of Object.values(CARBONARA)) for (const move of [...moves(lines.en), ...moves(lines.it), 'idle']) assert.ok(clips.includes(move), move);
+
+console.log(`ok: ${recipes.length} recipes, ${recipes.reduce((sum, recipe) => sum + voice.coreScenes(recipe).length, 0)} scenes to record, scripts, priority, sound analysis, lips, movements`);

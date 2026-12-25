@@ -496,7 +496,8 @@ const TESTS = {
     await page.getByLabel('Find a recipe').fill('tira');
     await page.getByText('No recipe matches').waitFor();
     await page.getByLabel('Find a recipe').fill('');
-    ok((await page.locator('.studio-card').count()) === 1, 'search, and only the Carbonara is listed');
+    // The tests run side by side: the recipe of `ownrecipe` may be there too.
+    await until(async () => (await page.locator('.studio-card', { hasNotText: 'Focaccia genovese' }).count()) === 1, 'search, and only the Carbonara is listed');
     await button(page, 'Completed', true).click();
     await page.getByText('No recipe matches').waitFor();
     ok(true, 'filters');
@@ -602,6 +603,31 @@ const PLAYBACK = {
     await sleep(600);
     ok(!(await page.evaluate(() => heard.now())), 'leaving the kitchen stops him');
     ok(!(await page.evaluate(() => heard.twice.length)), `never two voices in the kitchen ${await page.evaluate(() => JSON.stringify(heard.twice.slice(0, 3)))}`);
+  },
+  async avatar() {
+    const page = await open({ signedIn: false });
+    const complaints = [];
+    page.on('console', (message) => /avatar failed|GLTFLoader|WebGL.*error/i.test(message.text()) && complaints.push(message.text()));
+    await page.route('**/api/voice**', (route) => route.abort());
+    const model = page.waitForResponse((response) => /luca-speaking\.[0-9a-f]+\.glb/.test(response.url()));
+    await page.goto(`${WEB}/kitchen?recipeId=${RECIPE}&step=2&mode=3d`);
+    ok((await model).ok(), 'the 3D tab loads his avatar');
+    const skip = page.getByText('Skip intro');
+    if (await skip.count()) await skip.click();
+    await button(page, 'Replay Chef Luca').click();
+    await until(() => page.evaluate(() => heard.video() === 1), 'the avatar speaks with his filmed voice');
+    await sleep(1500);
+    await shot(page, 'avatar-welcome');
+    await button(page, 'Start cooking with Chef Luca').click();
+    await sleep(2500);
+    await shot(page, 'avatar-step2');
+    await button(page, 'Next recipe step').click();
+    await sleep(2500);
+    await shot(page, 'avatar-step3');
+    await page.getByRole('tab', { name: 'Natural' }).click();
+    await sleep(1200);
+    await shot(page, 'avatar-natural');
+    ok(!complaints.length, `no loading errors ${complaints.slice(0, 2)}`);
   },
   async steps() {
     const title = 'Toast the pepper';

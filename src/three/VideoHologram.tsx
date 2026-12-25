@@ -29,6 +29,8 @@ export function VideoHologram({
   onUnavailable?: () => void;
   onScreenRect?: (rect: ChefScreenRect) => void;
   silent?: boolean;
+  hidden?: boolean;
+  onVoice?: (speaking: boolean) => void;
 }) {
   const { size } = useThree();
   const point = useMemo(() => new Vector3(), []);

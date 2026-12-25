@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { Color, DoubleSide, ShaderMaterial } from 'three';
+import { Color, DoubleSide, ShaderMaterial, type Material } from 'three';
 
 import { HOLOGRAM_LOOK } from '@/hologram/config';
 
@@ -73,4 +73,37 @@ export function useHologramMaterial(): ShaderMaterial {
     time.value = clock.getElapsedTime();
   });
   return hologramMaterial;
+}
+
+/**
+ * Gives a model with its own colours the same hologram look as Luca's film: blue light, scanlines and a bright edge,
+ * but solid, so the kitchen does not show through him. `amount` is 0 for his own colours and 1 for the hologram.
+ */
+export function addHologram(material: Material, amount: { value: number }) {
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, {
+      uHologram: amount,
+      uHologramTime: time,
+      uTint: { value: new Color(HOLOGRAM_LOOK.color) },
+      uRim: { value: new Color(HOLOGRAM_LOOK.rim) },
+    });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vHologramY;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvHologramY = (modelMatrix * vec4(transformed, 1.0)).y;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vHologramY;\nuniform float uHologram;\nuniform float uHologramTime;\nuniform vec3 uTint;\nuniform vec3 uRim;')
+      .replace(
+        '#include <opaque_fragment>',
+        /* glsl */ `
+        float glow = smoothstep(0.0, 0.55, dot(outgoingLight, vec3(0.299, 0.587, 0.114)));
+        float edge = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.5);
+        float line = 0.5 + 0.5 * sin(vHologramY * 165.0 - uHologramTime * 2.5);
+        vec3 ghost = (mix(uTint, uRim, glow * 0.8) * (0.035 + 1.15 * glow) + uTint * edge * 0.7) * (0.8 + 0.2 * line);
+        outgoingLight = mix(outgoingLight, ghost, uHologram);
+        #include <opaque_fragment>`,
+      );
+  };
+  // One shader for all of them.
+  material.customProgramCacheKey = () => 'hologram';
+  material.needsUpdate = true;
 }

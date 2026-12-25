@@ -14,9 +14,9 @@ import {
 } from 'three';
 
 import type { StationClip } from '@/data/types';
-import { AR_CLIP, getARClip, LUCA_AVATAR } from '@/hologram/config';
+import { AR_AVATAR_MODEL, AR_CLIP, getARClip, LUCA_AVATAR } from '@/hologram/config';
 import { createFace } from '@/voice/face';
-import { voiceLevel } from '@/voice/player';
+import { voiceNow } from '@/voice/player';
 
 import { STAND_IN_CHEF } from './assets';
 import { loadModel } from './models';
@@ -222,7 +222,7 @@ function RiggedChef({ url, height, clip, speaking }: { url: string; height: numb
       current.current = wanted;
     }
     parts.mixer.update(Math.min(delta, 0.1));
-    parts.face(clock.getElapsedTime(), Math.min(delta, 0.1), speaking.current, voiceLevel());
+    parts.face(clock.getElapsedTime(), Math.min(delta, 0.1), speaking.current, voiceNow()?.mouth ?? null);
   });
 
   if (!rig) return null;
@@ -252,7 +252,7 @@ export function Chef({
   speaking: RefObject<boolean>;
   onSpeaking: (speaking: boolean) => void;
 }) {
-  const avatar = LUCA_AVATAR.model;
+  const avatar = AR_AVATAR_MODEL;
   const avatarUrl = typeof avatar === 'number' ? Asset.fromModule(avatar).uri : avatar;
   return (
     <>

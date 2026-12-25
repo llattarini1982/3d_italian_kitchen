@@ -123,7 +123,7 @@ src/services/chefService.ts   The one call site for Ask the Chef
 src/services/voice.ts    Speech-to-text (guarded)
 src/state/timers.ts      Step timers
 backend/                 Vercel functions + Neon Postgres (separate project)
-assets/models/           Put chef/luca.glb here
+assets/models/           Put chef/luca-speaking.glb here
 assets/holograms/        Green-screen clips
 eas.json
 ```
@@ -142,12 +142,14 @@ Open `/studio` on the web version to add and publish recipes, and to record, pre
 
 ### 1. Luca's `.glb` avatar
 
-1. Export a rigged, animated model as a single binary glTF file and save it as `assets/models/chef/luca.glb` (`assets/models/luca.glb` also works). Stand it upright, feet at the origin, about 1.8 m tall. Keep it small (aim under 10 MB) because it ships inside the app.
+Luca's own 3D scan is already in place, as the "3D" tab of the 3D Kitchen. When a step has a Chef Studio recording it is also the "Hologram" tab, in blue: his lips form the sounds of the recording (`src/voice/mouth.ts`) and his hands follow its words (`src/voice/cues.ts`). While it has no recording to say, his filmed clip gives it his voice. To replace it:
+
+1. Export a rigged, animated model as a single binary glTF file and save it as `assets/models/chef/luca-speaking.glb`. Stand it upright, feet at the origin, about 1.8 m tall. Keep it small (aim under 10 MB) because it ships inside the app.
 2. In `src/hologram/config.ts`, change `LUCA_AVATAR`:
 
    ```ts
    export const LUCA_AVATAR = {
-     model: require('../../assets/models/chef/luca.glb') as number | string | null,
+     model: require('../../assets/models/chef/luca-speaking.glb') as number | string | null,
      scale: 1,       // raise or lower until he stands about 1.8 units tall
      rotationY: 0,   // radians; Math.PI turns him around
      arScale: 0.25,  // size on a real counter in AR
@@ -155,11 +157,11 @@ Open `/studio` on the web version to add and publish recipes, and to record, pre
    ```
 
    A remote `https://...glb` URL string works in place of `require(...)`.
-3. Name the animation clips in your 3D tool. For each step the 3D kitchen plays the first clip that exists, in this order: `<recipe-id>:step-<n>` (for example `tagliatelle-al-ragu:step-3`), `step-<n>`, the pose (`stir`, `pasta` or `talk`), then `idle`. One `idle` clip is enough to start.
-4. In AR, ViroReact cannot check which clips a file contains, so it plays the clip named after the pose (`stir` or `pasta`). Include those two, or edit `arClipName()` in the same file.
+3. Name the animation clips after the movements in `src/voice/cues.ts` (`talk`, `stir`, `mix`, `chop`, `pour`, `sprinkle`, `toss`, `lift`, `show`, `kiss`, `wave`, `point`) plus `idle`. A missing one falls back to `talk`, then `idle`. For lips that follow the sound, add the shapes `mouthOpen`, `mouthRound` and `mouthWide`. For tools in his hands on the web, add bones `grip.L` and `grip.R`.
+4. AR keeps his filmed clips until you set `AR_AVATAR_MODEL` in the same file. ViroReact cannot check which clips a file contains, so it plays the clip named after the pose (`stir` or `pasta`). Include those two, or edit `arClipName()` in the same file.
 5. Restart the dev server after adding the file (`npx expo start -c`). `metro.config.js` already bundles `.glb`, `.gltf`, `.hdr` and `.ktx2`.
 
-The app keeps the model's shape and animation and replaces its materials with the blue hologram shader. Colours are set in `HOLOGRAM_LOOK`. If the file is missing or fails to load, the procedural chef in `src/three/PlaceholderChef.tsx` is shown.
+The app keeps the model's own colours. A model without textures gets the blue hologram look (`HOLOGRAM_LOOK`). If it fails to load, the web shows his film and the phone apps show `src/three/PlaceholderChef.tsx`.
 
 ### 2. Green-screen video clips
 
