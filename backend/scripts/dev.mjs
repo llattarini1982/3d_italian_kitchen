@@ -44,7 +44,7 @@ export async function start({ port = 3001, directory, password = 'local-kitchen-
   process.env.STUDIO_PASSWORD = password;
   const db = await useLocalPostgres(directory);
   const handlers = {};
-  for (const name of ['studio', 'voice', 'voice-audio', 'recipes']) handlers[`/api/${name}`] = await import(`../api/${name}.ts`);
+  for (const name of ['studio', 'voice', 'voice-audio', 'recipes', 'recipe-photo']) handlers[`/api/${name}`] = await import(`../api/${name}.ts`);
   const server = createServer(async (incoming, outgoing) => {
     const url = new URL(incoming.url, `http://${incoming.headers.host}`);
     const handler = handlers[url.pathname]?.[incoming.method];

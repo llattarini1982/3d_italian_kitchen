@@ -27,9 +27,15 @@ const images: Record<string, number> = {
   tiramisu: require('../../assets/images/recipes/tiramisu.jpg'),
 };
 
-/** Remote URL if the backend sent one, else the bundled photo for that id, else a stock photo. */
+/** A recipe Luca wrote in Chef Studio. The server only accepts ids like this for them: see backend/lib/studio.ts. */
+export const isOwnRecipe = (id: string) => id.startsWith('own-');
+
+/** Remote URL if the backend sent one (its own photos come without its address), else the bundled photo for that id, else a stock photo. */
 function withImage({ imageUrl, ...recipe }: RecipeData): Recipe {
-  return { ...recipe, image: imageUrl ?? images[recipe.id] ?? images['tagliatelle-al-ragu'] };
+  const remote = imageUrl?.startsWith('/') ? `${API_URL}${imageUrl}` : imageUrl;
+  // Only a draft of his has no photo yet. Another dish would look like a mistake.
+  const stock: number = isOwnRecipe(recipe.id) ? require('../../assets/images/kitchen/luca-portrait.jpg') : images['tagliatelle-al-ragu'];
+  return { ...recipe, image: remote ?? images[recipe.id] ?? stock };
 }
 
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
@@ -56,15 +62,17 @@ function isRecipeData(value: any): value is RecipeData {
     ) &&
     Array.isArray(value.notes) &&
     value.notes.every(isText) &&
-    (value.imageUrl === undefined || (isText(value.imageUrl) && value.imageUrl.startsWith('https://')))
+    (value.imageUrl === undefined || (isText(value.imageUrl) && /^(https:\/\/|\/api\/)/.test(value.imageUrl)))
   );
 }
 
-/** Valid recipes from a payload, or null when there is nothing usable. */
+const usable = (payload: unknown): Recipe[] => (Array.isArray(payload) ? payload.filter(isRecipeData).map(withImage) : []);
+
+/** Valid recipes from a payload, or null when it is no list. A server that only has recipes from the studio adds them to the bundled ones. */
 function parse(payload: unknown): Recipe[] | null {
   if (!Array.isArray(payload)) return null;
-  const valid = payload.filter(isRecipeData).map(withImage);
-  return valid.length ? valid : null;
+  const valid = usable(payload);
+  return valid.some((recipe) => !isOwnRecipe(recipe.id)) ? valid : [...bundledRecipes, ...valid];
 }
 
 const isAddedStep = (value: any): value is AddedStep =>
@@ -77,6 +85,8 @@ const CACHE_KEY = 'italian-kitchen-3d.recipes.v1';
 const STEPS_KEY = 'italian-kitchen-3d.added-steps.v1';
 let plain = bundledRecipes;
 let current = bundledRecipes;
+/** Without the drafts. */
+let visible = bundledRecipes;
 /** The studio has shown its own steps, public or not: what visitors get may no longer replace them. */
 let inStudio = false;
 const listeners = new Set<() => void>();
@@ -84,13 +94,14 @@ const listeners = new Set<() => void>();
 function publish(next: Recipe[], steps: AddedStep[]) {
   plain = next;
   current = next.map((recipe) => withAddedSteps(recipe, steps));
+  visible = current.filter((recipe) => !recipe.draft);
   listeners.forEach((listener) => listener());
 }
 
-/** For Chef Studio: shows every added step on this device, also the ones visitors cannot see yet. */
-export function showStudioSteps(steps: AddedStep[]) {
+/** For Chef Studio: shows everything Luca added on this device, also what visitors cannot see yet. */
+export function showStudio(steps: AddedStep[], own: unknown) {
   inStudio = true;
-  publish(plain, steps);
+  publish([...plain.filter((recipe) => !isOwnRecipe(recipe.id)), ...usable(own)], steps);
 }
 
 /** A studio preview that is opened or refreshed by its address needs the unpublished steps too. */
@@ -135,10 +146,11 @@ function subscribe(listener: () => void) {
   };
 }
 
-export function useRecipes(): Recipe[] {
+/** Every recipe, for the lists. Only the studio asks for the drafts too. */
+export function useRecipes(drafts = false): Recipe[] {
   return useSyncExternalStore(
     subscribe,
-    () => current,
+    () => (drafts ? current : visible),
     () => bundledRecipes,
   );
 }
@@ -147,7 +159,7 @@ export function useRecipes(): Recipe[] {
 export function useRecipe(id: string | undefined, fallbackId: string): Recipe;
 export function useRecipe(id: string | undefined): Recipe | undefined;
 export function useRecipe(id: string | undefined, fallbackId?: string): Recipe | undefined {
-  const recipes = useRecipes();
+  const recipes = useRecipes(true);
   const found = recipes.find((recipe) => recipe.id === id);
   if (found || !fallbackId) return found;
   return recipes.find((recipe) => recipe.id === fallbackId) ?? recipes[0];

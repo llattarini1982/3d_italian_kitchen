@@ -36,7 +36,7 @@ const expired = `1000.${token.split('.')[1]}`;
 for (const bad of ['', forged, expired, token.slice(0, -2)]) {
   assert.equal((await call('/api/studio', { as: bad })).status, 401);
   assert.equal((await upload(m4a(1), {}, bad)).status, 401);
-  for (const action of ['script', 'title', 'step-add', 'step-edit', 'step-remove', 'tip-add', 'tip-edit', 'tip-remove', 'publish', 'delete', 'restore', 'edit', 'ready', 'unpublish']) assert.equal((await act({ action, id: crypto.randomUUID(), ids: [] }, bad)).status, 401, action);
+  for (const action of ['script', 'title', 'step-add', 'step-edit', 'step-remove', 'tip-add', 'tip-edit', 'tip-remove', 'recipe-save', 'recipe-publish', 'recipe-remove', 'publish', 'delete', 'restore', 'edit', 'ready', 'unpublish']) assert.equal((await act({ action, id: crypto.randomUUID(), ids: [] }, bad)).status, 401, action);
   assert.equal((await call('/api/voice?recipe=spaghetti-alla-carbonara&preview=1', { as: bad })).status, 401);
 }
 
@@ -184,10 +184,55 @@ assert.equal((await db.query('select count(*)::int as n from voice_files')).rows
 assert.equal((await act({ ...tip, action: 'tip-edit', sceneId: tipId })).status, 404, 'an old page cannot bring it back');
 for (const sceneId of ['tip-1', 'encouragement-1', 'serve']) assert.equal((await act({ action: 'tip-remove', recipeId: R, sceneId })).status, 400, sceneId);
 
+// --- recipes of his own: private until he publishes them
+const listed = async (query = '', as = '') => (await call(`/api/recipes${query}`, { as })).json.recipes;
+const cake = { name: " Nonna's cake; the good one ", description: 'Soft.', category: 'Dolci', difficulty: 'Easy', timeMinutes: 40, servings: 6, regionId: 'liguria', regionName: 'Liguria', ingredients: [{ name: 'Flour', amount: '300 g', chefTip: '' }], steps: [{ id: 'step-a', title: 'Mix', instruction: 'Mix it.' }, { id: 'step-b', title: 'Bake', instruction: 'Bake it.', timerMinutes: 30 }], notes: ['Let it cool.'], evil: 1 };
+const cakeId = 'own-0a1b2c3d-4e5f';
+const save = (change = {}, extra = {}) => act({ action: 'recipe-save', id: cakeId, recipe: { ...cake, ...change }, ...extra });
+const jpeg = (fill) => { const b = Buffer.alloc(900, fill); b.set([0xff, 0xd8, 0xff]); return b; };
+const dataUrl = (bytes) => `data:image/jpeg;base64,${bytes.toString('base64')}`;
+for (const bad of [{ name: ' ' }, { name: 'x'.repeat(81) }, { category: 'Fish' }, { timeMinutes: 1.5 }, { servings: 0 }, { regionId: '../x' }, { ingredients: [] }, { ingredients: [{ name: 'Salt', amount: '' }] }, { ingredients: [{ name: 'Salt', amount: '1' }, { name: 'salt ', amount: '2' }] }, { steps: [] }, { steps: [{ ...cake.steps[0], timerMinutes: 0 }] }, { steps: [cake.steps[0], cake.steps[0]] }, { steps: [{ ...cake.steps[0], id: 'welcome' }] }, { notes: [''] }]) assert.equal((await save(bad)).status, 400, JSON.stringify(bad));
+assert.equal((await save({}, { id: 'spaghetti-alla-carbonara' })).status, 400, 'the recipes of the app are out of reach');
+assert.equal((await save({}, { photo: dataUrl(Buffer.from('<svg onload=alert(1)>')) })).status, 400);
+assert.equal((await call('/api/studio')).json.recipes.length, 0, 'a refused recipe leaves nothing behind');
+state = (await save()).json;
+assert.deepEqual(state.recipes, [{ ...cake, evil: undefined, id: cakeId, name: "Nonna's cake; the good one", ingredients: [{ name: 'Flour', amount: '300 g' }], draft: true }].map(({ evil, ...rest }) => rest));
+assert.deepEqual(await listed(), [], 'visitors do not get a draft');
+assert.equal((await listed('?preview=1', token))[0].draft, true);
+assert.equal((await act({ action: 'recipe-publish', id: cakeId, published: true })).status, 409, 'not without a photo');
+const beforePhoto = state.storageBytes;
+state = (await save({}, { photo: dataUrl(jpeg(1)) })).json;
+assert.equal(state.storageBytes, beforePhoto + 900);
+const [{ imageUrl }] = state.recipes;
+const picture = await call(imageUrl, { as: '' });
+assert.equal(picture.headers.get('content-type'), 'image/jpeg');
+assert.deepEqual(Buffer.from(await picture.response.arrayBuffer()), jpeg(1));
+assert.equal((await call(`/api/recipe-photo?id=${crypto.randomUUID()}`)).status, 404);
+assert.equal((await call("/api/recipe-photo?id=x'")).status, 404);
+await act({ action: 'recipe-publish', id: cakeId, published: true });
+const [shown] = await listed();
+assert.deepEqual([shown.id, shown.imageUrl, 'draft' in shown], [cakeId, imageUrl, false]);
+assert.equal((await act({ action: 'recipe-remove', id: cakeId })).status, 409, 'a live recipe cannot be deleted');
+await upload(m4a(9), { recipeId: cakeId, sceneId: 'step-a' });
+await upload(m4a(9), { recipeId: cakeId, sceneId: 'step-b' });
+state = (await save({ name: 'Cake', steps: [cake.steps[1]] })).json;
+assert.deepEqual([state.recipes[0].name, state.recipes[0].imageUrl], ['Cake', imageUrl], 'a change without a photo keeps the photo');
+assert.equal((await listed())[0].name, 'Cake', 'and is live at once');
+assert.deepEqual(state.recordings.filter((r) => r.recipeId === cakeId).map((r) => r.sceneId), ['step-b'], 'a removed step takes its recording with it');
+assert.notEqual((await save({}, { photo: dataUrl(jpeg(2)) })).json.recipes[0].imageUrl, imageUrl, 'a new photo has a new address');
+await act({ action: 'recipe-publish', id: cakeId, published: false });
+assert.deepEqual(await listed(), []);
+const rest = state.recordings.length - 1;
+state = (await act({ action: 'recipe-remove', id: cakeId })).json;
+assert.ok(!JSON.stringify(state).includes(cakeId), 'nothing of it is left');
+assert.equal(state.recordings.length, rest, 'and nothing else is gone');
+assert.equal((await db.query("select count(*)::int as n from voice_files where path like '%own-%'")).rows[0].n, 0);
+assert.equal((await act({ action: 'recipe-remove', id: 'spaghetti-alla-carbonara' })).status, 404);
+
 // --- guessing the password is slow
 let last = 0;
 for (let i = 0; i < 6; i += 1) last = (await act({ action: 'login', password: 'guess' }, '')).status;
 assert.equal(last, 429);
 
 await close();
-console.log('ok: sign-in, privacy, uploads, versions, publishing, trimming, deleting, languages, renaming, own steps, own tips');
+console.log('ok: sign-in, privacy, uploads, versions, publishing, trimming, deleting, languages, renaming, own steps, own tips, own recipes');

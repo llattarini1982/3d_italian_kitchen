@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useAssets } from 'expo-asset';
-import { bundledRecipes } from '@/data/recipes';
+import { bundledRecipes, useRecipe } from '@/data/recipes';
 import { useFrame, useThree } from '@react-three/fiber';
 import {
   AdditiveBlending,
@@ -566,7 +566,10 @@ function IngredientProp({ kind, color, materials }: { kind: PropKind; color: str
 
 /** The recipe's own ingredients laid out on the island: one row, or two for long lists. */
 function IslandIngredients({ materials, recipeId }: { materials: KitchenMaterials; recipeId?: string }) {
-  const names = bundledRecipes.find((recipe) => recipe.id === recipeId)?.ingredients.map((item) => item.name) ?? [];
+  // The bundled list first: the island is arranged for it. Recipes from Chef Studio are only on the server, and twelve things fit.
+  const known = useRecipe(recipeId);
+  const recipe = bundledRecipes.find((item) => item.id === recipeId) ?? known;
+  const names = recipe?.ingredients.slice(0, 12).map((item) => item.name) ?? [];
   const narrow = useNarrow();
   const rows = narrow ? Math.ceil(names.length / 4) : names.length > 6 ? 2 : 1;
   const perRow = Math.ceil(names.length / rows);

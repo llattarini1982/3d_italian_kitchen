@@ -50,6 +50,8 @@ export type Recipe = {
   /** Already part of `steps`. The cooking station needs them to find each one's place among its scenes. */
   added?: AddedStep[];
   notes: string[];
+  /** Written in Chef Studio and not published: only the studio and its previews show it. */
+  draft?: boolean;
   chefsPick?: boolean;
   popular?: boolean;
 };

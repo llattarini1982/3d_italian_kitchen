@@ -1,10 +1,12 @@
 import { router } from 'expo-router';
 
-/** Recipes that are ready to cook today. Every other recipe shows "Coming soon" and cannot be opened. */
+import { isOwnRecipe } from '@/data/recipes';
+
+/** Recipes that are ready to cook today, next to the ones published in Chef Studio. Every other recipe shows "Coming soon" and cannot be opened. */
 export const OPEN_RECIPE_IDS = ['spaghetti-alla-carbonara'] as const;
 
 export function isComingSoon(id: string): boolean {
-  return !(OPEN_RECIPE_IDS as readonly string[]).includes(id);
+  return !isOwnRecipe(id) && !(OPEN_RECIPE_IDS as readonly string[]).includes(id);
 }
 
 /** Opens a recipe from a list: nothing for coming-soon recipes, the paywall for locked Pro ones. */
@@ -13,14 +15,14 @@ export function openRecipe(id: string, isPro: boolean) {
   router.push(isRecipeLocked(id, isPro) ? '/paywall' : `/recipe/${id}`);
 }
 
-/** Recipes that stay free for everyone. Every other recipe is part of Italian Kitchen Pro. */
+/** Recipes that stay free for everyone, like the ones published in Chef Studio. Every other recipe is part of Italian Kitchen Pro. */
 export const FREE_RECIPE_IDS = ['tagliatelle-al-ragu', 'spaghetti-alla-carbonara'] as const;
 
 /** Ask the Chef questions a free user can ask per app session. */
 export const FREE_ASK_CHEF_QUESTIONS = 2;
 
 export function isFreeRecipe(id: string): boolean {
-  return (FREE_RECIPE_IDS as readonly string[]).includes(id);
+  return isOwnRecipe(id) || (FREE_RECIPE_IDS as readonly string[]).includes(id);
 }
 
 /** True when this recipe needs Italian Kitchen Pro and the user doesn't have it. */
