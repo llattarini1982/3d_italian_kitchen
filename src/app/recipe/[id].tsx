@@ -157,8 +157,9 @@ export default function RecipeScreen() {
           }
         />
         <View style={styles.secondaryRow}>
-          <TintedButton label="Step-by-Step" icon="list-outline" onPress={() => router.push(`/steps/${recipe.id}`)} />
+          <TintedButton stacked label="Step-by-Step" icon="list-outline" onPress={() => router.push(`/steps/${recipe.id}`)} />
           <TintedButton
+            stacked
             label="AR Chef"
             icon="scan-outline"
             onPress={() =>
@@ -169,6 +170,7 @@ export default function RecipeScreen() {
             }
           />
           <TintedButton
+            stacked
             label="Ask the Chef"
             icon="chatbubble-ellipses-outline"
             onPress={() => router.push({ pathname: '/ask-chef', params: { recipeId: recipe.id, step: '1' } })}

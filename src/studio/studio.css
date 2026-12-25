@@ -177,12 +177,6 @@
 .sound-shape span { font-family: var(--semi); font-variant-numeric: tabular-nums; }
 .sound-trim { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; font-size: 15px; }
 
-@media (min-width: 720px) {
-  .studio:not(.is-booth) { padding-top: 32px; }
-  .studio-facts { grid-template-columns: repeat(6, auto); }
-  .studio-facts div:not(:first-child) { padding-left: 16px !important; }
-  .studio-head h1 { font-size: 32px; }
-}
 /* A phone on its side: text left, buttons right. */
 @media (orientation: landscape) and (max-height: 520px) {
   .booth { max-width: none; display: grid; grid-template: auto 1fr / 1fr 300px; }

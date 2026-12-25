@@ -12,12 +12,14 @@ import { Stack, useGlobalSearchParams, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { WelcomeIntro } from '@/components/WelcomeIntro';
 import { FavoritesProvider } from '@/state/FavoritesProvider';
 import { ProProvider } from '@/state/ProContext';
 import { colors, fonts } from '@/theme/colors';
+import { PHONE_WIDTH, usePhoneFrame } from '@/theme/frame';
 import { unlockVoice } from '@/voice/player';
 
 SplashScreen.preventAutoHideAsync();
@@ -31,6 +33,8 @@ export default function RootLayout() {
   // And so do the pages it opens to hear a recording.
   const { preview } = useGlobalSearchParams();
   const skipsIntro = path.startsWith('/webar') || path.startsWith('/studio') || preview === '1';
+  // On a computer the website looks like the phone app. WebAR has its own wide layout.
+  const framed = usePhoneFrame() && !path.startsWith('/webar');
   const [loaded] = useFonts({
     LibreBaskerville_400Regular,
     LibreBaskerville_700Bold,
@@ -50,7 +54,8 @@ export default function RootLayout() {
   }
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.cream }}>
+    <GestureHandlerRootView style={[styles.root, framed && styles.backdrop]}>
+      <View style={[styles.root, framed && styles.phone]}>
       <FavoritesProvider>
         <ProProvider>
         <StatusBar style="dark" />
@@ -79,6 +84,21 @@ export default function RootLayout() {
         {!introDone && !skipsIntro && <WelcomeIntro onDone={() => { unlockVoice(); setIntroDone(true); }} />}
         </ProProvider>
       </FavoritesProvider>
+      </View>
     </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.cream },
+  backdrop: { backgroundColor: colors.creamDark },
+  phone: {
+    width: '100%',
+    maxWidth: PHONE_WIDTH,
+    alignSelf: 'center',
+    overflow: 'hidden',
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+  },
+});

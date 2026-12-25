@@ -5,6 +5,7 @@ import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, fonts, gutter, radius } from '@/theme/colors';
+import { PHONE_WIDTH, usePhoneFrame } from '@/theme/frame';
 
 /**
  * One baked clip (810x1440): Luca's hologram welcome with his voice, then his silent idle loop.
@@ -30,7 +31,8 @@ function sayWelcome(player: VideoPlayer) {
 /** Full-screen welcome shown over the app when it opens. Start Cooking and Skip both close it. */
 export function WelcomeIntro({ onDone }: { onDone: () => void }) {
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { width: windowWidth, height } = useWindowDimensions();
+  const width = usePhoneFrame() ? PHONE_WIDTH : windowWidth;
   const [pointing, setPointing] = useState(false);
   // Buttons stay under Luca: centred, never wider than 420.
   const side = Math.max(gutter, (width - 420) / 2);

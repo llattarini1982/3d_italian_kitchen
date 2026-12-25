@@ -14,6 +14,7 @@ import { API_URL } from '@/runtime/environment';
 import { usePro } from '@/state/ProContext';
 import { isComingSoon, isRecipeLocked } from '@/state/proAccess';
 import { colors, fonts } from '@/theme/colors';
+import { PHONE_WIDTH, usePhoneFrame } from '@/theme/frame';
 import { KitchenCanvas } from '@/three/KitchenCanvas';
 import { clampOrbit, DEFAULT_ORBIT, ORBIT_LIMITS, type SafeFrame } from '@/three/KitchenScene';
 import { videoHologramInScene, type ChefScreenRect } from '@/three/VideoHologram';
@@ -54,7 +55,8 @@ export default function KitchenScreen() {
   const [replayKey, setReplayKey] = useState(0);
   const [mode, setMode] = useState<KitchenMode>(params.mode === 'video' ? 'video' : 'avatar');
   const [chefRect, setChefRect] = useState<ChefScreenRect | null>(null);
-  const { width } = useWindowDimensions();
+  const window = useWindowDimensions();
+  const width = usePhoneFrame() ? PHONE_WIDTH : window.width;
   const isWide = width >= 900;
   const isCompact = width < 480;
 

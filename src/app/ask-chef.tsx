@@ -128,7 +128,7 @@ export default function AskChefScreen() {
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <View style={styles.header}>
           <Tap onPress={() => router.back()} hitSlop={12} accessibilityLabel="Go back">
-            <Ionicons name="chevron-back" size={24} color={colors.terracottaDark} />
+            <Ionicons name="chevron-back" size={24} color={colors.white} />
           </Tap>
           <View style={styles.headerCopy}>
             <Text style={styles.title}>Italian Kitchen 3D</Text>
@@ -202,17 +202,25 @@ export default function AskChefScreen() {
   );
 }
 
+// The header lies on the kitchen photo, so it needs light text with a shadow.
+const onPhoto = {
+  color: colors.white,
+  textShadowColor: 'rgba(0, 0, 0, 0.7)',
+  textShadowRadius: 6,
+  textShadowOffset: { width: 0, height: 1 },
+};
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.terracottaDark },
   hero: { ...StyleSheet.absoluteFill, opacity: 0.95 },
   safe: { flex: 1 },
   flex: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 4 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8 },
   headerCopy: { flex: 1, alignItems: 'center' },
   headerSpacer: { width: 24 },
-  title: { fontFamily: fonts.serif, fontSize: 26, color: colors.terracottaDark },
-  subtitle: { fontFamily: fonts.sans, color: colors.terracottaDark, fontSize: 16 },
-  recipeHint: { fontFamily: fonts.sans, color: colors.ink, marginTop: 2 },
+  title: { ...onPhoto, fontFamily: fonts.serif, fontSize: 26 },
+  subtitle: { ...onPhoto, fontFamily: fonts.sans, fontSize: 16 },
+  recipeHint: { ...onPhoto, fontFamily: fonts.sans, marginTop: 2 },
   thread: { padding: 16, gap: 10, paddingBottom: 20 },
   bubble: { maxWidth: '86%', borderRadius: 20, borderCurve: 'continuous', paddingHorizontal: 14, paddingVertical: 12 },
   userBubble: { alignSelf: 'flex-end', backgroundColor: colors.card },

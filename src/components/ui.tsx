@@ -70,13 +70,16 @@ export function TintedButton({
   label,
   onPress,
   icon,
+  stacked,
 }: {
   label: string;
   onPress: () => void;
   icon?: keyof typeof Ionicons.glyphMap;
+  /** Icon above the label, so three fit side by side on a phone. */
+  stacked?: boolean;
 }) {
   return (
-    <Tap onPress={onPress} style={styles.tinted}>
+    <Tap onPress={onPress} style={[styles.tinted, stacked && styles.tintedStacked]}>
       {icon ? <Ionicons name={icon} size={18} color={colors.terracotta} /> : null}
       <Text style={styles.tintedLabel} maxFontSizeMultiplier={1.4} numberOfLines={1}>
         {label}
@@ -96,7 +99,7 @@ export function SectionHeader({
 }) {
   return (
     <View style={styles.sectionHeader}>
-      <Text style={type.title}>{title}</Text>
+      <Text style={[type.title, styles.sectionTitle]}>{title}</Text>
       {action && onAction ? (
         <Tap onPress={onAction} hitSlop={12}>
           <Text style={styles.sectionAction}>{action}</Text>
@@ -192,7 +195,7 @@ export function ListRow({
   subtitle?: string;
   image?: number | string;
   onPress: () => void;
-  /** Optional small label shown before the chevron, e.g. a gold PRO badge. */
+  /** Optional small label shown above the title, e.g. a gold PRO badge. */
   badge?: ReactNode;
   /** Hides the separator on the final row of a Group. */
   last?: boolean;
@@ -209,7 +212,8 @@ export function ListRow({
       {image ? <Image source={image} style={styles.rowImage} contentFit="cover" /> : null}
       <View style={[styles.rowBody, !last && styles.rowDivider]}>
         <View style={styles.rowCopy}>
-          <Text style={styles.rowTitle} numberOfLines={1}>
+          {badge}
+          <Text style={styles.rowTitle} numberOfLines={2}>
             {title}
           </Text>
           {subtitle ? (
@@ -218,7 +222,6 @@ export function ListRow({
             </Text>
           ) : null}
         </View>
-        {badge}
         <Ionicons name="chevron-forward" size={18} color={colors.line} />
       </View>
     </Tap>
@@ -259,12 +262,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
+  tintedStacked: { flexDirection: 'column', gap: 2, paddingHorizontal: 4, paddingVertical: 6 },
   tintedLabel: { fontFamily: fonts.sansSemi, fontSize: 15, color: colors.terracotta },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'baseline',
+    gap: 12,
   },
+  sectionTitle: { flexShrink: 1 },
   sectionAction: { fontFamily: fonts.sans, color: colors.terracotta, fontSize: 17 },
   chips: { gap: 8, paddingHorizontal: gutter },
   chip: {
