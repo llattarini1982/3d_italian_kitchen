@@ -395,6 +395,7 @@ const INGREDIENT_PROPS: [RegExp, PropKind, string][] = [
   [/tomato paste/i, 'bowl', '#a3241a'],
   [/passata/i, 'bowl', '#b8301f'],
   [/tomatoes/i, 'cluster', '#c0361f'],
+  [/white wine/i, 'bottle', '#c9b458'],
   [/wine/i, 'bottle', '#4a0f19'],
   [/olive oil/i, 'bottle', '#7d8a2e'],
   [/milk|b[eé]chamel/i, 'bowl', '#f4efe2'],

@@ -10,7 +10,7 @@ import { StepTimer } from '@/components/StepTimer';
 import { Tap } from '@/components/ui';
 import { INGREDIENT_PHOTOS } from '@/data/ingredientPhotos';
 import { useRecipe } from '@/data/recipes';
-import { scaleAmount } from '@/data/scaleAmount';
+import { ingredientAmount } from '@/data/scaleAmount';
 import { useProRecipeGate } from '@/state/useProRecipeGate';
 import { colors, fonts } from '@/theme/colors';
 import { filmedStep } from '@/webar/stations';
@@ -31,7 +31,7 @@ export default function ARChefScreen() {
   const step = index >= 0 ? recipe.steps[index] : undefined;
   const ingredients = recipe.ingredients.map((item, i) => ({
     name: item.name,
-    amount: scaleAmount(item.amount, recipe.servings, Number(people) || recipe.servings),
+    amount: ingredientAmount(recipe, item, Number(people) || recipe.servings),
     photo: INGREDIENT_PHOTOS[item.name]?.source,
     placed: placed.has(i),
   }));
