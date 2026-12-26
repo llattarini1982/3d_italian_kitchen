@@ -653,6 +653,7 @@ const PLAYBACK = {
       visitor = await open({ signedIn: false });
       const answer = visitor.waitForResponse(/\/api\/recipes/);
       await visitor.goto(`${WEB}/recipe/${RECIPE}`);
+      await visitor.getByText('Skip intro').click();
       await visitor.getByText('Steps', { exact: true }).first().click();
       await answer;
       await sleep(500);
@@ -800,6 +801,7 @@ const PLAYBACK = {
     // Nothing recorded yet: the film's own sound, as before.
     const before = await open({ signedIn: false });
     await before.goto(WEB + path);
+    await before.getByText('Skip intro').click();
     await button(before, 'Hear the introduction again').click();
     await until(async () => (await film(before)) === 1, 'recipe page, nothing recorded: the film speaks');
     ok(!(await starts(before)).length, 'and nobody else');
@@ -818,12 +820,14 @@ const PLAYBACK = {
     ok(!(await studio.getByText('Skip intro').count()), 'without the app intro in front');
     ok(!(await film(studio)), 'without the sound of the film');
     await before.reload();
+    await before.getByText('Skip intro').click();
     await button(before, 'Hear the introduction again').click();
     await until(async () => (await film(before)) === 1, 'visitors do not hear the unpublished one');
 
     await post({ action: 'publish', ids: [id] });
     const page = await open({ signedIn: false });
     await page.goto(`${WEB}/recipes`);
+    await page.getByText('Skip intro').click();
     await page.getByText('Spaghetti alla Carbonara').first().click();
     await until(async () => (await starts(page)).at(-1) === 5.3, 'published: a visitor hears it on opening the recipe');
     ok(!(await film(page)), 'and not the film');
