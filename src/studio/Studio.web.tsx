@@ -304,6 +304,11 @@ function RecipePage({ recipe, data }: { recipe: Recipe; data: StudioData }) {
     if (title === null || title.trim() === scene.title) return;
     void run(() => act({ action: 'title', recipeId: recipe.id, sceneId: scene.id, language, title }));
   };
+  const remove = (scene: VoiceScene) => {
+    if (scene.added) return void deleteStep(run, scene);
+    if (!confirm(`Remove “${scene.title}” from ${recipe.name}?\n\nWithin about a minute, visitors no longer see or hear this step. Your recordings are kept, and you can bring the step back.`)) return;
+    void run(() => act({ action: 'scene-remove', recipeId: recipe.id, sceneId: scene.id }));
+  };
   const nameOf = (item: Recording) => [...progress.core, ...progress.extras].find((scene) => scene.id === item.sceneId)?.title ?? item.title;
   const publishAll = () => {
     if (!confirm(`Publish ${ready.length} ${ready.length === 1 ? 'recording' : 'recordings'} of ${recipe.name}?\n\n${ready.map(nameOf).join('\n')}\n\nEverybody who cooks this recipe will hear them.`)) return;
@@ -374,11 +379,32 @@ function RecipePage({ recipe, data }: { recipe: Recipe; data: StudioData }) {
                       <Icon name="pencil-outline" size={18} />
                     </button>
                   ) : null}
+                  {/* The last step stays: a recipe without steps cannot be cooked. */}
+                  {scene.type === 'cooking_step' && !own && scenes.length > 1 ? (
+                    <button type="button" className="studio-text is-danger" aria-label={`Remove ${scene.title}`} disabled={busy} onClick={() => remove(scene)}>
+                      <Icon name="trash-outline" size={18} />
+                    </button>
+                  ) : null}
                   <StatusChip active={active} live={live} waiting={unsaved} />
                 </li>
               );
             })}
           </ul>
+          {name === 'Cooking steps' && recipe.removed?.length ? (
+            <section className="studio-form" aria-label="Removed steps">
+              <p className="studio-quiet">Removed. Visitors do not see these steps.</p>
+              <ul>
+                {recipe.removed.map(({ id, title }) => (
+                  <li key={id}>
+                    <b>{title}</b>
+                    <button type="button" className="studio-text" aria-label={`Bring back ${title}`} disabled={busy} onClick={() => void run(() => act({ action: 'scene-restore', recipeId: recipe.id, sceneId: id }))}>
+                      <Icon name="arrow-undo-outline" size={18} /> Bring back
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
           {own || name !== 'Cooking steps' ? null : writing ? (
             <StepForm key={writing === 'new' ? 'new' : writing.id} recipe={recipe} scenes={scenes} scene={writing === 'new' ? undefined : writing} onClose={() => setWriting(null)} />
           ) : (
@@ -425,7 +451,11 @@ function RecipeStatus({ recipe, onEdit }: { recipe: Recipe; onEdit: () => void }
   );
 }
 
-/** Writes a step of Luca's own, or changes one. Steps that come with the recipe are only renamed. */
+/** Deletes a step of Luca's own for good. Answers whether it is gone. */
+const deleteStep = async (run: ReturnType<typeof useAction>['run'], scene: VoiceScene) =>
+  confirm(`Delete the step “${scene.title}” and its recordings? This cannot be undone.`) && run(() => act({ action: 'step-remove', id: scene.id }));
+
+/** Writes a step of Luca's own, or changes one. Steps that come with the recipe are only renamed or taken out. */
 function StepForm({ recipe, scenes, scene, onClose }: { recipe: Recipe; scenes: VoiceScene[]; scene?: VoiceScene; onClose: () => void }) {
   const [title, setTitle] = useState(scene ? (recipe.steps[scene.recipeStep!]?.title ?? '') : '');
   const [instruction, setInstruction] = useState(scene ? (recipe.steps[scene.recipeStep!]?.instruction ?? '') : '');
@@ -438,8 +468,8 @@ function StepForm({ recipe, scenes, scene, onClose }: { recipe: Recipe; scenes: 
     event.preventDefault();
     void send(() => act(scene ? { action: 'step-edit', id: scene.id, title, instruction } : { action: 'step-add', recipeId: recipe.id, after, title, instruction }));
   };
-  const remove = () => {
-    if (scene && confirm(`Delete the step “${scene.title}” and its recordings? This cannot be undone.`)) void send(() => act({ action: 'step-remove', id: scene.id }));
+  const remove = async () => {
+    if (scene && (await deleteStep(run, scene))) onClose();
   };
   return (
     <form className="studio-form" aria-label={scene ? 'Edit step' : 'New step'} onSubmit={save}>
@@ -462,7 +492,7 @@ function StepForm({ recipe, scenes, scene, onClose }: { recipe: Recipe; scenes: 
         <button type="submit" className="studio-main" disabled={busy || !title.trim() || !instruction.trim()}>{scene ? 'Save step' : 'Add step'}</button>
         <button type="button" className="studio-second" disabled={busy} onClick={onClose}>Cancel</button>
       </div>
-      {scene ? <button type="button" className="studio-text is-danger" disabled={busy} onClick={remove}><Icon name="trash-outline" size={18} /> Delete this step</button> : null}
+      {scene ? <button type="button" className="studio-text is-danger" disabled={busy} onClick={() => void remove()}><Icon name="trash-outline" size={18} /> Delete this step</button> : null}
     </form>
   );
 }

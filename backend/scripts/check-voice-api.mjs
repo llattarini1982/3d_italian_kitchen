@@ -36,7 +36,7 @@ const expired = `1000.${token.split('.')[1]}`;
 for (const bad of ['', forged, expired, token.slice(0, -2)]) {
   assert.equal((await call('/api/studio', { as: bad })).status, 401);
   assert.equal((await upload(m4a(1), {}, bad)).status, 401);
-  for (const action of ['script', 'title', 'step-add', 'step-edit', 'step-remove', 'tip-add', 'tip-edit', 'tip-remove', 'recipe-save', 'recipe-publish', 'recipe-remove', 'publish', 'delete', 'restore', 'edit', 'ready', 'unpublish']) assert.equal((await act({ action, id: crypto.randomUUID(), ids: [] }, bad)).status, 401, action);
+  for (const action of ['script', 'title', 'step-add', 'step-edit', 'step-remove', 'scene-remove', 'scene-restore', 'tip-add', 'tip-edit', 'tip-remove', 'recipe-save', 'recipe-publish', 'recipe-remove', 'publish', 'delete', 'restore', 'edit', 'ready', 'unpublish']) assert.equal((await act({ action, id: crypto.randomUUID(), ids: [] }, bad)).status, 401, action);
   assert.equal((await call('/api/voice?recipe=spaghetti-alla-carbonara&preview=1', { as: bad })).status, 401);
 }
 
@@ -157,6 +157,19 @@ assert.equal((await act({ action: 'step-remove', id: 'serve' })).status, 409);
 assert.equal((await act({ action: 'step-remove', id: 'welcome' })).status, 404, 'steps of the recipe itself cannot be deleted');
 assert.equal((await act({ action: 'step-edit', id: toast.id, title: 'x', instruction: 'x' })).status, 404);
 
+// --- steps that come with the recipe: taken out for everybody, recordings kept, and brought back
+const scene = { recipeId: 'spaghetti-alla-carbonara', sceneId: 'mix-eggs' };
+const takenOut = async () => (await call('/api/recipes', { as: '' })).json.removed;
+const recordingsBefore = (await db.query('select count(*)::int as n from voice_recordings')).rows[0].n;
+assert.deepEqual(await takenOut(), []);
+assert.deepEqual((await act({ action: 'scene-remove', ...scene })).json.removed, [scene]);
+assert.equal((await act({ action: 'scene-remove', ...scene })).json.removed.length, 1, 'twice is once');
+assert.deepEqual(await takenOut(), [scene]);
+assert.equal((await db.query('select count(*)::int as n from voice_recordings')).rows[0].n, recordingsBefore);
+for (const bad of [{ sceneId: '../x' }, { recipeId: 'own-cake' }, { sceneId: toast.id }]) assert.equal((await act({ action: 'scene-remove', ...scene, ...bad })).status, 400, JSON.stringify(bad));
+assert.deepEqual((await act({ action: 'scene-restore', ...scene })).json.removed, []);
+assert.deepEqual(await takenOut(), []);
+
 // --- tips and encouragements of his own
 const R = 'spaghetti-alla-carbonara';
 const tip = { action: 'tip-add', recipeId: R, kind: 'tip', language: 'en', title: ' Salt last ', script: "Taste first; don't rush." };
@@ -235,4 +248,4 @@ for (let i = 0; i < 6; i += 1) last = (await act({ action: 'login', password: 'g
 assert.equal(last, 429);
 
 await close();
-console.log('ok: sign-in, privacy, uploads, versions, publishing, trimming, deleting, languages, renaming, own steps, own tips, own recipes');
+console.log('ok: sign-in, privacy, uploads, versions, publishing, trimming, deleting, languages, renaming, own steps, removed steps, own tips, own recipes');

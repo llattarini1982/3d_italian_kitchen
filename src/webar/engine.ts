@@ -1,5 +1,7 @@
 import type { Station, StationAction, StationClip, StationEffect, Vec3 } from '../data/types';
 
+import { findStation } from './stations';
+
 /**
  * The cooking animation engine: a pure function from (station, step, seconds) to a picture of the counter.
  * Nothing is remembered between calls, so replay, pause, jumping to any step, the tests and the USDZ
@@ -151,8 +153,10 @@ const starts = new WeakMap<Station, Snapshot[]>();
 /** What the counter looks like when `step` begins: everything earlier has been cooked. */
 export function stepStart(station: Station, step: number): Snapshot {
   let cache = starts.get(station);
-  if (!cache) starts.set(station, (cache = [initialState(station)]));
-  while (cache.length <= step) cache.push(applyActions(cache[cache.length - 1], station.steps[cache.length - 1].actions, Infinity));
+  /** Scenes taken out in Chef Studio count as cooked. */
+  const ready = (state: Snapshot, index: number) => (station.steps[index]?.before ?? []).reduce((now, actions) => applyActions(now, actions, Infinity), state);
+  if (!cache) starts.set(station, (cache = [ready(initialState(station), 0)]));
+  while (cache.length <= step) cache.push(ready(applyActions(cache[cache.length - 1], station.steps[cache.length - 1].actions, Infinity), cache.length));
   return cache[step];
 }
 
@@ -166,7 +170,7 @@ export function exploreState(station: Station): Snapshot {
   const objects = { ...start.objects };
   for (const object of station.objects) if (object.ingredient) objects[object.id] = { ...objects[object.id], presence: 1 };
   // Later states (diced, cooked) share an ingredient with the raw one: keep only what step 1 lays out.
-  const laidOut = stepStart(station, station.steps.findIndex((step) => !step.added) + 1).objects;
+  const laidOut = stepStart(findStation(station.recipeId) ?? station, 1).objects;
   for (const id of Object.keys(objects)) objects[id] = { ...objects[id], presence: laidOut[id].presence };
   return { objects, effects: [], clip: 'idle' };
 }
@@ -185,7 +189,7 @@ export function firstSteps(station: Station): Record<string, number> {
   const first: Record<string, number> = {};
   for (const object of station.objects) if (!object.hidden) first[object.id] = 0;
   station.steps.forEach((step, index) => {
-    for (const action of step.actions) {
+    for (const action of [...(step.before ?? []).flat(), ...step.actions]) {
       const id = action.do === 'show' ? action.id : action.do === 'swap' ? action.with : null;
       if (id && first[id] === undefined) first[id] = index;
     }

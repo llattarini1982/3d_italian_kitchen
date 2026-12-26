@@ -41,7 +41,8 @@ export function progressOf(recipe: Recipe, language: Language, data: StudioData)
     extrasRecorded: extras.filter((scene) => has(scene)).length,
     seconds: own.filter((item) => item.active).reduce((sum, item) => sum + heardSeconds(item), 0),
     updated: own.map((item) => item.updatedAt).sort().at(-1),
-    ready: own.filter((item) => item.active && item.status === 'ready'),
+    // A step that was taken out keeps its recordings, but they are not published with the rest.
+    ready: own.filter((item) => item.active && item.status === 'ready' && !recipe.removed?.some(({ id }) => id === item.sceneId)),
     languages: LANGUAGES.filter(({ id }) => core.some((scene) => has(scene, id))),
   };
 }

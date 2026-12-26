@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { showStudio } from '@/data/recipes';
-import type { AddedStep } from '@/data/types';
+import type { AddedStep, RemovedStep } from '@/data/types';
 import { API_URL } from '@/runtime/environment';
 import type { Edits, Language, VoiceScene } from '@/voice/scenes';
 import { setStudioToken, studioToken } from '@/voice/session';
@@ -34,6 +34,8 @@ export type StudioData = {
   titles: { recipeId: string; sceneId: string; language: string; title: string }[];
   /** Steps added to a recipe, oldest first. */
   steps: AddedStep[];
+  /** Steps taken out of a recipe that comes with the app. The pages read them through useRecipes too. */
+  removed: RemovedStep[];
   /** Recipes written in the studio, drafts too. The pages read them through useRecipes, which checks them. */
   recipes: unknown[];
   storageBytes: number;
@@ -43,7 +45,7 @@ type State = { signedIn: boolean; data: StudioData | null; problem: string | nul
 let state: State = { signedIn: !!studioToken(), data: null, problem: null };
 const listeners = new Set<() => void>();
 function set(next: Partial<State>) {
-  if (next.data) showStudio(next.data.steps, next.data.recipes);
+  if (next.data) showStudio(next.data.steps, next.data.recipes, next.data.removed);
   state = { ...state, ...next };
   listeners.forEach((listener) => listener());
 }
@@ -108,6 +110,7 @@ type Action =
   | { action: 'step-add'; recipeId: string; after: string; title: string; instruction: string }
   | { action: 'step-edit'; id: string; title: string; instruction: string }
   | { action: 'step-remove'; id: string }
+  | { action: 'scene-remove' | 'scene-restore'; recipeId: string; sceneId: string }
   | { action: 'tip-add'; recipeId: string; kind: 'tip' | 'encouragement'; language: string; title: string; script: string }
   | { action: 'tip-edit'; recipeId: string; sceneId: string; language: string; title: string; script: string }
   | { action: 'tip-remove'; recipeId: string; sceneId: string }

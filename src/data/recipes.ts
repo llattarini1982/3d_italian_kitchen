@@ -6,7 +6,7 @@ import { withAddedSteps } from '@/voice/scenes';
 import { studioToken } from '@/voice/session';
 
 import data from './recipes.json';
-import type { AddedStep, Recipe } from './types';
+import type { AddedStep, Recipe, RemovedStep } from './types';
 
 /**
  * Recipe data layer.
@@ -77,12 +77,15 @@ function parse(payload: unknown): Recipe[] | null {
 
 const isAddedStep = (value: any): value is AddedStep =>
   !!value && isText(value.id) && isText(value.recipeId) && typeof value.after === 'string' && [value.title, value.instruction].every((text) => text === null || isText(text));
+const isRemovedStep = (value: any): value is RemovedStep => !!value && isText(value.recipeId) && isText(value.sceneId);
+const parseRemoved = (payload: unknown): RemovedStep[] => (Array.isArray(payload) ? payload.filter(isRemovedStep) : []);
 const parseSteps = (payload: unknown): AddedStep[] => (Array.isArray(payload) ? payload.filter(isAddedStep) : []);
 
 export const bundledRecipes: Recipe[] = (data as RecipeData[]).map(withImage);
 
 const CACHE_KEY = 'italian-kitchen-3d.recipes.v1';
 const STEPS_KEY = 'italian-kitchen-3d.added-steps.v1';
+const REMOVED_KEY = 'italian-kitchen-3d.removed-steps.v1';
 let plain = bundledRecipes;
 let current = bundledRecipes;
 /** Without the drafts. */
@@ -91,17 +94,17 @@ let visible = bundledRecipes;
 let inStudio = false;
 const listeners = new Set<() => void>();
 
-function publish(next: Recipe[], steps: AddedStep[]) {
+function publish(next: Recipe[], steps: AddedStep[], removed: RemovedStep[]) {
   plain = next;
-  current = next.map((recipe) => withAddedSteps(recipe, steps));
+  current = next.map((recipe) => withAddedSteps(recipe, steps, removed));
   visible = current.filter((recipe) => !recipe.draft);
   listeners.forEach((listener) => listener());
 }
 
-/** For Chef Studio: shows everything Luca added on this device, also what visitors cannot see yet. */
-export function showStudio(steps: AddedStep[], own: unknown) {
+/** For Chef Studio: shows everything Luca added or took out on this device, also what visitors cannot see yet. */
+export function showStudio(steps: AddedStep[], own: unknown, removed: unknown) {
   inStudio = true;
-  publish([...plain.filter((recipe) => !isOwnRecipe(recipe.id)), ...usable(own)], steps);
+  publish([...plain.filter((recipe) => !isOwnRecipe(recipe.id)), ...usable(own)], steps, parseRemoved(removed));
 }
 
 /** A studio preview that is opened or refreshed by its address needs the unpublished steps too. */
@@ -117,8 +120,8 @@ async function download(): Promise<{ payload: any; preview: boolean } | null> {
 
 async function refresh() {
   try {
-    const [cached, steps] = (await Promise.all([CACHE_KEY, STEPS_KEY].map((key) => AsyncStorage.getItem(key)))).map((text) => JSON.parse(text ?? 'null'));
-    if (!inStudio && (cached || steps)) publish(parse(cached) ?? plain, parseSteps(steps));
+    const [cached, steps, removed] = (await Promise.all([CACHE_KEY, STEPS_KEY, REMOVED_KEY].map((key) => AsyncStorage.getItem(key)))).map((text) => JSON.parse(text ?? 'null'));
+    if (!inStudio && (cached || steps || removed)) publish(parse(cached) ?? plain, parseSteps(steps), parseRemoved(removed));
   } catch {
     // Unreadable cache: keep the bundled recipes.
   }
@@ -126,12 +129,13 @@ async function refresh() {
   try {
     const answer = await download();
     if (!answer || inStudio) return;
-    const { recipes, steps } = answer.payload ?? {};
+    const { recipes, steps, removed } = answer.payload ?? {};
     const fresh = parse(recipes);
-    publish(fresh ?? plain, parseSteps(steps));
+    publish(fresh ?? plain, parseSteps(steps), parseRemoved(removed));
     if (answer.preview) return;
     if (fresh) await AsyncStorage.setItem(CACHE_KEY, JSON.stringify(recipes));
     await AsyncStorage.setItem(STEPS_KEY, JSON.stringify(steps ?? []));
+    await AsyncStorage.setItem(REMOVED_KEY, JSON.stringify(removed ?? []));
   } catch {
     // Offline or server down: keep what we have.
   }

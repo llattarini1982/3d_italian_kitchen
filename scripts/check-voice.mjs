@@ -49,7 +49,7 @@ const longer = { ...recipes[0], steps: [{ title: 'Wash your hands', instruction:
 assert.deepEqual(voice.cookingScenes(longer).slice(1).map((scene) => scene.id), voice.cookingScenes(recipes[0]).map((scene) => scene.id));
 
 // --- steps added in the studio: in their place everywhere, and nothing else moves
-const { filmedStep, stationOf, stepText } = await import('../src/webar/stations.ts');
+const { askedStep, filmedStep, stationOf, stepText } = await import('../src/webar/stations.ts');
 const engine = await import('../src/webar/engine.ts');
 const extra = (id, after, title = id) => ({ id, recipeId: carbonara.id, after, title, instruction: title && `Do ${id}.` });
 const fuller = voice.withAddedSteps(carbonara, [
@@ -74,6 +74,30 @@ assert.deepEqual(voice.scenesOfStep(fuller, 11), ['step-lost', 'conclusion'], 't
 const plainer = voice.withAddedSteps(recipes[0], [{ ...extra('step-x', voice.cookingScenes(recipes[0])[0].id), recipeId: recipes[0].id }]);
 assert.equal(plainer.steps[1].id, 'step-x');
 assert.equal(voice.withAddedSteps(carbonara, []), carbonara);
+
+// --- steps taken out in the studio: gone everywhere, and nobody else's film, words or recording changes
+const without = (recipe, ids, added = []) => voice.withAddedSteps(recipe, added, ids.map((sceneId) => ({ recipeId: recipe.id, sceneId })));
+const noEggs = without(carbonara, ['mix-eggs', 'cut-guanciale', 'no-such-scene'], [extra('step-a', 'mix-eggs')]);
+assert.deepEqual(voice.cookingScenes(noEggs).map((scene) => scene.id), ['prepare', 'crisp-guanciale', 'step-a', 'cook-pasta', 'emulsify', 'serve']);
+assert.deepEqual(noEggs.steps.map((step) => step.title), ['Boil the water', 'Crisp the guanciale', 'step-a', 'Cook the spaghetti', 'Emulsify', 'Serve immediately']);
+assert.deepEqual(noEggs.steps.map((_, index) => filmedStep(noEggs, index)), [1, 2, 99, 4, 5, 6], 'every step keeps its film');
+assert.deepEqual(noEggs.steps.map((_, index) => askedStep(noEggs, index)), [1, 2, undefined, 4, 5, 6], 'Ask Chef is asked about the right step');
+assert.deepEqual(noEggs.removed.map((scene) => scene.id), ['cut-guanciale', 'mix-eggs']);
+assert.match(noEggs.steps[1].instruction, /^1\. Drop them into the pan.*\n2\. Cook slowly/, 'the lines of the cutting are gone');
+const lean = stationOf(noEggs);
+for (const step of lean.steps.filter((item) => !item.added)) assert.equal(stepText(noEggs, step), stepText(carbonara, STATIONS[0].steps.find((item) => item.id === step.id)), step.id);
+assert.deepEqual(engine.stepStart(lean, lean.steps.length).objects, engine.stepStart(STATIONS[0], STATIONS[0].steps.length).objects, 'the counter ends the same');
+assert.deepEqual(engine.sampleStation(lean, 1, 0).objects, engine.sampleStation(STATIONS[0], 2, 0).objects, 'the guanciale is cut when he crisps it');
+assert.deepEqual(engine.exploreState(stationOf(without(carbonara, ['prepare', 'cut-guanciale']))).objects, engine.exploreState(STATIONS[0]).objects);
+const onlyCut = without(carbonara, ['crisp-guanciale']);
+assert.equal(onlyCut.steps[1].title, 'Cut the guanciale');
+assert.equal(onlyCut.steps[1].instruction.split('\n').length, 3);
+assert.deepEqual(voice.scenesOfStep(without(carbonara, ['serve']), 4), ['emulsify', 'conclusion'], 'the goodbye moves to the new last step');
+const paragraph = { ...carbonara, steps: carbonara.steps.map((step) => ({ ...step, instruction: step.instruction.replaceAll('\n', ' ') })) };
+assert.equal(without(paragraph, ['cut-guanciale']).steps[1].instruction, paragraph.steps[1].instruction, 'one paragraph stays whole');
+assert.equal(without(carbonara, cooking.map((scene) => scene.id)).steps.length, carbonara.steps.length, 'never a recipe without steps');
+const twice = { ...recipes[0], id: 'twice', steps: ['Rest', 'Knead', 'Rest'].map((title) => ({ title, instruction: title })) };
+assert.deepEqual(voice.cookingScenes(without(twice, ['rest'])).map((scene) => scene.id), ['knead', 'rest-2'], 'the second rest keeps its own recording');
 
 // --- tips and encouragements added in the studio
 const tips = voice.ownTips([

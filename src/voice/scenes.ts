@@ -1,5 +1,5 @@
-import type { AddedStep, Recipe, RecipeStep } from '../data/types';
-import { isAdded, stationOf, weave } from '../webar/stations';
+import type { AddedStep, Recipe, RecipeStep, RemovedStep } from '../data/types';
+import { findStation, isAdded, stationOf, trimStep, weave } from '../webar/stations';
 
 import { CARBONARA, CHEERS } from './scripts';
 
@@ -33,7 +33,7 @@ export type Language = (typeof LANGUAGES)[number]['id'];
 /** Played when a scene has no recording in the visitor's language. `null` turns this off. */
 export const FALLBACK_LANGUAGE: Language | null = 'en';
 
-type RecipeText = Pick<Recipe, 'id' | 'added' | 'name' | 'description' | 'steps' | 'ingredients' | 'notes'>;
+type RecipeText = Pick<Recipe, 'id' | 'added' | 'removed' | 'name' | 'description' | 'steps' | 'ingredients' | 'notes'>;
 
 export const slug = (text: string) =>
   text
@@ -45,7 +45,7 @@ export const slug = (text: string) =>
     .slice(0, 60);
 
 /** The recipe's cooking scenes: its WebAR scenes when it has them, otherwise its steps. */
-export function cookingScenes(recipe: Pick<Recipe, 'id' | 'steps' | 'added'>): VoiceScene[] {
+export function cookingScenes(recipe: Pick<Recipe, 'id' | 'steps' | 'added' | 'removed'>): VoiceScene[] {
   const station = stationOf(recipe);
   const scenes = station
     ? station.steps.map(({ id, title, recipeStep, added }) => ({ id, title, recipeStep, added }))
@@ -59,22 +59,32 @@ export function cookingScenes(recipe: Pick<Recipe, 'id' | 'steps' | 'added'>): V
   });
 }
 
-/** The recipe with the steps Luca added, each in its place among the cooking scenes. */
-export function withAddedSteps<R extends Pick<Recipe, 'id' | 'steps' | 'added'>>(recipe: R, all: AddedStep[]): R {
+/** The recipe with the steps Luca added, each in its place among the cooking scenes, and without the ones he took out. */
+export function withAddedSteps<R extends Pick<Recipe, 'id' | 'steps' | 'added' | 'removed'>>(recipe: R, all: AddedStep[], gone: RemovedStep[] = []): R {
   const added = all.filter((step) => step.recipeId === recipe.id);
-  if (!added.length) return recipe;
-  const steps = new Set<RecipeStep>();
-  for (const item of weave(cookingScenes(recipe), added)) {
-    if (isAdded(item)) steps.add({ id: item.id, title: item.title!, instruction: item.instruction!, added: true });
-    // One recipe step can hold several scenes: it counts from the first.
-    else if (recipe.steps[item.recipeStep!]) steps.add(recipe.steps[item.recipeStep!]);
+  const away = new Set(gone.filter((step) => step.recipeId === recipe.id).map((step) => step.sceneId));
+  if (!added.length && !away.size) return recipe;
+  const scenes = cookingScenes(recipe);
+  const woven = weave(scenes, added);
+  // A recipe without a single step cannot be cooked: then nothing is taken out.
+  if (woven.every((item) => away.has(item.id))) away.clear();
+  const steps = new Map<string | number, RecipeStep>();
+  const keep = (place: number, id?: string) => {
+    if (recipe.steps[place] && !steps.has(place)) steps.set(place, { ...trimStep(recipe.id, recipe.steps[place], place, away), place, ...(id && { id }) });
+  };
+  for (const item of woven) {
+    if (away.has(item.id)) continue;
+    if (isAdded(item)) steps.set(item.id, { id: item.id, title: item.title!, instruction: item.instruction!, added: true });
+    // One recipe step can hold several scenes: it counts from the first. Without a station the scene id is written down,
+    // because of two steps with the same name the second would inherit the recordings of the first.
+    else keep(item.recipeStep!, findStation(recipe.id) ? undefined : item.id);
   }
-  recipe.steps.forEach((step) => steps.add(step));
-  return { ...recipe, steps: [...steps], added };
+  recipe.steps.forEach((_, place) => scenes.some((scene) => scene.recipeStep === place) || keep(place));
+  return { ...recipe, steps: [...steps.values()], added, removed: scenes.filter((scene) => away.has(scene.id)).map(({ id, title }) => ({ id, title })) };
 }
 
 /** What makes a recipe complete: the welcome, every cooking scene and the goodbye. */
-export function coreScenes(recipe: Pick<Recipe, 'id' | 'steps' | 'added'>): VoiceScene[] {
+export function coreScenes(recipe: Pick<Recipe, 'id' | 'steps' | 'added' | 'removed'>): VoiceScene[] {
   return [
     { id: 'welcome', type: 'welcome', title: 'Recipe introduction' },
     ...cookingScenes(recipe),
@@ -117,7 +127,7 @@ export function cheerAt(count: number, own: VoiceScene[]): string {
 }
 
 /** The 3D Kitchen shows recipe steps. One step can hold several scenes: they are heard one after the other. */
-export function scenesOfStep(recipe: Pick<Recipe, 'id' | 'steps' | 'added'>, recipeStep: number): string[] {
+export function scenesOfStep(recipe: Pick<Recipe, 'id' | 'steps' | 'added' | 'removed'>, recipeStep: number): string[] {
   const own = cookingScenes(recipe).filter((scene) => scene.recipeStep === recipeStep).map((scene) => scene.id);
   return recipeStep === recipe.steps.length - 1 ? [...own, 'conclusion'] : own;
 }
