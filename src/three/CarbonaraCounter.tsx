@@ -265,11 +265,12 @@ function Slate({ radius }: { radius: number }) {
 
 type Spot = 'board' | 'pepper' | 'eggs' | 'guanciale' | 'pecorino' | 'spaghetti';
 
+/** The flat plate of pasta lies in front of Luca, so his chopping board stays in view, and the tall things stand beside it. */
 const ROW: Record<Spot, Vec3> = {
-  board: [-0.86, 0, -0.46], pepper: [-0.5, 0, -0.46], eggs: [-0.23, 0, -0.44],
-  guanciale: [0.13, 0, -0.3], pecorino: [0.54, 0, -0.46], spaghetti: [0.89, 0, -0.45],
+  pepper: [-0.88, 0, -0.46], eggs: [-0.61, 0, -0.44], guanciale: [-0.28, 0, -0.34],
+  spaghetti: [0.13, 0, -0.32], pecorino: [0.54, 0, -0.46], board: [0.89, 0, -0.45],
 };
-/** Phones: the flat plate of pasta in front of Luca, so his chopping board stays in view, and the tall things beside it. */
+/** Phones: the same, closer together. */
 const PHONE: Record<Spot, Vec3> = {
   board: [0.035, 0, -0.29], pepper: [-0.36, 0, -0.6], eggs: [-0.17, 0, -0.58],
   guanciale: [-0.245, 0, -0.29], pecorino: [0.295, 0, -0.29], spaghetti: [0.035, 0.02, -0.28],
@@ -277,7 +278,7 @@ const PHONE: Record<Spot, Vec3> = {
 /** Close to life size, and low enough to leave Luca's hands in view. */
 const SCALE = { row: 0.8, phone: 0.62 };
 
-/** The Carbonara mise en place, left to right: board, pepper, eggs, guanciale, pecorino, spaghetti. */
+/** The Carbonara mise en place, left to right: pepper, eggs, guanciale, spaghetti, pecorino, board. */
 export function CarbonaraCounter({ materials }: { materials: KitchenMaterials }) {
   const narrow = useThree(({ size }) => size.width / size.height < 0.8);
   const shapes = useMemo(
