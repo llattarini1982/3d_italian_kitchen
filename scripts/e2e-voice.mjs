@@ -653,7 +653,6 @@ const PLAYBACK = {
       visitor = await open({ signedIn: false });
       const answer = visitor.waitForResponse(/\/api\/recipes/);
       await visitor.goto(`${WEB}/recipe/${RECIPE}`);
-      await visitor.getByText('Skip intro').click();
       await visitor.getByText('Steps', { exact: true }).first().click();
       await answer;
       await sleep(500);
@@ -690,6 +689,30 @@ const PLAYBACK = {
     await button(studio, 'Delete this step').click();
     await until(async () => (await names.nth(4).innerText()).startsWith('5. Cook'), 'offline, it can be deleted');
     ok(!(await seesIt()), 'and it is gone for visitors');
+
+    // A step that comes with the recipe.
+    await button(studio, 'Remove Mix the eggs').click();
+    await button(studio, 'Bring back Mix the eggs').waitFor();
+    ok((await names.nth(3).innerText()).startsWith('4. Cook'), 'a step of the recipe can be removed');
+    await button(studio, 'Bring back Mix the eggs').scrollIntoViewIfNeeded();
+    await shot(studio, 'step-removed');
+    await seesIt();
+    ok(!(await visitor.getByText('Mix the eggs').count()), 'visitors do not see it');
+    await visitor.goto(`${WEB}/kitchen?recipeId=${RECIPE}&step=3`);
+    await button(visitor, 'Start cooking with Chef Luca').click();
+    await visitor.getByText('Step 3 of 5').locator('visible=true').first().waitFor();
+    await visitor.getByText('Cook the spaghetti').locator('visible=true').first().waitFor();
+    ok(true, 'the 3D Kitchen goes on without it');
+    await shot(visitor, 'step-removed-kitchen');
+    await visitor.goto(`${WEB}/webar/recipe/${RECIPE}?mode=cook&step=4`);
+    await visitor.locator('.webar-card', { hasText: 'Cook the spaghetti' }).waitFor();
+    ok(await visitor.getByText('4/6').count(), 'and so does the AR kitchen');
+    await sleep(2500);
+    await shot(visitor, 'step-removed-ar');
+    await button(studio, 'Bring back Mix the eggs').click();
+    await until(async () => (await names.nth(3).innerText()).startsWith('4. Mix'), 'and it can be brought back');
+    await seesIt();
+    ok(await visitor.getByText('Mix the eggs').count(), 'for visitors too');
   },
   async tips() {
     const studio = await open();
@@ -777,7 +800,6 @@ const PLAYBACK = {
     // Nothing recorded yet: the film's own sound, as before.
     const before = await open({ signedIn: false });
     await before.goto(WEB + path);
-    await before.getByText('Skip intro').click();
     await button(before, 'Hear the introduction again').click();
     await until(async () => (await film(before)) === 1, 'recipe page, nothing recorded: the film speaks');
     ok(!(await starts(before)).length, 'and nobody else');
@@ -796,14 +818,12 @@ const PLAYBACK = {
     ok(!(await studio.getByText('Skip intro').count()), 'without the app intro in front');
     ok(!(await film(studio)), 'without the sound of the film');
     await before.reload();
-    await before.getByText('Skip intro').click();
     await button(before, 'Hear the introduction again').click();
     await until(async () => (await film(before)) === 1, 'visitors do not hear the unpublished one');
 
     await post({ action: 'publish', ids: [id] });
     const page = await open({ signedIn: false });
     await page.goto(`${WEB}/recipes`);
-    await page.getByText('Skip intro').click();
     await page.getByText('Spaghetti alla Carbonara').first().click();
     await until(async () => (await starts(page)).at(-1) === 5.3, 'published: a visitor hears it on opening the recipe');
     ok(!(await film(page)), 'and not the film');

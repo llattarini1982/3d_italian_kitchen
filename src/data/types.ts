@@ -20,7 +20,12 @@ export type RecipeStep = {
   timerMinutes?: number;
   /** Added in Chef Studio. It has no filmed clip and no scene of its own. */
   added?: boolean;
+  /** Set once Chef Studio changed the recipe: where the step stood before, from 0. Its films are kept under this place. */
+  place?: number;
 };
+
+/** A cooking scene that comes with the recipe and that Luca took out in Chef Studio. */
+export type RemovedStep = { recipeId: string; sceneId: string };
 
 /** A step Luca added in Chef Studio, in the order he added them. */
 export type AddedStep = {
@@ -49,6 +54,8 @@ export type Recipe = {
   steps: RecipeStep[];
   /** Already part of `steps`. The cooking station needs them to find each one's place among its scenes. */
   added?: AddedStep[];
+  /** Cooking scenes that are no longer in `steps`. The studio can bring them back. */
+  removed?: { id: string; title: string }[];
   notes: string[];
   /** Written in Chef Studio and not published: only the studio and its previews show it. */
   draft?: boolean;
@@ -136,6 +143,8 @@ export type StationStep = {
   timerMinutes?: number;
   camera: StationCamera;
   actions: StationAction[];
+  /** What the scenes taken out right before this one would have done: the counter looks as if they were cooked. */
+  before?: StationAction[][];
   /** Added in Chef Studio: Luca talks, and nothing on the counter changes. */
   added?: boolean;
 };

@@ -27,6 +27,7 @@ import {
   recordAskChefQuestion,
 } from '@/state/proAccess';
 import { colors, fonts } from '@/theme/colors';
+import { askedStep } from '@/webar/stations';
 
 type Message = { id: string; role: 'user' | 'chef'; text: string };
 
@@ -84,7 +85,7 @@ export default function AskChefScreen() {
     setSending(true);
     const reply = await answerQuestion(question, {
       recipeId: recipe?.id,
-      stepNumber: step ? Number(step) || undefined : undefined,
+      stepNumber: recipe && step ? askedStep(recipe, Number(step) - 1) : undefined,
       history,
     });
     setSending(false);

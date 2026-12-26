@@ -25,7 +25,7 @@ import { interpret, MAX_SERVINGS, type AssistantAction } from './assistant';
 import { muteLuca, silenceLuca, unlockLuca, type ChefChoice, type ChefCue } from './Chef';
 import { canSpeak, chime, hush, speak } from './speech.web';
 import Stage, { type Mode, type Playback, type StageHandle } from './Stage';
-import { filmedStep, findStation, stationOf, STATIONS, stepText } from './stations';
+import { askedStep, filmedStep, findStation, stationOf, STATIONS, stepText } from './stations';
 import { detectAR, hasWebGL, sceneViewerUrl, type ARSupport } from './support.web';
 import './webar.css';
 
@@ -521,7 +521,7 @@ function Experience({ station, recipe }: { station: Station; recipe: Recipe }) {
       recordAskChefQuestion();
       // The service already knows the recipe and step; the rest of the counter goes with the question.
       const context = `(Cooking for ${servings}. On screen: ${scene.title}, ${status}. ${timers.join('. ') || 'No timer'}.) `;
-      const answer = await answerQuestion((context + said).slice(0, 500), { recipeId: recipe.id, stepNumber: scene.recipeStep + 1, history: chat });
+      const answer = await answerQuestion((context + said).slice(0, 500), { recipeId: recipe.id, stepNumber: askedStep(recipe, scene.recipeStep), history: chat });
       reply = answer.answer;
       setThinking(false);
     }

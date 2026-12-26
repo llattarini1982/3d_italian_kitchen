@@ -71,6 +71,9 @@ export const ownRecipes = (db: NonNullable<typeof sql>, drafts: boolean) =>
   db`select data || jsonb_strip_nulls(jsonb_build_object('imageUrl', '/api/recipe-photo?id=' || photo_id, 'draft', case when not published then true end)) as data
      from studio_recipes where published or ${drafts}::boolean order by created_at, id`;
 
+/** The steps that come with a recipe and that he took out of it. */
+export const removedScenes = (db: NonNullable<typeof sql>) => db`select recipe_id as "recipeId", scene_id as "sceneId" from removed_scenes order by removed_at, scene_id`;
+
 const MAX_PHOTO_BYTES = 1_500_000;
 
 /** The studio page turns every photo into a JPEG first. Null when this is not one. */

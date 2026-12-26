@@ -111,7 +111,11 @@
 .studio > .studio-problem { margin-top: 12px; }
 .studio-group { margin-top: 26px; }
 .studio-group h2 { font-size: 20px; margin-bottom: 6px; }
+.studio-group .studio-form li { justify-content: space-between; min-height: 48px; }
+.studio-group .studio-form li:last-child { border-bottom: 0; }
 .studio-group li { display: flex; align-items: center; gap: 12px; min-height: 68px; border-bottom: 1px solid var(--line); }
+/* Pencil and bin stand close together, so the name keeps its room on a phone. */
+.studio-group li .studio-text + .studio-text { margin-left: -14px; }
 .studio-number { width: 46px; display: grid; place-items: center; color: var(--terracotta); }
 .studio-scene { flex: 1; min-width: 0; min-height: 60px; text-align: left; }
 .studio-scene b, .studio-scene span { display: block; }
