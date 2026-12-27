@@ -54,6 +54,16 @@ export function closeVoice() {
 }
 
 // ---------------------------------------------------------------- loading
+/** iPhones save one microphone as stereo with an empty side. Only the side with his voice is kept, so both loudspeakers play it. */
+function centred(buffer: AudioBuffer): AudioBuffer {
+  if (buffer.numberOfChannels !== 2) return buffer;
+  const [left, right] = [0, 1].map((side) => buffer.getChannelData(side).reduce((top, value) => Math.max(top, Math.abs(value)), 0));
+  if (Math.min(left, right) > Math.max(left, right) * 0.05) return buffer;
+  const mono = engine().context.createBuffer(1, buffer.length, buffer.sampleRate);
+  mono.getChannelData(0).set(buffer.getChannelData(left >= right ? 0 : 1));
+  return mono;
+}
+
 const loaded = new Map<string, Promise<AudioBuffer>>();
 /** What his mouth does in each recording, worked out as it arrives. */
 const mouths = new WeakMap<AudioBuffer, MouthTrack>();
@@ -66,7 +76,7 @@ export function load(take: Take): Promise<AudioBuffer> {
     const headers = take.preview && studioToken() ? { Authorization: `Bearer ${studioToken()}` } : undefined;
     const response = await fetch(`${API_URL}/api/voice-audio?path=${encodeURIComponent(take.path)}`, { headers });
     if (!response.ok) throw new Error(`recording: ${response.status}`);
-    const buffer = await engine().context.decodeAudioData(await response.arrayBuffer());
+    const buffer = centred(await engine().context.decodeAudioData(await response.arrayBuffer()));
     mouths.set(buffer, mouthTrack(buffer.getChannelData(0), buffer.sampleRate));
     return buffer;
   })();
@@ -81,7 +91,7 @@ export function preloadTake(take: Take | undefined) {
   if (take) load(take).catch(() => undefined);
 }
 
-export const decode = (blob: Blob) => blob.arrayBuffer().then((bytes) => engine().context.decodeAudioData(bytes));
+export const decode = (blob: Blob) => blob.arrayBuffer().then((bytes) => engine().context.decodeAudioData(bytes)).then(centred);
 
 // ---------------------------------------------------------------- playing
 type Handlers = { onStart?: () => void; onEnd?: () => void; onError?: () => void };

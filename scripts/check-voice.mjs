@@ -135,6 +135,7 @@ assert.deepEqual(good.warnings, []);
 const quiet = analyse(make(0.02), rate);
 assert.match(quiet.warnings.join(), /quiet/);
 assert.ok(quiet.edits.gain > 2);
+assert.equal(analyse(make(0.01), rate).edits.gain, 8, 'an iPhone that records far too quietly is turned up as far as the server allows');
 assert.match(analyse(make(1.8), rate).warnings.join(), /distorted/);
 assert.match(analyse(make(0.1, 0.06), rate).warnings.join(), /noise/);
 assert.match(analyse(new Float32Array(rate), rate).warnings.join(), /almost nothing/);

@@ -51,7 +51,8 @@ export function analyse(samples: Float32Array, rate: number): Analysis {
 
   const spoken = levels.slice(first, last + 1).filter((level) => level > threshold);
   const voice = Math.sqrt(spoken.reduce((sum, level) => sum + level * level, 0) / Math.max(1, spoken.length)) || loud;
-  const gain = Math.min(4, Math.max(0.4, Math.min(TARGET / voice, CEILING / peak)));
+  // iPhones can record 20 dB too quietly. 8 is the most the server accepts.
+  const gain = Math.min(8, Math.max(0.4, Math.min(TARGET / voice, CEILING / peak)));
 
   const warnings: string[] = [];
   if (clipped > rate * 0.002) warnings.push('Some words are too loud and sound distorted. Hold the phone a little further away.');
