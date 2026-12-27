@@ -122,8 +122,9 @@ export function useVoiceRecorder({
         const audio = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
         if (audio) audio.type = 'play-and-record';
         stream = await navigator.mediaDevices.getUserMedia({
-          // Echo cancelling is for calls: it thins the voice, and nothing is playing here.
-          audio: { channelCount: 1, echoCancellation: false, noiseSuppression: quietRoom, autoGainControl: true },
+          // Echo cancelling is for calls: it thins the voice, and nothing is playing here. But Safari (the browser with
+          // audioSession) only turns the microphone up together with it: without, an iPhone recorded him 20 dB too quietly.
+          audio: { channelCount: 1, echoCancellation: quietRoom && 'audioSession' in navigator, noiseSuppression: quietRoom, autoGainControl: true },
         });
       } catch (error) {
         if (stale()) return;
