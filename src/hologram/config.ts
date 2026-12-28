@@ -81,6 +81,10 @@ export type HologramClip = {
   repeat?: boolean;
   /** The film shows a pan that stays in one place (PAN in VideoHologram.web.tsx): it stands on the lit burner beside the pot. */
   pan?: boolean;
+  /** The film's bowl stays in one place (BOWL in VideoHologram.web.tsx): it stands on the worktop. */
+  bowl?: boolean;
+  /** He works at the left of the burner, where the guanciale fries in the kitchen's own pan meanwhile. Web kitchen only. */
+  aside?: boolean;
   /** Metres to raise Luca during this take, so a pan he holds low still clears the worktop. */
   lift?: number;
   /** Made to fit one Chef Studio recording: the picture waits for that voice and keeps to it. Web kitchen only. */
@@ -171,6 +175,12 @@ export const KITCHEN_CHEF = { x: 0.12, z: -1.42, height: 1.82, drop: 0.07 };
 /** The burner in front of him, in metres, on the same hob as the pot. `top` is where a pan stands. */
 export const KITCHEN_BURNER = { x: KITCHEN_CHEF.x, z: -1.05, top: 1.04 };
 
+/** Where he stands while the guanciale fries beside him, and how far the camera goes along so that a phone shows both. */
+export const KITCHEN_ASIDE = { x: -0.42, camera: -0.17 };
+
+/** How far back on the worktop the front of his bowl stands, in metres. */
+export const KITCHEN_BOWL = { z: -0.96 };
+
 /** Where his welcome hologram stands, in metres: on the floor between the visitor and the island (its front is at z -0.16). How far to the left: greeterX in framing.ts. */
 export const KITCHEN_GREETER = { z: 0.45 };
 
@@ -196,13 +206,15 @@ const PACKED =
             require('../../assets/hologram-kitchen/carbonara-welcome.mp4'),
             require('../../assets/hologram-kitchen/carbonara-step1.mp4'),
             require('../../assets/hologram-kitchen/carbonara-step2.mp4'),
-            require('../../assets/hologram-kitchen/carbonara-step3.mp4'),
+            require('../../assets/hologram-kitchen/carbonara-step3-table.mp4'),
             require('../../assets/hologram-kitchen/carbonara-step4.mp4'),
             require('../../assets/hologram-kitchen/carbonara-step5.mp4'),
           ],
         } as Record<string, number[]>,
         /** Films with a pan on the burner, and what follows them: he goes on stirring, so the pan never disappears. */
         pans: { 'spaghetti-alla-carbonara': { 2: require('../../assets/hologram-kitchen/carbonara-step2-stir.mp4') } } as Record<string, Record<number, number>>,
+        /** Steps in which he works beside the guanciale in the pan, with his bowl on the worktop, and what follows them: he goes on whisking. */
+        aside: { 'spaghetti-alla-carbonara': { 3: require('../../assets/hologram-kitchen/carbonara-step3-whisk.mp4') } } as Record<string, Record<number, number>>,
         lifts: { 'spaghetti-alla-carbonara': { 5: 0.06 } } as Record<string, Record<number, number>>,
       }
     : null;
@@ -232,7 +244,7 @@ export const getGreeting = (recipeId: string): HologramClip | null => GREETING &
  * worked out for the film (see StepHologram). A new recording has a new path, so his lips never say something else.
  */
 type VoiceFilm = { times: [number, number][]; cut: [number, number, number, number] };
-const VOICE_FILMS: Record<string, VoiceFilm & { source: number }> =
+const VOICE_FILMS: Record<string, Pick<HologramClip, 'cut' | 'rest' | 'aside' | 'bowl'> & { times: [number, number][]; source: number }> =
   Platform.OS === 'web'
     ? {
         'voice-recordings/spaghetti-alla-carbonara/en/cut-guanciale/20261224151207-829f906b.m4a': {
@@ -240,14 +252,24 @@ const VOICE_FILMS: Record<string, VoiceFilm & { source: number }> =
           times: [[0.06, 0.16], [1.06, 1.16], [2.36, 3.14], [3.04, 3.82], [5.2, 6.5], [5.74, 7.04], [6.04, 7.1], [7.42, 8.48], [9.58, 9.04]],
           cut: [-0.4443, -0.2762, 1.9553, 1.3837],
         },
+        // Two films made for this recording, joined and already in its time: second 0 is his first word. He goes on whisking in the same bowl.
+        'voice-recordings/spaghetti-alla-carbonara/en/mix-eggs/20261224151345-3835c1b5.m4a': {
+          source: require('../../assets/hologram-kitchen/carbonara-mix-eggs.mp4'),
+          times: [[1.24, 0], [56.2, 54.96]],
+          rest: require('../../assets/hologram-kitchen/carbonara-mix-eggs-rest.mp4'),
+          aside: true,
+          bowl: true,
+        },
       }
     : {};
 
 /** The film made for a recording, if there is one: first one from Chef Studio, then one that comes with the app. */
 export function getVoiceFilm(path: string | undefined, natural: boolean, studio?: VoiceFilm & { url: string }): HologramClip | undefined {
-  const film = studio ? { ...studio, source: `${API_URL}${studio.url}` } : path ? VOICE_FILMS[path] : undefined;
-  if (!film || !PACKED) return undefined;
-  return { source: film.source, packed: true, follow: film.times, cut: film.cut, rest: PACKED.idle, key: { hologramTint: natural ? 0 : CHROMA_KEY.hologramTint } };
+  const film = path ? VOICE_FILMS[path] : undefined;
+  const source = studio ? `${API_URL}${studio.url}` : film?.source;
+  if (!PACKED || source === undefined) return undefined;
+  const { times, ...look } = studio ? { times: studio.times, cut: studio.cut } : film!;
+  return { rest: PACKED.idle, ...look, source, packed: true, follow: times, key: { hologramTint: natural ? 0 : CHROMA_KEY.hologramTint } };
 }
 
 /**
@@ -263,6 +285,8 @@ export function getKitchenClip(recipeId: string | undefined, stepNumber: number,
   if (take === null) return { source: PACKED.idle, packed: true, key };
   const stir = PACKED.pans[recipeId ?? '']?.[stepNumber];
   if (stir !== undefined) return { source: take, packed: true, key, rest: stir, pan: true };
+  const whisk = PACKED.aside[recipeId ?? '']?.[stepNumber];
+  if (whisk !== undefined) return { source: take, packed: true, key, rest: whisk, repeat: true, aside: true, bowl: true };
   return { source: take, packed: true, key, rest: PACKED.idle, repeat: stepNumber > 0, lift: PACKED.lifts[recipeId ?? '']?.[stepNumber] };
 }
 

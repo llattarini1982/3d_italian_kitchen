@@ -275,11 +275,13 @@ const PHONE: Record<Spot, Vec3> = {
   board: [0.035, 0, -0.29], pepper: [-0.36, 0, -0.6], eggs: [-0.17, 0, -0.58],
   guanciale: [-0.245, 0, -0.29], pecorino: [0.295, 0, -0.29], spaghetti: [0.035, 0.02, -0.28],
 };
+/** Phones, while he works at the left of the pan: nothing tall in front of his bowl. */
+const PHONE_FRIED = { ...PHONE, pepper: [-0.5, 0, -0.32], eggs: [-0.25, 0, -0.29] } satisfies Record<Spot, Vec3>;
 /** Close to life size, and low enough to leave Luca's hands in view. */
 const SCALE = { row: 0.8, phone: 0.62 };
 
-/** The Carbonara mise en place, left to right: pepper, eggs, guanciale, spaghetti, pecorino, board. */
-export function CarbonaraCounter({ materials }: { materials: KitchenMaterials }) {
+/** The Carbonara mise en place, left to right: pepper, eggs, guanciale, spaghetti, pecorino, board. `fried`: the guanciale is in the pan. */
+export function CarbonaraCounter({ materials, fried }: { materials: KitchenMaterials; fried?: boolean }) {
   const narrow = useThree(({ size }) => size.width / size.height < 0.8);
   const shapes = useMemo(
     () => ({
@@ -300,7 +302,7 @@ export function CarbonaraCounter({ materials }: { materials: KitchenMaterials })
   );
   useEffect(() => () => Object.values(shapes).forEach((shape) => shape.dispose()), [shapes]);
 
-  const spots = narrow ? PHONE : ROW;
+  const spots: Record<Spot, Vec3> = !narrow ? ROW : fried ? PHONE_FRIED : PHONE;
   const spot = (name: Spot, shadow: number, children: ReactNode) => (
     <group position={spots[name]} scale={narrow ? SCALE.phone : SCALE.row}>
       {shadow ? <ContactShadow materials={materials} position={[0, 0.002, 0]} scale={[shadow, shadow * 0.9, 1]} /> : null}
@@ -342,7 +344,7 @@ export function CarbonaraCounter({ materials }: { materials: KitchenMaterials })
         </>
       ))}
 
-      {spot('guanciale', 0.54, (
+      {fried ? null : spot('guanciale', 0.54, (
         <>
           <Slate radius={0.2} />
           <Cut geometry={shapes.cut} materials={materials} position={[0, 0.067, -0.03]} rotation={[0, 0.05, 0]} size={[0.34, 0.11, 0.2]} />
