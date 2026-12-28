@@ -5,11 +5,12 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { CloseUp } from '@/components/CloseUp';
 import { HologramVideo } from '@/components/HologramVideo';
 import { StepTimer } from '@/components/StepTimer';
 import { Segmented, Tap } from '@/components/ui';
 import { useRecipe } from '@/data/recipes';
-import { getHologramClip, getKitchenClip, getNaturalClip, getVoiceFilm, getGreeting, GREETING_STILL, KITCHEN_HERO, LUCA_AVATAR } from '@/hologram/config';
+import { getCloseUp, getHologramClip, getKitchenClip, getNaturalClip, getVoiceFilm, getGreeting, GREETING_STILL, KITCHEN_HERO, LUCA_AVATAR } from '@/hologram/config';
 import { API_URL } from '@/runtime/environment';
 import { usePro } from '@/state/ProContext';
 import { isComingSoon, isRecipeLocked } from '@/state/proAccess';
@@ -124,6 +125,8 @@ export default function KitchenScreen() {
   // A film made for the very recording he is saying has the right lips, and wins over his other films.
   const voiceFilm = recorded && mode !== '3d' ? getVoiceFilm(narration.path, mode !== 'video', narration.film) : undefined;
   const avatar = !!LUCA_AVATAR.model && mode === '3d';
+  // Real food in a window beside him. A phone on its side has no room for it.
+  const closeUp = narration.speaking && !welcomeOpen && !isShort ? getCloseUp(narration.path) : undefined;
   const clip = (greeting && welcome) || (voiceFilm ?? getKitchenClip(recipe.id, welcomeOpen ? 0 : filmed, mode !== 'video'));
   // The overlay cannot read the kitchen's packed clips.
   const overlayClip = clip.packed ? (mode === 'video' ? getHologramClip : getNaturalClip)(recipe.id, filmed) : clip;
@@ -255,6 +258,11 @@ export default function KitchenScreen() {
             </Tap>
           </View>
           )}
+          {closeUp ? (
+            <View style={styles.closeUp} pointerEvents="none">
+              <CloseUp key={replayKey} source={closeUp.source} label={closeUp.label} width={Math.min(210, Math.round(width * 0.31))} />
+            </View>
+          ) : null}
         </View>
 
         <View
@@ -386,6 +394,8 @@ const styles = StyleSheet.create({
   // Mode and view controls share one row, so nothing sits over Luca or his hands.
   modeRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', width: '100%', maxWidth: 420, gap: 8, marginTop: 8 },
   modes: { flex: 1 },
+  // Hangs under the controls without taking room, so the camera does not move for it.
+  closeUp: { position: 'absolute', top: '100%', left: 0, marginTop: 12 },
   control: {
     width: 44,
     height: 44,

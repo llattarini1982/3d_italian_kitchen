@@ -252,11 +252,11 @@ const VOICE_FILMS: Record<string, Pick<HologramClip, 'cut' | 'rest' | 'aside' | 
           times: [[0.06, 0.16], [1.06, 1.16], [2.36, 3.14], [3.04, 3.82], [5.2, 6.5], [5.74, 7.04], [6.04, 7.1], [7.42, 8.48], [9.58, 9.04]],
           cut: [-0.4443, -0.2762, 1.9553, 1.3837],
         },
-        // His own "Put guanciale into the pan": the old pan film from where he tips the board, then he stirs. Its lips are not these words.
+        // His own "Put guanciale into the pan", made for this recording and already in its time: second 0 is 1.0 in the recording.
         'voice-recordings/spaghetti-alla-carbonara/en/step-1f7877c9-353e/20261227123032-7f4c653e.m4a': {
-          source: require('../../assets/hologram-kitchen/carbonara-guanciale-pan.mp4'),
-          times: [[1.13, 0], [4.5, 2.4], [9.56, 7.46]],
-          rest: require('../../assets/hologram-kitchen/carbonara-step2-stir.mp4'),
+          source: require('../../assets/hologram-kitchen/carbonara-guanciale-pan-talk.mp4'),
+          times: [[1, 0], [26, 25]],
+          rest: require('../../assets/hologram-kitchen/carbonara-guanciale-pan-talk-rest.mp4'),
           pan: true,
         },
         // Two films made for this recording, joined and already in its time: second 0 is his first word. He goes on whisking in the same bowl.
@@ -332,6 +332,22 @@ const FILMED_SCENES: Record<string, readonly string[]> = {
 
 export function hasFilmedVoice(recipeId: string, sceneId: string): boolean {
   return FILMED_SCENES[recipeId]?.includes(sceneId) ?? false;
+}
+
+/** Real food in a small window of the 3D Kitchen while he says a scene, by recipe and scene. Web only. */
+const CLOSE_UPS: Record<string, Record<string, { source: number; label: string }>> =
+  Platform.OS === 'web'
+    ? {
+        'spaghetti-alla-carbonara': {
+          'step-1f7877c9-353e': { source: require('../../assets/hologram-kitchen/carbonara-guanciale-frying.mp4'), label: 'Close-up: the guanciale frying in the pan' },
+        },
+      }
+    : {};
+
+/** The close-up for the recording that is playing: "voice-recordings/<recipe>/<language>/<scene>/<file>". */
+export function getCloseUp(path: string | undefined) {
+  const [, recipeId, , sceneId] = path?.split('/') ?? [];
+  return CLOSE_UPS[recipeId]?.[sceneId];
 }
 
 /** Close-up how-to videos for the Step-by-Step page (1-based steps), square. Not holograms: they play in a normal player. */
