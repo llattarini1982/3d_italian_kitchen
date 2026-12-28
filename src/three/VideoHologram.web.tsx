@@ -1,13 +1,11 @@
-import { useFrame, useThree } from '@react-three/fiber';
+import { useFrame } from '@react-three/fiber';
 import { Asset } from 'expo-asset';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Color, DoubleSide, type Mesh, ShaderMaterial, SRGBColorSpace, Vector2, Vector4, VideoTexture } from 'three';
 
-import { CHROMA_KEY, HOLOGRAM_LOOK, KITCHEN_BURNER, KITCHEN_CHEF, KITCHEN_FRAME, KITCHEN_GREETER, type HologramClip } from '@/hologram/config';
+import { CHROMA_KEY, HOLOGRAM_LOOK, KITCHEN_BOWL, KITCHEN_BURNER, KITCHEN_CHEF, KITCHEN_FRAME, type HologramClip } from '@/hologram/config';
 import { FRAME } from '@/studio/film';
 import { followVoice } from '@/voice/follow';
-
-import { greeterX } from './framing';
 
 export const videoHologramInScene = true;
 
@@ -32,7 +30,8 @@ const fragmentShader = /* glsl */ `
   uniform vec4 uCut;
   uniform vec4 uFromCut;
   uniform float uCounter;
-  uniform float uPan;
+  // What stands in front of the edge that hides him, in the new film and in the old one: 1 a pan, 2 a bowl.
+  uniform vec2 uStands;
   uniform float uFade;
   uniform float uPacked;
   // Points of light across and down the frame, or 0 for none.
@@ -55,7 +54,7 @@ const fragmentShader = /* glsl */ `
 
   // Picture in the top half, mask in the bottom half. Kept a pixel apart so they never bleed together.
   // Or a film on flat magenta, of which "cut" is the part to show: red and blue both above green is background.
-  vec4 packedClip(sampler2D map, vec4 cut, vec2 at) {
+  vec4 packedClip(sampler2D map, vec4 cut, float stands, vec2 at) {
     if (cut.z > 0.0) {
       at = cut.xy + at * cut.zw;
       if (min(at.x, at.y) < 0.01 || max(at.x, at.y) > 0.99) return vec4(0.0);
@@ -65,9 +64,11 @@ const fragmentShader = /* glsl */ `
       return vec4(max(seen.r - 1.4 * pink, min(seen.r, seen.g)), seen.g, seen.b - pink, 1.0 - smoothstep(0.1, 0.3, pink));
     }
     if (at.y < uCounter) {
+      // The worktop hides him from here down, but not his bowl and the hand that holds it: their own mask is 140 rows lower.
+      if (stands > 1.5) return vec4(texture2D(map, vec2(at.x, at.y * 0.5 + 0.5)).rgb, smoothstep(0.1, 0.9, texture2D(map, vec2(at.x, max(at.y - 140.0 / 624.0, 0.004) * 0.5)).g));
       // The hob hides him from here down, but his pan stands on it: PAN's rim to its base, round at the corners.
       float side = (at.x * 496.0 - 250.5) / 81.0;
-      if (uPan < 0.5 || abs(side) > 1.0 || (1.0 - at.y) * 624.0 > 432.0 + 30.0 * sqrt(1.0 - side * side * side * side)) return vec4(0.0);
+      if (stands < 0.5 || abs(side) > 1.0 || (1.0 - at.y) * 624.0 > 432.0 + 30.0 * sqrt(1.0 - side * side * side * side)) return vec4(0.0);
     }
     float y = clamp(at.y, 0.004, 0.996) * 0.5;
     return vec4(texture2D(map, vec2(at.x, y + 0.5)).rgb, smoothstep(0.1, 0.9, texture2D(map, vec2(at.x, y)).g));
@@ -75,8 +76,8 @@ const fragmentShader = /* glsl */ `
 
   // How bright he is at a place, and whether he is there at all.
   vec2 figure(vec2 at) {
-    vec4 to = packedClip(uMap, uCut, at);
-    vec4 from = packedClip(uFrom, uFromCut, at);
+    vec4 to = packedClip(uMap, uCut, uStands.x, at);
+    vec4 from = packedClip(uFrom, uFromCut, uStands.y, at);
     float there = mix(from.a, to.a, uFade);
     vec3 body = mix(from.rgb * from.a, to.rgb * to.a, uFade) / max(there, 0.01);
     return vec2(clamp((dot(body, vec3(0.299, 0.587, 0.114)) - 0.12) / 0.68, 0.0, 1.0), there);
@@ -111,8 +112,8 @@ const fragmentShader = /* glsl */ `
     }
 
     if (uPacked > 0.5) {
-      vec4 to = packedClip(uMap, uCut, vUv);
-      vec4 from = packedClip(uFrom, uFromCut, vUv);
+      vec4 to = packedClip(uMap, uCut, uStands.x, vUv);
+      vec4 from = packedClip(uFrom, uFromCut, uStands.y, vUv);
       float shown = mix(from.a, to.a, uFade);
       if (shown < 0.01) discard;
       // Weight by the masks: a hidden pixel has no colour to give.
@@ -149,7 +150,7 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
-type Playing = { video: HTMLVideoElement; texture: VideoTexture; uri: string; cut?: HologramClip['cut']; pan?: boolean };
+type Playing = { video: HTMLVideoElement; texture: VideoTexture; uri: string; cut?: HologramClip['cut']; stands: number };
 
 function release({ video, texture }: Playing) {
   video.onloadeddata = video.onended = video.onerror = null;
@@ -165,6 +166,9 @@ const WORKTOP = 0.982;
 const PAN = { base: 462, reach: 0.125 };
 /** The back edge of the hob, in metres. */
 const HOB = { back: -1.245, top: 1.003 };
+/** The bowl in a film with one: the row of its base. And the back edge of the worktop it stands on, in metres. */
+const BOWL = { base: 416, reach: 0 };
+const ISLAND = { back: -1.25, top: 0.978 };
 const NO_CUT: NonNullable<HologramClip['cut']> = [0, 0, 0, 0];
 const uriOf = (source: number | string) => (typeof source === 'number' ? Asset.fromModule(source).uri : source);
 
@@ -202,8 +206,6 @@ export function VideoHologram({
   const take = uriOf(clip.source);
   const rest = clip.rest === undefined ? null : uriOf(clip.rest);
   const { packed = false, repeat = false, front = false } = clip;
-  const { width, height: tall } = useThree(({ size }) => size);
-  const place = front ? { x: greeterX(width, tall), z: KITCHEN_GREETER.z } : KITCHEN_CHEF;
 
   const material = useMemo(
     () =>
@@ -219,7 +221,7 @@ export function VideoHologram({
           uCut: { value: new Vector4() },
           uFromCut: { value: new Vector4() },
           uCounter: { value: 0 },
-          uPan: { value: 0 },
+          uStands: { value: new Vector2() },
           uFade: { value: 1 },
           uPacked: { value: 0 },
           uDots: { value: new Vector2() },
@@ -237,12 +239,12 @@ export function VideoHologram({
     [],
   );
 
-  // The cut and the pan belong to the film: they never change while the same one plays.
+  // The cut and what stands in it belong to the film: they never change while the same one plays.
   const cut = useRef(clip.cut);
-  const pan = useRef(clip.pan);
+  const stands = useRef(0);
   useEffect(() => {
     cut.current = clip.cut;
-    pan.current = clip.pan;
+    stands.current = clip.cut ? 0 : clip.pan ? 1 : clip.bowl ? 2 : 0;
   });
 
   useEffect(() => {
@@ -254,7 +256,7 @@ export function VideoHologram({
       video.muted = muted;
       const texture = new VideoTexture(video);
       texture.colorSpace = SRGBColorSpace;
-      const next = { video, texture, uri, cut: uri === take ? cut.current : undefined, pan: pan.current };
+      const next = { video, texture, uri, cut: uri === take ? cut.current : undefined, stands: stands.current };
       loading = next;
       video.onerror = () => onUnavailable?.();
       video.onloadeddata = () => {
@@ -310,7 +312,9 @@ export function VideoHologram({
   const height = useRef(base);
 
   useFrame(({ camera, clock }, delta) => {
-    if (!mesh.current || !shown.current) return;
+    if (!mesh.current?.parent || !shown.current) return;
+    // Where he stands: ChefHologram moves him.
+    const place = mesh.current.parent.position;
     const { video } = shown.current;
     const heard = !video.muted && !video.paused;
     if (heard !== voiced.current) onVoice?.((voiced.current = heard));
@@ -324,25 +328,26 @@ export function VideoHologram({
     // Eased with the melt, so it reads as him shifting his weight.
     if (clip.follow && shown.current.uri === take) followVoice(video, clip.follow);
     const lift = shown.current.uri === take ? (clip.lift ?? 0) : 0;
-    // A pan stands on the burner: the picture moves there from behind the worktop, smaller by as much, so he looks the same.
-    const onHob = !!shown.current.pan && !shown.current.cut;
-    const away = Math.hypot(camera.position.x - KITCHEN_BURNER.x, camera.position.z - KITCHEN_BURNER.z);
+    // A pan stands on the burner, a bowl on the worktop: the picture moves there from behind the worktop, smaller by as much, so he looks the same.
+    const standing = shown.current.stands > 0;
+    const spot = shown.current.stands === 2 ? { x: place.x, z: KITCHEN_BOWL.z, top: WORKTOP, ...BOWL, edge: ISLAND } : { ...KITCHEN_BURNER, ...PAN, edge: HOB };
+    const away = Math.hypot(camera.position.x - spot.x, camera.position.z - spot.z);
     const closer = away / Math.hypot(camera.position.x - place.x, camera.position.z - place.z);
-    const foot = camera.position.y - ((camera.position.y - KITCHEN_BURNER.top) * away) / (away - PAN.reach);
-    const stand = camera.position.y + (foot - camera.position.y) / closer - frame.height * (0.5 - PAN.base / 624);
-    height.current += ((onHob ? stand : base + lift) - height.current) * (1 - Math.exp(-delta * 9));
+    const foot = camera.position.y - ((camera.position.y - spot.top) * away) / (away - spot.reach);
+    const stand = camera.position.y + (foot - camera.position.y) / closer - frame.height * (0.5 - spot.base / 624);
+    height.current += ((standing ? stand : base + lift) - height.current) * (1 - Math.exp(-delta * 9));
     // He stands behind the worktop, but the board of a studio film lies on it: bring the picture towards the camera
     // until the front of the board rests there. Smaller by as much, it looks the same, only in front of the worktop.
     const onTop = !!(shown.current.cut ?? leaving.current?.cut);
     const board = height.current + frame.height * (0.5 - FRAME.front / FRAME.height);
-    const near = onHob ? closer : onTop ? Math.min(1, (camera.position.y - WORKTOP) / (camera.position.y - board)) : 1;
+    const near = standing ? closer : onTop ? Math.min(1, (camera.position.y - WORKTOP) / (camera.position.y - board)) : 1;
     mesh.current.position.set((camera.position.x - place.x) * (1 - near), camera.position.y + (height.current - camera.position.y) * near, (camera.position.z - place.z) * (1 - near));
-    if (onHob) mesh.current.position.setX(KITCHEN_BURNER.x - place.x).setZ(KITCHEN_BURNER.z - place.z);
+    if (standing) mesh.current.position.setX(spot.x - place.x).setZ(spot.z - place.z);
     mesh.current.scale.setScalar(near);
     // Then the worktop no longer hides the legs of his other films while they melt into each other.
-    const edge = camera.position.y - ((camera.position.y - HOB.top) * away) / (away + KITCHEN_BURNER.z - HOB.back);
-    uniforms.uCounter.value = onHob ? 0.5 + (edge - mesh.current.position.y) / (frame.height * near) : onTop ? 1 - FRAME.counter / FRAME.height : 0;
-    uniforms.uPan.value = onHob ? 1 : 0;
+    const edge = camera.position.y - ((camera.position.y - spot.edge.top) * away) / (away + spot.z - spot.edge.back);
+    uniforms.uCounter.value = standing ? 0.5 + (edge - mesh.current.position.y) / (frame.height * near) : onTop ? 1 - FRAME.counter / FRAME.height : 0;
+    uniforms.uStands.value.set(shown.current.stands, (leaving.current ?? shown.current).stands);
     uniforms.uMap.value = shown.current.texture;
     uniforms.uFrom.value = (leaving.current ?? shown.current).texture;
     uniforms.uCut.value.set(...(shown.current.cut ?? NO_CUT));

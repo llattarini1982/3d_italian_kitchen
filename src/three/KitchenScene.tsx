@@ -1,9 +1,9 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { PMREMGenerator, type PerspectiveCamera } from 'three';
+import { PMREMGenerator, type Group, type PerspectiveCamera } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
-import { HOLOGRAM_LOOK, KITCHEN_CHEF, KITCHEN_GREETER, LUCA_AVATAR, type ChefPose, type HologramClip } from '@/hologram/config';
+import { HOLOGRAM_LOOK, KITCHEN_ASIDE, KITCHEN_CHEF, KITCHEN_GREETER, LUCA_AVATAR, type ChefPose, type HologramClip } from '@/hologram/config';
 
 import { EYE, frameChef, frameGreeting, greeterX } from './framing';
 import { KitchenSet } from './KitchenSet';
@@ -38,8 +38,8 @@ export function clampOrbit(orbit: Orbit) {
   }
 }
 
-function CameraRig({ orbitRef, frameRef, greeting }: { orbitRef: RefObject<Orbit>; frameRef: RefObject<SafeFrame | null>; greeting: boolean }) {
-  const current = useRef({ ...DEFAULT_ORBIT, reach: 0, horizon: 0, centre: 0, pivot: 0, light: 1 });
+function CameraRig({ orbitRef, frameRef, greeting, aside }: { orbitRef: RefObject<Orbit>; frameRef: RefObject<SafeFrame | null>; greeting: boolean; aside: boolean }) {
+  const current = useRef({ ...DEFAULT_ORBIT, reach: 0, horizon: 0, centre: 0, pivot: 0, side: 0, light: 1 });
 
   useFrame(({ camera, size, gl }, delta) => {
     const orbit = orbitRef.current;
@@ -54,6 +54,7 @@ function CameraRig({ orbitRef, frameRef, greeting }: { orbitRef: RefObject<Orbit
     const pivot = greeting ? KITCHEN_GREETER.z : PIVOT_Z;
     c.reach += (fit.distance + (greeting ? 0 : KITCHEN_CHEF.z - PIVOT_Z) - c.reach) * ease;
     c.pivot += (pivot - c.pivot) * ease;
+    c.side += ((aside ? KITCHEN_ASIDE.camera : 0) - c.side) * ease;
     c.horizon += (fit.horizon - c.horizon) * ease;
     c.centre += (safe.centre - c.centre) * ease;
     c.light += ((greeting ? HOUSE_LIGHTS_DOWN : 1) - c.light) * ease;
@@ -61,8 +62,8 @@ function CameraRig({ orbitRef, frameRef, greeting }: { orbitRef: RefObject<Orbit
     // Keep the camera inside the side walls at the widest zoom.
     const lateral = Math.sin(c.azimuth);
     const distance = Math.min(c.reach, 3.72 / Math.max(0.01, Math.abs(lateral)));
-    camera.position.set(lateral * distance, c.height, c.pivot + Math.cos(c.azimuth) * distance);
-    camera.lookAt(0, EYE, c.pivot);
+    camera.position.set(c.side + lateral * distance, c.height, c.pivot + Math.cos(c.azimuth) * distance);
+    camera.lookAt(c.side, EYE, c.pivot);
     (camera as PerspectiveCamera).setViewOffset(size.width, size.height, size.width / 2 - c.centre, size.height / 2 - c.horizon, size.width, size.height);
   });
 
@@ -70,13 +71,13 @@ function CameraRig({ orbitRef, frameRef, greeting }: { orbitRef: RefObject<Orbit
 }
 
 /** Nothing that casts a shadow moves, so shadows are drawn when the set changes instead of on every frame. */
-function StillShadows({ recipeId }: { recipeId?: string }) {
+function StillShadows({ recipeId, aside }: { recipeId?: string; aside: boolean }) {
   const { size } = useThree();
   const frames = useRef(0);
   const narrow = size.width / size.height < 0.8;
   useEffect(() => {
     frames.current = 0;
-  }, [recipeId, narrow]);
+  }, [recipeId, narrow, aside]);
   useFrame(({ gl }) => {
     gl.shadowMap.autoUpdate = false;
     // Twice: once at once, once after late arrivals have settled.
@@ -143,9 +144,17 @@ function ChefHologram({
   const [filmedVoice, setFilmedVoice] = useState(false);
   const front = !!clip.front;
   const { width, height } = useThree(({ size }) => size);
-  const place = front ? { x: greeterX(width, height), z: KITCHEN_GREETER.z } : KITCHEN_CHEF;
+  const x = front ? greeterX(width, height) : clip.aside ? KITCHEN_ASIDE.x : KITCHEN_CHEF.x;
+  const group = useRef<Group>(null);
+  const was = useRef<boolean | null>(null);
+  useFrame((_, delta) => {
+    if (!group.current) return;
+    // Behind the counter he glides to his next place. To the front of it, and back, he goes at once.
+    group.current.position.x += (x - group.current.position.x) * (was.current === front ? 1 - Math.exp(-delta * 5) : 1);
+    was.current = front;
+  });
   return (
-    <group position={[place.x, 0, place.z]}>
+    <group ref={group} position-z={front ? KITCHEN_GREETER.z : KITCHEN_CHEF.z}>
       {front || hologram === 'video' ? (
         <>
           <ProjectionBase key={String(front)} radius={front ? 0.52 : 0.46} />
@@ -241,8 +250,8 @@ export function KitchenScene({
         shadow-bias={-0.00035}
       />
       <directionalLight position={[2, 2.6, -3]} intensity={0.42} color="#d8e9f2" />
-      <CameraRig orbitRef={orbitRef} frameRef={frameRef} greeting={!!clip.front} />
-      <KitchenSet recipeId={recipeId} environment={environment} burner={clip.cut ? 'none' : clip.pan ? 'lit' : 'off'} />
+      <CameraRig orbitRef={orbitRef} frameRef={frameRef} greeting={!!clip.front} aside={!!clip.aside} />
+      <KitchenSet recipeId={recipeId} environment={environment} burner={clip.aside ? 'guanciale' : clip.cut ? 'none' : clip.pan ? 'lit' : 'off'} />
       <ChefHologram
         hologram={hologram}
         clip={clip}
@@ -255,7 +264,7 @@ export function KitchenScene({
         silent={silent}
         speaking={speaking}
       />
-      <StillShadows recipeId={recipeId} />
+      <StillShadows recipeId={recipeId} aside={!!clip.aside} />
       <SceneMetrics />
     </>
   );
