@@ -7,7 +7,9 @@ import {
   AdditiveBlending,
   BoxGeometry,
   ConeGeometry,
+  DataTexture,
   LatheGeometry,
+  LinearFilter,
   SRGBColorSpace,
   TextureLoader,
   Vector2,
@@ -18,10 +20,11 @@ import {
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
-import { KITCHEN_BURNER } from '@/hologram/config';
+import { KITCHEN_ASIDE, KITCHEN_BOWL, KITCHEN_BURNER } from '@/hologram/config';
 
 import { CarbonaraCounter } from './CarbonaraCounter';
 import { ContactShadow } from './ContactShadow';
+import { GuancialePan } from './GuancialePan';
 import { WallSign } from './WallSign';
 import {
   createBasilGeometry,
@@ -209,24 +212,39 @@ function Room({ materials }: { materials: KitchenMaterials }) {
   );
 }
 
+/** A puff of steam: white, thinning out towards its edge. */
+const PUFF = 32;
+function puffTexture() {
+  const data = new Uint8Array(PUFF * PUFF * 4).fill(255);
+  for (let i = 0; i < PUFF * PUFF; i += 1) {
+    const reach = Math.hypot((i % PUFF) - PUFF / 2 + 0.5, Math.floor(i / PUFF) - PUFF / 2 + 0.5) / (PUFF / 2);
+    data[i * 4 + 3] = 255 * Math.max(0, 1 - reach) ** 1.5;
+  }
+  const texture = new DataTexture(data, PUFF, PUFF);
+  texture.magFilter = LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 function Steam() {
   const group = useRef<Group>(null);
+  const puff = useMemo(() => puffTexture(), []);
+  useEffect(() => () => puff.dispose(), [puff]);
   useFrame(({ clock }) => {
     group.current?.children.forEach((puff, index) => {
       const phase = (clock.getElapsedTime() * 0.28 + index / 3) % 1;
       puff.position.set(Math.sin(phase * 6 + index) * 0.045, phase * 0.52, 0);
-      puff.scale.setScalar(0.5 + phase);
+      puff.scale.setScalar(0.26 * (0.5 + phase));
       const material = (puff as unknown as { material: { opacity: number } }).material;
-      material.opacity = 0.16 * (1 - phase);
+      material.opacity = 0.34 * Math.min(1, phase * 6) * (1 - phase);
     });
   });
   return (
     <group ref={group}>
       {[0, 1, 2].map((index) => (
-        <mesh key={index} renderOrder={3}>
-          <sphereGeometry args={[0.055, 8, 6]} />
-          <meshBasicMaterial color="#f5ead7" transparent depthWrite={false} blending={AdditiveBlending} />
-        </mesh>
+        <sprite key={index} renderOrder={3}>
+          <spriteMaterial map={puff} color="#f5ead7" transparent opacity={0} depthWrite={false} />
+        </sprite>
       ))}
     </group>
   );
@@ -294,8 +312,8 @@ function Burner({ materials, lit = true }: { materials: KitchenMaterials; lit?: 
   );
 }
 
-/** `burner` is the one in front of Luca, where the pan of his film stands. A film with a chopping board needs the bare worktop there. */
-type FrontBurner = 'lit' | 'off' | 'none';
+/** `burner` is the one in front of Luca, where the pan of his film stands, or the guanciale fries. A film with a chopping board needs the bare worktop there. */
+type FrontBurner = 'lit' | 'guanciale' | 'off' | 'none';
 
 function CookingStation({ materials, burner }: { materials: KitchenMaterials; burner: FrontBurner }) {
   const narrow = useNarrow();
@@ -317,7 +335,7 @@ function CookingStation({ materials, burner }: { materials: KitchenMaterials; bu
           <meshStandardMaterial envMapIntensity={0.3} color="#53605f" roughness={0.32} metalness={0.5} />
         </mesh>
       ))}
-      {bare ? null : <group position={[front, 1.004, -1]}><Burner materials={materials} lit={burner === 'lit'} /></group>}
+      {bare ? null : <group position={[front, 1.004, -1]}><Burner materials={materials} lit={burner !== 'off'} /></group>}
       <group position={[pot, 1.004, -1.01]} scale={narrow ? 0.56 : 0.84}>
         <Burner materials={materials} />
         <group position={[0, BARS, 0]}><Stockpot materials={materials} /></group>
@@ -651,10 +669,21 @@ export function KitchenSet({ recipeId, environment, burner }: { recipeId?: strin
       <group position={[0, 0, -0.2]} scale={[0.85, 1, 0.85]}>
         <CookingStation materials={materials} burner={burner} />
       </group>
+      {burner === 'guanciale' ? (
+        <>
+          <group position={[KITCHEN_BURNER.x, KITCHEN_BURNER.top, KITCHEN_BURNER.z]}>
+            <GuancialePan />
+            <group position={[0, 0.05, 0]} scale={0.55}><Steam /></group>
+          </group>
+          {/* Under the bowl of his film. */}
+          <ContactShadow materials={materials} position={[KITCHEN_ASIDE.x - 0.012, 0.98, KITCHEN_BOWL.z - 0.04]} scale={[0.42, 0.3, 1]} />
+          <ContactShadow materials={materials} position={[KITCHEN_ASIDE.x - 0.012, 0.981, KITCHEN_BOWL.z - 0.02]} scale={[0.2, 0.14, 1]} />
+        </>
+      ) : null}
 
       <CabinetRun materials={materials} width={2.68} doors={3} depth={1.05} position={[0, 0, -0.68]} />
       {recipeId === 'spaghetti-alla-carbonara' ? (
-        <CarbonaraCounter materials={materials} />
+        <CarbonaraCounter materials={materials} fried={burner === 'guanciale'} />
       ) : (
         <IslandIngredients materials={materials} recipeId={recipeId} />
       )}
