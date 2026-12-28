@@ -244,13 +244,20 @@ export const getGreeting = (recipeId: string): HologramClip | null => GREETING &
  * worked out for the film (see StepHologram). A new recording has a new path, so his lips never say something else.
  */
 type VoiceFilm = { times: [number, number][]; cut: [number, number, number, number] };
-const VOICE_FILMS: Record<string, Pick<HologramClip, 'cut' | 'rest' | 'aside' | 'bowl'> & { times: [number, number][]; source: number }> =
+const VOICE_FILMS: Record<string, Pick<HologramClip, 'cut' | 'rest' | 'aside' | 'bowl' | 'pan'> & { times: [number, number][]; source: number }> =
   Platform.OS === 'web'
     ? {
         'voice-recordings/spaghetti-alla-carbonara/en/cut-guanciale/20261224151207-829f906b.m4a': {
           source: require('../../assets/hologram-kitchen/carbonara-cut-guanciale.mp4'),
           times: [[0.06, 0.16], [1.06, 1.16], [2.36, 3.14], [3.04, 3.82], [5.2, 6.5], [5.74, 7.04], [6.04, 7.1], [7.42, 8.48], [9.58, 9.04]],
           cut: [-0.4443, -0.2762, 1.9553, 1.3837],
+        },
+        // His own "Put guanciale into the pan": the old pan film from where he tips the board, then he stirs. Its lips are not these words.
+        'voice-recordings/spaghetti-alla-carbonara/en/step-1f7877c9-353e/20261227123032-7f4c653e.m4a': {
+          source: require('../../assets/hologram-kitchen/carbonara-guanciale-pan.mp4'),
+          times: [[1.13, 0], [4.5, 2.4], [9.56, 7.46]],
+          rest: require('../../assets/hologram-kitchen/carbonara-step2-stir.mp4'),
+          pan: true,
         },
         // Two films made for this recording, joined and already in its time: second 0 is his first word. He goes on whisking in the same bowl.
         'voice-recordings/spaghetti-alla-carbonara/en/mix-eggs/20261224151345-3835c1b5.m4a': {
