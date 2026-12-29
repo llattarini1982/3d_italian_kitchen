@@ -94,7 +94,8 @@ export function preloadTake(take: Take | undefined) {
 export const decode = (blob: Blob) => blob.arrayBuffer().then((bytes) => engine().context.decodeAudioData(bytes)).then(centred);
 
 // ---------------------------------------------------------------- playing
-type Handlers = { onStart?: () => void; onEnd?: () => void; onError?: () => void };
+/** `ready`: what has to be there before he speaks, besides the recording. */
+type Handlers = { ready?: () => Promise<unknown>; onStart?: () => void; onEnd?: () => void; onError?: () => void };
 
 export function playTake(take: Take, handlers: Handlers = {}) {
   void begin(() => load(take), take.edits, handlers);
@@ -105,14 +106,14 @@ export function playBuffer(buffer: AudioBuffer, edits: Edits | null, handlers: H
   void begin(async () => buffer, edits, handlers);
 }
 
-async function begin(get: () => Promise<AudioBuffer>, edits: Edits | null, { onStart, onEnd, onError }: Handlers) {
+async function begin(get: () => Promise<AudioBuffer>, edits: Edits | null, { ready, onStart, onEnd, onError }: Handlers) {
   stopVoice();
   hush();
   held = false;
   const mine = turn;
   try {
     const { context: audio, analyser: meter } = engine();
-    const buffer = await get();
+    const [buffer] = await Promise.all([get(), ready?.()]);
     if (mine !== turn) return;
     if (audio.state !== 'running') {
       // Before the first tap a browser leaves this waiting for ever.

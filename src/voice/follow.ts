@@ -1,15 +1,20 @@
 import { filmAt, type Times } from './fit';
 import { voiceNow } from './player';
 
+/** Films his voice has started. */
+const begun = new WeakSet<HTMLVideoElement>();
+export const hasBegun = (video: HTMLVideoElement) => begun.has(video);
+
 /** Keeps a film made for his recording with the voice: small gaps are caught up by speed, big ones by a jump. */
 export function followVoice(video: HTMLVideoElement, times: Times) {
   const voice = voiceNow();
   if (!voice) {
     // He has not started: stand ready. Once he has finished, the film runs out by itself.
-    if (video.currentTime < 0.15 && !video.paused) video.pause();
+    if (!begun.has(video) && !video.paused) video.pause();
     video.playbackRate = 1;
     return;
   }
+  begun.add(video);
   if (video.paused && !video.ended) video.play().catch(() => undefined);
   const { at, speed } = filmAt(times, voice.at);
   const behind = at - video.currentTime;

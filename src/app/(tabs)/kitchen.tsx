@@ -120,6 +120,7 @@ export default function KitchenScreen() {
   const card = cardOfStep(recipe, stepIndex, recordings.find);
   const focused = useIsFocused();
   const language = useSyncExternalStore(onLanguage, getLanguage, getLanguage);
+  const mode = chosen ?? 'video';
   const narration = useNarration({
     recordings,
     // During the hologram's welcome, which has its own voice, the first step gets ready.
@@ -127,6 +128,7 @@ export default function KitchenScreen() {
     next: welcomeOpen && !greeting ? scenesOfStep(recipe, stepIndex)[0] : scenesOfStep(recipe, stepIndex + 1)[0],
     on: focused && !studio.loading && !greeting,
     take: replayKey,
+    filmOf: (take) => (videoHologramInScene && mode !== '3d' ? getVoiceFilm(take.path, mode !== 'video', take.film) : undefined),
   });
   const recorded = narration.takes > 0 && !narration.failed;
   const silent = greeting ? !focused : studio.loading || recordings.loading || recorded;
@@ -138,7 +140,6 @@ export default function KitchenScreen() {
     window.parent.postMessage({ source: 'italian-kitchen', type: 'step', recipeId: recipe.id, step: stepIndex + 1, steps: recipe.steps.length }, '*');
   }, [welcomeOpen, recipe.id, recipe.steps.length, stepIndex]);
 
-  const mode = chosen ?? 'video';
   // A film made for the very recording he is saying has the right lips, and wins over his other films.
   const voiceFilm = recorded && mode !== '3d' ? getVoiceFilm(narration.path, mode !== 'video', narration.film) : undefined;
   // He has said it all: after a moment he stops, and the way on says what comes next.

@@ -1,10 +1,10 @@
 import { useFrame } from '@react-three/fiber';
-import { Asset } from 'expo-asset';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Color, DoubleSide, type Mesh, ShaderMaterial, SRGBColorSpace, Vector2, Vector4, VideoTexture } from 'three';
 
 import { CHROMA_KEY, HOLOGRAM_LOOK, KITCHEN_BOWL, KITCHEN_BURNER, KITCHEN_CHEF, KITCHEN_FRAME, type HologramClip } from '@/hologram/config';
 import { FRAME } from '@/studio/film';
+import { dropFilm, takeFilm, uriOf } from '@/voice/films.web';
 import { followVoice } from '@/voice/follow';
 
 export const videoHologramInScene = true;
@@ -153,10 +153,8 @@ const fragmentShader = /* glsl */ `
 type Playing = { video: HTMLVideoElement; texture: VideoTexture; uri: string; cut?: HologramClip['cut']; stands: number };
 
 function release({ video, texture }: Playing) {
-  video.onloadeddata = video.onended = video.onerror = null;
-  video.pause();
-  video.removeAttribute('src');
-  video.load();
+  video.oncanplay = video.onloadeddata = video.onended = video.onerror = null;
+  dropFilm(video);
   texture.dispose();
 }
 
@@ -170,7 +168,6 @@ const HOB = { back: -1.245, top: 1.003 };
 const BOWL = { base: 416, reach: 0 };
 const ISLAND = { back: -1.25, top: 0.978 };
 const NO_CUT: NonNullable<HologramClip['cut']> = [0, 0, 0, 0];
-const uriOf = (source: number | string) => (typeof source === 'number' ? Asset.fromModule(source).uri : source);
 
 /**
  * Luca, cut out of his clip and stood behind the counter. He says each take once with sound, then rests
@@ -205,6 +202,8 @@ export function VideoHologram({
   const [ready, setReady] = useState(false);
   const take = uriOf(clip.source);
   const rest = clip.rest === undefined ? null : uriOf(clip.rest);
+  /** Made for his recording: loaded ahead, and started by his voice. */
+  const follows = !!clip.follow;
   const { packed = false, repeat = false, front = false } = clip;
 
   const material = useMemo(
@@ -250,8 +249,9 @@ export function VideoHologram({
   useEffect(() => {
     let loading: Playing | null = null;
     const start = (uri: string, muted: boolean) => {
-      const video = document.createElement('video');
-      video.crossOrigin = 'anonymous'; // Remote clips must be served with CORS headers to be read by WebGL.
+      const early = follows && uri === take;
+      const video = early ? takeFilm(uri) : document.createElement('video');
+      if (!early) video.crossOrigin = 'anonymous'; // Remote clips must be served with CORS headers to be read by WebGL.
       video.playsInline = true;
       video.muted = muted;
       const texture = new VideoTexture(video);
@@ -259,8 +259,11 @@ export function VideoHologram({
       const next = { video, texture, uri, cut: uri === take ? cut.current : undefined, stands: stands.current };
       loading = next;
       video.onerror = () => onUnavailable?.();
-      video.onloadeddata = () => {
+      const show = () => {
+        video.oncanplay = video.onloadeddata = null;
         loading = null;
+        // A film that stands still sends no new picture by itself.
+        texture.needsUpdate = true;
         if (leaving.current) release(leaving.current);
         leaving.current = shown.current;
         shown.current = next;
@@ -277,6 +280,13 @@ export function VideoHologram({
         video.loop = true;
         video.play().catch(() => undefined);
       };
+      if (early) {
+        // Loaded ahead, `loadeddata` may be over already. `canplay` comes again when it has moved to where his voice begins.
+        if (video.readyState > 2) show();
+        else video.oncanplay = show;
+        return;
+      }
+      video.onloadeddata = show;
       video.src = uri;
       // Browsers may block sound before the user has tapped the page: then play muted.
       video.play().catch(() => {
@@ -293,7 +303,7 @@ export function VideoHologram({
         shown.current.video.onended = null;
       }
     };
-  }, [take, rest, repeat, onUnavailable, replayKey, silent]);
+  }, [take, rest, repeat, follows, onUnavailable, replayKey, silent]);
 
   // A new kind of clip has another frame shape, so it cannot melt from the old one.
   useEffect(
