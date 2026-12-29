@@ -226,22 +226,24 @@ function puffTexture() {
   return texture;
 }
 
-function Steam() {
+/** `strong` is the cloud of wine poured into a hot pan. */
+function Steam({ strong }: { strong?: boolean }) {
+  const puffs = strong ? 6 : 3;
   const group = useRef<Group>(null);
   const puff = useMemo(() => puffTexture(), []);
   useEffect(() => () => puff.dispose(), [puff]);
   useFrame(({ clock }) => {
     group.current?.children.forEach((puff, index) => {
-      const phase = (clock.getElapsedTime() * 0.28 + index / 3) % 1;
+      const phase = (clock.getElapsedTime() * 0.28 + index / puffs) % 1;
       puff.position.set(Math.sin(phase * 6 + index) * 0.045, phase * 0.52, 0);
       puff.scale.setScalar(0.26 * (0.5 + phase));
       const material = (puff as unknown as { material: { opacity: number } }).material;
-      material.opacity = 0.34 * Math.min(1, phase * 6) * (1 - phase);
+      material.opacity = (strong ? 0.75 : 0.34) * Math.min(1, phase * 6) * (1 - phase);
     });
   });
   return (
     <group ref={group}>
-      {[0, 1, 2].map((index) => (
+      {Array.from({ length: puffs }, (_, index) => (
         <sprite key={index} renderOrder={3}>
           <spriteMaterial map={puff} color="#f5ead7" transparent opacity={0} depthWrite={false} />
         </sprite>
@@ -286,7 +288,7 @@ function Stockpot({ materials }: { materials: KitchenMaterials }) {
 
 /** Gas flames under a pan or a pot, and the iron bars that carry it. */
 const BARS = 0.036;
-function Burner({ materials, lit = true }: { materials: KitchenMaterials; lit?: boolean }) {
+function Burner({ materials, lit = true, low }: { materials: KitchenMaterials; lit?: boolean; low?: boolean }) {
   const fire = useRef<Mesh>(null);
   const shapes = useMemo(() => ({
     flames: mergeAll(Array.from({ length: 22 }, (_, index) =>
@@ -300,7 +302,7 @@ function Burner({ materials, lit = true }: { materials: KitchenMaterials; lit?: 
   }, [shapes]);
   useFrame(({ clock }) => {
     const time = clock.getElapsedTime();
-    fire.current?.scale.set(1, 0.95 + 0.1 * Math.sin(time * 17) + 0.07 * Math.sin(time * 29), 1);
+    fire.current?.scale.set(1, (low ? 0.4 : 1) * (0.95 + 0.1 * Math.sin(time * 17) + 0.07 * Math.sin(time * 29)), 1);
   });
   return (
     <>
@@ -313,7 +315,7 @@ function Burner({ materials, lit = true }: { materials: KitchenMaterials; lit?: 
 }
 
 /** `burner` is the one in front of Luca, where the pan of his film stands, or the guanciale fries. A film with a chopping board needs the bare worktop there. */
-type FrontBurner = 'lit' | 'guanciale' | 'off' | 'none';
+type FrontBurner = 'lit' | 'low' | 'guanciale' | 'off' | 'none';
 
 function CookingStation({ materials, burner }: { materials: KitchenMaterials; burner: FrontBurner }) {
   const narrow = useNarrow();
@@ -336,7 +338,7 @@ function CookingStation({ materials, burner }: { materials: KitchenMaterials; bu
           <meshStandardMaterial envMapIntensity={0.3} color="#53605f" roughness={0.32} metalness={0.5} />
         </mesh>
       ))}
-      {bare ? null : <group position={[front, 1.004, -1]}><Burner materials={materials} lit={burner !== 'off'} /></group>}
+      {bare ? null : <group position={[front, 1.004, -1]}><Burner materials={materials} lit={burner !== 'off'} low={burner === 'low'} /></group>}
       <group position={[pot, 1.004, -1.01]} scale={narrow ? 0.56 : 0.84}>
         <Burner materials={materials} />
         <group position={[0, BARS, 0]}><Stockpot materials={materials} /></group>
@@ -656,7 +658,7 @@ function SinkAndTable({ materials }: { materials: KitchenMaterials }) {
   );
 }
 
-export function KitchenSet({ recipeId, environment, burner, fried, sauce }: { recipeId?: string; environment: Texture; burner: FrontBurner; fried?: boolean; sauce?: boolean }) {
+export function KitchenSet({ recipeId, environment, burner, steam, fried, sauce }: { recipeId?: string; environment: Texture; burner: FrontBurner; steam?: boolean; fried?: boolean; sauce?: boolean }) {
   const textures = useMemo(() => createKitchenTextures(), []);
   const materials = useMemo(() => createKitchenMaterials(textures, environment), [textures, environment]);
   useEffect(() => () => disposeKitchenResources(textures, materials), [textures, materials]);
@@ -676,6 +678,8 @@ export function KitchenSet({ recipeId, environment, burner, fried, sauce }: { re
           <group position={[0, 0.05, 0]} scale={0.55}><Steam /></group>
         </group>
       ) : null}
+      {/* From the pan of his film. */}
+      {steam ? <group position={[KITCHEN_BURNER.x, KITCHEN_BURNER.top + 0.07, KITCHEN_BURNER.z + 0.05]} scale={1.2}><Steam strong /></group> : null}
       {burner === 'guanciale' ? (
         <>
           {/* Under the bowl of his film. */}

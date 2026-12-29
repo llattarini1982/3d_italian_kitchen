@@ -215,6 +215,17 @@ export type KitchenSceneProps = {
   sauce?: boolean;
 };
 
+/** Has he said this second of his recording? Once he has finished there is no voice, and everything stays as he left it. */
+function usePassed(second?: number) {
+  const [passed, setPassed] = useState(false);
+  useFrame(() => {
+    const voice = voiceNow();
+    if (!second) setPassed(false);
+    else if (voice) setPassed(voice.at >= second);
+  });
+  return passed;
+}
+
 export function KitchenScene({
   orbitRef,
   frameRef,
@@ -233,14 +244,10 @@ export function KitchenScene({
   sauce: mixed,
 }: KitchenSceneProps) {
   const environment = useReflectionEnvironment();
-  const [flameOut, setFlameOut] = useState(false);
-  useFrame(() => {
-    // Once he has finished there is no voice, and the burner stays as he left it.
-    const voice = voiceNow();
-    if (!clip.flameOut) setFlameOut(false);
-    else if (voice) setFlameOut(voice.at >= clip.flameOut);
-  });
-  const burner = clip.aside ? 'guanciale' : clip.cut ? 'none' : clip.pan && !flameOut ? 'lit' : 'off';
+  const flameOut = usePassed(clip.flameOut);
+  const flameLow = usePassed(clip.flameLow);
+  const steam = usePassed(clip.steam);
+  const burner = clip.aside ? 'guanciale' : clip.cut ? 'none' : clip.pan && !flameOut ? (flameLow ? 'low' : 'lit') : 'off';
   // The films in which he works at the left bring their own bowl.
   const sauce = mixed && !clip.aside;
   return (
@@ -268,7 +275,7 @@ export function KitchenScene({
       />
       <directionalLight position={[2, 2.6, -3]} intensity={0.42} color="#d8e9f2" />
       <CameraRig orbitRef={orbitRef} frameRef={frameRef} greeting={!!clip.front} aside={!!clip.aside} />
-      <KitchenSet recipeId={recipeId} environment={environment} burner={burner} fried={fried} sauce={sauce} />
+      <KitchenSet recipeId={recipeId} environment={environment} burner={burner} steam={steam} fried={fried} sauce={sauce} />
       <ChefHologram
         hologram={hologram}
         clip={clip}
