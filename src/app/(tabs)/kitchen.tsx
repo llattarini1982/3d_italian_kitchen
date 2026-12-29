@@ -124,6 +124,17 @@ export default function KitchenScreen() {
   const mode = chosen ?? 'video';
   // A film made for the very recording he is saying has the right lips, and wins over his other films.
   const voiceFilm = recorded && mode !== '3d' ? getVoiceFilm(narration.path, mode !== 'video', narration.film) : undefined;
+  // He has said it all and only repeats himself: after a moment the way on says what comes next.
+  const wayOn = narration.finished ? voiceFilm?.then : undefined;
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    if (!wayOn) return;
+    const timer = setTimeout(() => setAsking(true), 4000);
+    return () => {
+      clearTimeout(timer);
+      setAsking(false);
+    };
+  }, [wayOn]);
   const avatar = !!LUCA_AVATAR.model && mode === '3d';
   // Real food in a window beside him. A phone on its side has no room for it.
   const closeUp = narration.speaking && !welcomeOpen && !isShort ? getCloseUp(narration.path) : undefined;
@@ -259,8 +270,8 @@ export default function KitchenScreen() {
           </View>
           )}
           {closeUp ? (
-            <View style={styles.closeUp} pointerEvents="none">
-              <CloseUp key={replayKey} source={closeUp.source} label={closeUp.label} width={Math.min(210, Math.round(width * 0.31))} />
+            <View style={[styles.closeUp, clip.aside && !beside && styles.closeUpAside]} pointerEvents="none">
+              <CloseUp key={replayKey} source={closeUp.source} label={closeUp.label} at={closeUp.at} width={Math.min(210, Math.round(width * 0.31))} />
             </View>
           ) : null}
         </View>
@@ -344,10 +355,11 @@ export default function KitchenScreen() {
                   <Text style={[styles.stepNav, stepIndex === 0 && styles.stepNavDisabled]}>Previous</Text>
                 </Tap>
                 <Tap
-                  style={[styles.next, stepIndex === recipe.steps.length - 1 && styles.nextDisabled]}
+                  style={[styles.next, asking && styles.nextAsking, stepIndex === recipe.steps.length - 1 && styles.nextDisabled]}
                   disabled={stepIndex === recipe.steps.length - 1}
-                  accessibilityLabel="Next recipe step"
+                  accessibilityLabel={asking && wayOn ? `${wayOn}. Next recipe step` : 'Next recipe step'}
                   onPress={() => setStepIndex((value) => Math.min(recipe.steps.length - 1, value + 1))}>
+                  {asking && wayOn ? <Text style={styles.nextLabel}>{wayOn}</Text> : null}
                   <Ionicons name="chevron-forward" size={20} color={colors.ink} />
                 </Tap>
               </View>
@@ -396,6 +408,8 @@ const styles = StyleSheet.create({
   modes: { flex: 1 },
   // Hangs under the controls without taking room, so the camera does not move for it.
   closeUp: { position: 'absolute', top: '100%', left: 0, marginTop: 12 },
+  // On a narrow screen he stands at the left in these films: the window leaves his face free.
+  closeUpAside: { left: 'auto', right: 0 },
   control: {
     width: 44,
     height: 44,
@@ -475,9 +489,11 @@ const styles = StyleSheet.create({
   stepLineNumber: { width: 24, fontVariant: ['tabular-nums'] },
   stepLineWords: { flex: 1 },
   stepCopy: { fontFamily: fonts.sans, color: colors.ink, fontSize: 16, lineHeight: 22 },
-  stepActions: { marginTop: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 },
+  stepActions: { marginTop: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, minHeight: 44 },
   stepNav: { fontFamily: fonts.sansSemi, fontSize: 17, color: colors.terracotta },
   stepNavDisabled: { color: colors.line },
   next: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#e7b44e', alignItems: 'center', justifyContent: 'center' },
+  nextAsking: { width: 'auto', flexShrink: 1, flexDirection: 'row', gap: 6, paddingLeft: 16, paddingRight: 10 },
+  nextLabel: { flexShrink: 1, fontFamily: fonts.sansSemi, fontSize: 15, color: colors.ink },
   nextDisabled: { opacity: 0.35 },
 });

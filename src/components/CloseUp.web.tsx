@@ -1,23 +1,28 @@
 import { Asset } from 'expo-asset';
 import { useEffect, useRef, useState } from 'react';
 
+import { voiceNow } from '@/voice/player';
+
 /** Luca is seen first, then his hands. */
 const WAIT = 900;
 /** Seconds before its end at which the window fades, so it never stands still. */
 const FADE = 0.4;
 
 /** A small silent window with a close-up of the hands. It plays once and goes. */
-export function CloseUp({ source, label, width }: { source: number; label: string; width: number }) {
+export function CloseUp({ source, label, at, width }: { source: number; label: string; at?: number; width: number }) {
   const video = useRef<HTMLVideoElement>(null);
   const [shown, setShown] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
+    const begun = performance.now();
+    const timer = setInterval(() => {
+      if (at === undefined ? performance.now() - begun < WAIT : (voiceNow()?.at ?? 0) < at) return;
+      clearInterval(timer);
       // A phone that saves power may refuse: then there is only Luca, never an empty window.
       video.current?.play().then(() => setShown(true)).catch(() => undefined);
-    }, WAIT);
-    return () => clearTimeout(timer);
-  }, []);
+    }, 100);
+    return () => clearInterval(timer);
+  }, [at]);
 
   return (
     <video

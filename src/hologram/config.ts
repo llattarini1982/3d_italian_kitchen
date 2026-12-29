@@ -81,6 +81,8 @@ export type HologramClip = {
   repeat?: boolean;
   /** The film shows a pan that stays in one place (PAN in VideoHologram.web.tsx): it stands on the lit burner beside the pot. */
   pan?: boolean;
+  /** What the way on says once he has finished and only repeats himself. */
+  then?: string;
   /** The film's bowl stays in one place (BOWL in VideoHologram.web.tsx): it stands on the worktop. */
   bowl?: boolean;
   /** He works at the left of the burner, where the guanciale fries in the kitchen's own pan meanwhile. Web kitchen only. */
@@ -244,7 +246,7 @@ export const getGreeting = (recipeId: string): HologramClip | null => GREETING &
  * worked out for the film (see StepHologram). A new recording has a new path, so his lips never say something else.
  */
 type VoiceFilm = { times: [number, number][]; cut: [number, number, number, number] };
-const VOICE_FILMS: Record<string, Pick<HologramClip, 'cut' | 'rest' | 'aside' | 'bowl' | 'pan'> & { times: [number, number][]; source: number }> =
+const VOICE_FILMS: Record<string, Pick<HologramClip, 'cut' | 'rest' | 'aside' | 'bowl' | 'pan' | 'then'> & { times: [number, number][]; source: number }> =
   Platform.OS === 'web'
     ? {
         'voice-recordings/spaghetti-alla-carbonara/en/cut-guanciale/20261224151207-829f906b.m4a': {
@@ -266,6 +268,7 @@ const VOICE_FILMS: Record<string, Pick<HologramClip, 'cut' | 'rest' | 'aside' | 
           rest: require('../../assets/hologram-kitchen/carbonara-mix-eggs-rest.mp4'),
           aside: true,
           bowl: true,
+          then: 'Time to remove the guanciale',
         },
       }
     : {};
@@ -334,12 +337,16 @@ export function hasFilmedVoice(recipeId: string, sceneId: string): boolean {
   return FILMED_SCENES[recipeId]?.includes(sceneId) ?? false;
 }
 
+/** `at` is the second of the recording at which the window opens; without it, right after he begins. */
+type CloseUpFilm = { source: number; label: string; at?: number };
 /** Real food in a small window of the 3D Kitchen while he says a scene, by recipe and scene. Web only. */
-const CLOSE_UPS: Record<string, Record<string, { source: number; label: string }>> =
+const CLOSE_UPS: Record<string, Record<string, CloseUpFilm>> =
   Platform.OS === 'web'
     ? {
         'spaghetti-alla-carbonara': {
           'step-1f7877c9-353e': { source: require('../../assets/hologram-kitchen/carbonara-guanciale-frying.mp4'), label: 'Close-up: the guanciale frying in the pan' },
+          // Opens at "Now mix your egg yolks"; the pepper falls at "freshly ground black pepper".
+          'mix-eggs': { source: require('../../assets/hologram-kitchen/carbonara-mix-eggs-inside.mp4'), label: 'Close-up: pecorino and ground pepper going into the eggs, all mixed together', at: 39.5 },
         },
       }
     : {};
