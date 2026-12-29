@@ -312,8 +312,8 @@ function Burner({ materials, lit = true }: { materials: KitchenMaterials; lit?: 
   );
 }
 
-/** `burner` is the one in front of Luca, where the pan of his film stands, or the guanciale fries. A film with a chopping board needs the bare worktop there. */
-type FrontBurner = 'lit' | 'guanciale' | 'off' | 'none';
+/** `burner` is the one in front of Luca, where the pan of his film stands, or the guanciale fries. With 'bowl' he works beside it, and there is no guanciale. A film with a chopping board needs the bare worktop there. */
+type FrontBurner = 'lit' | 'guanciale' | 'bowl' | 'off' | 'none';
 
 function CookingStation({ materials, burner }: { materials: KitchenMaterials; burner: FrontBurner }) {
   const narrow = useNarrow();
@@ -335,7 +335,7 @@ function CookingStation({ materials, burner }: { materials: KitchenMaterials; bu
           <meshStandardMaterial envMapIntensity={0.3} color="#53605f" roughness={0.32} metalness={0.5} />
         </mesh>
       ))}
-      {bare ? null : <group position={[front, 1.004, -1]}><Burner materials={materials} lit={burner !== 'off'} /></group>}
+      {bare ? null : <group position={[front, 1.004, -1]}><Burner materials={materials} lit={burner !== 'off' && burner !== 'bowl'} /></group>}
       <group position={[pot, 1.004, -1.01]} scale={narrow ? 0.56 : 0.84}>
         <Burner materials={materials} />
         <group position={[0, BARS, 0]}><Stockpot materials={materials} /></group>
@@ -670,11 +670,13 @@ export function KitchenSet({ recipeId, environment, burner }: { recipeId?: strin
         <CookingStation materials={materials} burner={burner} />
       </group>
       {burner === 'guanciale' ? (
+        <group position={[KITCHEN_BURNER.x, KITCHEN_BURNER.top, KITCHEN_BURNER.z]}>
+          <GuancialePan />
+          <group position={[0, 0.05, 0]} scale={0.55}><Steam /></group>
+        </group>
+      ) : null}
+      {burner === 'guanciale' || burner === 'bowl' ? (
         <>
-          <group position={[KITCHEN_BURNER.x, KITCHEN_BURNER.top, KITCHEN_BURNER.z]}>
-            <GuancialePan />
-            <group position={[0, 0.05, 0]} scale={0.55}><Steam /></group>
-          </group>
           {/* Under the bowl of his film. */}
           <ContactShadow materials={materials} position={[KITCHEN_ASIDE.x - 0.012, 0.98, KITCHEN_BOWL.z - 0.04]} scale={[0.42, 0.3, 1]} />
           <ContactShadow materials={materials} position={[KITCHEN_ASIDE.x - 0.012, 0.981, KITCHEN_BOWL.z - 0.02]} scale={[0.2, 0.14, 1]} />
@@ -683,7 +685,7 @@ export function KitchenSet({ recipeId, environment, burner }: { recipeId?: strin
 
       <CabinetRun materials={materials} width={2.68} doors={3} depth={1.05} position={[0, 0, -0.68]} />
       {recipeId === 'spaghetti-alla-carbonara' ? (
-        <CarbonaraCounter materials={materials} fried={burner === 'guanciale'} />
+        <CarbonaraCounter materials={materials} aside={burner === 'guanciale' || burner === 'bowl'} />
       ) : (
         <IslandIngredients materials={materials} recipeId={recipeId} />
       )}

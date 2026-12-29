@@ -10,7 +10,7 @@ import { HologramVideo } from '@/components/HologramVideo';
 import { StepTimer } from '@/components/StepTimer';
 import { Segmented, Tap } from '@/components/ui';
 import { useRecipe } from '@/data/recipes';
-import { getCloseUp, getHologramClip, getKitchenClip, getNaturalClip, getVoiceFilm, getGreeting, GREETING_STILL, KITCHEN_HERO, LUCA_AVATAR } from '@/hologram/config';
+import { getCloseUps, getHologramClip, getKitchenClip, getNaturalClip, getVoiceFilm, getGreeting, GREETING_STILL, KITCHEN_HERO, LUCA_AVATAR } from '@/hologram/config';
 import { API_URL } from '@/runtime/environment';
 import { usePro } from '@/state/ProContext';
 import { isComingSoon, isRecipeLocked } from '@/state/proAccess';
@@ -131,20 +131,20 @@ export default function KitchenScreen() {
   const mode = chosen ?? 'video';
   // A film made for the very recording he is saying has the right lips, and wins over his other films.
   const voiceFilm = recorded && mode !== '3d' ? getVoiceFilm(narration.path, mode !== 'video', narration.film) : undefined;
-  // He has said it all and only repeats himself: after a moment the way on says what comes next.
+  // He has said it all: after a moment he stops, and the way on says what comes next.
   const wayOn = narration.finished ? voiceFilm?.then : undefined;
   const [asking, setAsking] = useState(false);
   useEffect(() => {
     if (!wayOn) return;
-    const timer = setTimeout(() => setAsking(true), 4000);
+    const timer = setTimeout(() => setAsking(true), 5000);
     return () => {
       clearTimeout(timer);
       setAsking(false);
     };
   }, [wayOn]);
   const avatar = !!LUCA_AVATAR.model && mode === '3d';
-  // Real food in a window beside him. A phone on its side has no room for it.
-  const closeUp = narration.speaking && !welcomeOpen && !isShort ? getCloseUp(narration.path) : undefined;
+  // Real food in a window beside him while he works. A phone on its side has no room for it.
+  const closeUps = (narration.speaking || narration.finished) && !asking && !welcomeOpen && !isShort ? getCloseUps(narration.path) : undefined;
   const clip = (greeting && welcome) || (voiceFilm ?? getKitchenClip(recipe.id, welcomeOpen ? 0 : filmed, mode !== 'video'));
   // The overlay cannot read the kitchen's packed clips.
   const overlayClip = clip.packed ? (mode === 'video' ? getHologramClip : getNaturalClip)(recipe.id, filmed) : clip;
@@ -276,11 +276,11 @@ export default function KitchenScreen() {
             </Tap>
           </View>
           )}
-          {closeUp ? (
-            <View style={[styles.closeUp, clip.aside && !beside && styles.closeUpAside]} pointerEvents="none">
-              <CloseUp key={replayKey} source={closeUp.source} label={closeUp.label} at={closeUp.at} width={Math.min(210, Math.round(width * 0.31))} />
+          {closeUps?.map(({ source, label, at }) => (
+            <View key={`${replayKey}-${source}`} style={[styles.closeUp, clip.aside && !beside && styles.closeUpAside]} pointerEvents="none">
+              <CloseUp source={source} label={label} at={at} width={Math.min(210, Math.round(width * 0.31))} />
             </View>
-          ) : null}
+          ))}
         </View>
 
         <View

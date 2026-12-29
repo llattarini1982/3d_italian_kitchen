@@ -280,8 +280,8 @@ const PHONE_FRIED = { ...PHONE, pepper: [-0.5, 0, -0.32], eggs: [-0.25, 0, -0.29
 /** Close to life size, and low enough to leave Luca's hands in view. */
 const SCALE = { row: 0.8, phone: 0.62 };
 
-/** The Carbonara mise en place, left to right: pepper, eggs, guanciale, spaghetti, pecorino, board. `fried`: the guanciale is in the pan. */
-export function CarbonaraCounter({ materials, fried }: { materials: KitchenMaterials; fried?: boolean }) {
+/** The Carbonara mise en place, left to right: pepper, eggs, guanciale, spaghetti, pecorino, board. `aside`: he works at the left of the pan, and the guanciale is off the worktop. */
+export function CarbonaraCounter({ materials, aside }: { materials: KitchenMaterials; aside?: boolean }) {
   const narrow = useThree(({ size }) => size.width / size.height < 0.8);
   const shapes = useMemo(
     () => ({
@@ -302,7 +302,7 @@ export function CarbonaraCounter({ materials, fried }: { materials: KitchenMater
   );
   useEffect(() => () => Object.values(shapes).forEach((shape) => shape.dispose()), [shapes]);
 
-  const spots: Record<Spot, Vec3> = !narrow ? ROW : fried ? PHONE_FRIED : PHONE;
+  const spots: Record<Spot, Vec3> = !narrow ? ROW : aside ? PHONE_FRIED : PHONE;
   const spot = (name: Spot, shadow: number, children: ReactNode) => (
     <group position={spots[name]} scale={narrow ? SCALE.phone : SCALE.row}>
       {shadow ? <ContactShadow materials={materials} position={[0, 0.002, 0]} scale={[shadow, shadow * 0.9, 1]} /> : null}
@@ -315,7 +315,7 @@ export function CarbonaraCounter({ materials, fried }: { materials: KitchenMater
       {spot('board', 0.66, (
         <>
           <mesh geometry={shapes.board} position={[0, 0.016, 0]} rotation={[0, 0.06, 0]} material={materials.board} castShadow receiveShadow />
-          {!narrow ? (
+          {!narrow && !aside ? (
             <>
               <Cut geometry={shapes.cut} materials={materials} position={[-0.05, 0.061, 0.035]} rotation={[0, 0.2, 0]} size={[0.095, 0.057, 0.075]} />
               <Cut geometry={shapes.cut} materials={materials} position={[0.07, 0.058, -0.035]} rotation={[0, -0.22, 0.04]} size={[0.085, 0.052, 0.07]} />
@@ -344,7 +344,7 @@ export function CarbonaraCounter({ materials, fried }: { materials: KitchenMater
         </>
       ))}
 
-      {fried ? null : spot('guanciale', 0.54, (
+      {aside ? null : spot('guanciale', 0.54, (
         <>
           <Slate radius={0.2} />
           <Cut geometry={shapes.cut} materials={materials} position={[0, 0.067, -0.03]} rotation={[0, 0.05, 0]} size={[0.34, 0.11, 0.2]} />

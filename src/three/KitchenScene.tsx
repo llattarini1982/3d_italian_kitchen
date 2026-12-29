@@ -71,13 +71,13 @@ function CameraRig({ orbitRef, frameRef, greeting, aside }: { orbitRef: RefObjec
 }
 
 /** Nothing that casts a shadow moves, so shadows are drawn when the set changes instead of on every frame. */
-function StillShadows({ recipeId, aside }: { recipeId?: string; aside: boolean }) {
+function StillShadows({ recipeId, burner }: { recipeId?: string; burner: string }) {
   const { size } = useThree();
   const frames = useRef(0);
   const narrow = size.width / size.height < 0.8;
   useEffect(() => {
     frames.current = 0;
-  }, [recipeId, narrow, aside]);
+  }, [recipeId, narrow, burner]);
   useFrame(({ gl }) => {
     gl.shadowMap.autoUpdate = false;
     // Twice: once at once, once after late arrivals have settled.
@@ -226,6 +226,7 @@ export function KitchenScene({
   speaking,
 }: KitchenSceneProps) {
   const environment = useReflectionEnvironment();
+  const burner = clip.aside ? (clip.noGuanciale ? 'bowl' : 'guanciale') : clip.cut ? 'none' : clip.pan ? 'lit' : 'off';
   return (
     <>
       {/* Reflections for every material that does not carry its own copy. */}
@@ -251,7 +252,7 @@ export function KitchenScene({
       />
       <directionalLight position={[2, 2.6, -3]} intensity={0.42} color="#d8e9f2" />
       <CameraRig orbitRef={orbitRef} frameRef={frameRef} greeting={!!clip.front} aside={!!clip.aside} />
-      <KitchenSet recipeId={recipeId} environment={environment} burner={clip.aside ? 'guanciale' : clip.cut ? 'none' : clip.pan ? 'lit' : 'off'} />
+      <KitchenSet recipeId={recipeId} environment={environment} burner={burner} />
       <ChefHologram
         hologram={hologram}
         clip={clip}
@@ -264,7 +265,7 @@ export function KitchenScene({
         silent={silent}
         speaking={speaking}
       />
-      <StillShadows recipeId={recipeId} aside={!!clip.aside} />
+      <StillShadows recipeId={recipeId} burner={burner} />
       <SceneMetrics />
     </>
   );
