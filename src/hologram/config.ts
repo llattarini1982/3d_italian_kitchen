@@ -87,6 +87,10 @@ export type HologramClip = {
   bowl?: boolean;
   /** Second of the recording at which he switches off the burner under his pan. Web kitchen only. */
   flameOut?: number;
+  /** Second of the recording at which he turns that burner low. Web kitchen only. */
+  flameLow?: number;
+  /** Second of the recording from which steam rises from his pan. Web kitchen only. */
+  steam?: number;
   /** He works at the left of the burner, where the guanciale fries in the kitchen's own pan meanwhile. Web kitchen only. */
   aside?: boolean;
   /** Metres to raise Luca during this take, so a pan he holds low still clears the worktop. */
@@ -248,7 +252,7 @@ export const getGreeting = (recipeId: string): HologramClip | null => GREETING &
  * worked out for the film (see StepHologram). A new recording has a new path, so his lips never say something else.
  */
 type VoiceFilm = { times: [number, number][]; cut: [number, number, number, number] };
-const VOICE_FILMS: Record<string, Pick<HologramClip, 'cut' | 'rest' | 'aside' | 'bowl' | 'pan' | 'flameOut' | 'then'> & { times: [number, number][]; source: number }> =
+const VOICE_FILMS: Record<string, Pick<HologramClip, 'cut' | 'rest' | 'aside' | 'bowl' | 'pan' | 'flameOut' | 'flameLow' | 'steam' | 'then'> & { times: [number, number][]; source: number }> =
   Platform.OS === 'web'
     ? {
         'voice-recordings/spaghetti-alla-carbonara/en/cut-guanciale/20261224151207-829f906b.m4a': {
@@ -300,6 +304,17 @@ const VOICE_FILMS: Record<string, Pick<HologramClip, 'cut' | 'rest' | 'aside' | 
           bowl: true,
           flameOut: 12.2,
           then: 'Time to add some white wine',
+        },
+        // Made for this recording and already in its time: second 0 is 0.6 in the recording. He pours the wine into the fat, turns the fire low and smells it; the guanciale waits in its bowl.
+        'voice-recordings/spaghetti-alla-carbonara/en/emulsify/20261224151616-aa66faeb.m4a': {
+          source: require('../../assets/hologram-kitchen/carbonara-white-wine.mp4'),
+          times: [[0.6, 0], [16.5, 15.9]],
+          rest: require('../../assets/hologram-kitchen/carbonara-white-wine-rest.mp4'),
+          pan: true,
+          bowl: true,
+          flameLow: 14.8,
+          steam: 11,
+          then: 'Time for the spaghetti',
         },
       }
     : {};
