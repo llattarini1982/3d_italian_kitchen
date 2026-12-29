@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CloseUp } from '@/components/CloseUp';
@@ -120,6 +120,13 @@ export default function KitchenScreen() {
   });
   const recorded = narration.takes > 0 && !narration.failed;
   const silent = greeting ? !focused : studio.loading || recordings.loading || recorded;
+
+  // Shown inside another page (LogoLap's /b/chef-luca/room), the kitchen says which step is open, so that page can count recipes.
+  // Any page may hear it: a step number is no secret.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || welcomeOpen || window.parent === window) return;
+    window.parent.postMessage({ source: 'italian-kitchen', type: 'step', recipeId: recipe.id, step: stepIndex + 1, steps: recipe.steps.length }, '*');
+  }, [welcomeOpen, recipe.id, recipe.steps.length, stepIndex]);
 
   const mode = chosen ?? 'video';
   // A film made for the very recording he is saying has the right lips, and wins over his other films.
