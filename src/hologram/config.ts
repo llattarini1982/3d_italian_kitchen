@@ -282,11 +282,11 @@ const VOICE_FILMS: Record<string, Pick<HologramClip, 'cut' | 'rest' | 'aside' | 
           bowl: true,
           then: 'Time to add some black pepper',
         },
-        // His pepper words from the first of these films, in this recording's time: second 0 is 1.0 in the recording.
+        // Made for this recording and already in its time: second 0 is 1.0 in the recording. He grinds the pepper with both hands.
         'voice-recordings/spaghetti-alla-carbonara/en/step-ed71c016-7680/20261229061058-7d7c23a7.m4a': {
           source: require('../../assets/hologram-kitchen/carbonara-add-pepper.mp4'),
-          times: [[1, 0], [11.5, 10.5]],
-          rest: require('../../assets/hologram-kitchen/carbonara-mix-eggs-ready.mp4'),
+          times: [[1, 0], [10.08, 9.08]],
+          rest: require('../../assets/hologram-kitchen/carbonara-add-pepper-rest.mp4'),
           aside: true,
           noGuanciale: true,
           bowl: true,
@@ -372,7 +372,7 @@ const CLOSE_UPS: Record<string, Record<string, CloseUpFilm[]>> =
             { source: require('../../assets/hologram-kitchen/carbonara-mix-eggs-pecorino.mp4'), label: 'Close-up: grated pecorino going into the eggs', at: 24.2 },
             { source: require('../../assets/hologram-kitchen/carbonara-mix-eggs-inside.mp4'), label: 'Close-up: the eggs and pecorino mixed together', at: 48.8 },
           ],
-          'step-ed71c016-7680': [{ source: require('../../assets/hologram-kitchen/carbonara-add-pepper-inside.mp4'), label: 'Close-up: a lot of black pepper ground into the eggs and stirred in' }],
+          'step-ed71c016-7680': [{ source: require('../../assets/hologram-kitchen/carbonara-add-pepper-inside.mp4'), label: 'Close-up: a lot of black pepper ground into the eggs and stirred in', at: 1.4 }],
         },
       }
     : {};
