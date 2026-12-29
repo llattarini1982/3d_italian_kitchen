@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 
 import { API_URL } from '@/runtime/environment';
 
+import { filmReady, preloadFilm } from './films';
 import { pauseVoice, playTake, preloadTake, resumeVoice, stopVoice } from './player';
 import { ownTips, pickTake, type Take, type VoiceScene } from './scenes';
 import { getLanguage, onLanguage, studioToken } from './session';
@@ -79,6 +80,7 @@ export function useNarration({
   on,
   take,
   paused = false,
+  filmOf,
   onSpeaking,
 }: {
   recordings: Recordings;
@@ -88,6 +90,8 @@ export function useNarration({
   on: boolean;
   take: number;
   paused?: boolean;
+  /** The film made for a recording: he starts to speak when it is ready. */
+  filmOf?: (take: Take) => Parameters<typeof preloadFilm>[0];
   onSpeaking?: (speaking: boolean) => void;
 }) {
   const wanted = scenes.join();
@@ -97,9 +101,11 @@ export function useNarration({
   const [speaking, setSpeaking] = useState(false);
   const [heard, setHeard] = useState<Take | null>(null);
   const tell = useRef(onSpeaking);
+  const film = useRef(filmOf);
   useEffect(() => {
     tell.current = onSpeaking;
-  }, [onSpeaking]);
+    film.current = filmOf;
+  }, [onSpeaking, filmOf]);
   const say = useCallback((value: boolean) => {
     setSpeaking(value);
     tell.current?.(value);
@@ -112,9 +118,12 @@ export function useNarration({
     const play = (index: number) => {
       if (index === queue.length) {
         say(false);
+        // Not earlier: this film may still be loading.
+        if (following) preloadFilm(film.current?.(following));
         return setEnded({ key, failed: false });
       }
       playTake(queue[index], {
+        ready: () => filmReady(film.current?.(queue[index]), queue[index]),
         onStart: () => {
           started = true;
           setHeard(queue[index]);

@@ -12,7 +12,7 @@ import type { Take } from './scenes';
  */
 let playing: { player: VideoPlayer; stop: () => void } | null = null;
 
-type Handlers = { onStart?: () => void; onEnd?: () => void; onError?: () => void };
+type Handlers = { ready?: () => Promise<unknown>; onStart?: () => void; onEnd?: () => void; onError?: () => void };
 
 export function playTake(take: Take, { onStart, onEnd, onError }: Handlers = {}) {
   stopVoice();
