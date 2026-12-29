@@ -20,7 +20,7 @@ import { clampOrbit, DEFAULT_ORBIT, ORBIT_LIMITS, type SafeFrame } from '@/three
 import { videoHologramInScene, type ChefScreenRect } from '@/three/VideoHologram';
 import { greeterShift } from '@/three/framing';
 import { unlockVoice } from '@/voice/player';
-import { LANGUAGES, scenesOfStep } from '@/voice/scenes';
+import { cardOfStep, cookingScenes, LANGUAGES, scenesOfStep } from '@/voice/scenes';
 import { filmedStep } from '@/webar/stations';
 import { getLanguage, onLanguage, setLanguage } from '@/voice/session';
 import { useNarration, useRecordings } from '@/voice/useNarration';
@@ -33,6 +33,12 @@ const MODES: { id: KitchenMode; label: string }[] = [
 ];
 /** On phones the clip lies over the scene. With the 3D avatar only its sound is wanted. */
 const VOICE_ONLY: ChefScreenRect = { left: 0, top: 0, width: 1, height: 1, visibleHeight: 0 };
+
+/** The scenes in which the guanciale goes into the pan: after them there is no raw piece on the counter. */
+const FRYING = ['crisp-guanciale', 'step-1f7877c9-353e'];
+
+/** The scene in which the eggs and pecorino are mixed, and the one in which they go into the pan: in between the bowl waits on the counter. */
+const SAUCE = { mixed: 'mix-eggs', used: 'step-10ee97e2-c61e' };
 
 /** Space around the header and the card, and between them. */
 const EDGE = { side: 14, bottom: 12 };
@@ -105,9 +111,13 @@ export default function KitchenScreen() {
   const step = recipe.steps[stepIndex] ?? recipe.steps[0];
   // Steps added in Chef Studio have no film: Luca waits at the counter while he talks.
   const filmed = filmedStep(recipe, stepIndex);
+  const stepOf = (id: string) => cookingScenes(recipe).find((scene) => scene.id === id)?.recipeStep ?? 99;
+  const fried = !welcomeOpen && FRYING.some((id) => stepOf(id) < stepIndex);
+  const sauce = !welcomeOpen && stepOf(SAUCE.mixed) < stepIndex && stepIndex <= stepOf(SAUCE.used);
   const pose = welcomeOpen && !greeting ? 'idle' : stepIndex % 2 === 0 ? 'stir' : 'pasta';
   // Luca's studio recording wins over the sound of his filmed clip. Nobody speaks while we find out which it is.
   const recordings = useRecordings(recipe.id, studio.preview);
+  const card = cardOfStep(recipe, stepIndex, recordings.find);
   const focused = useIsFocused();
   const language = useSyncExternalStore(onLanguage, getLanguage, getLanguage);
   const narration = useNarration({
@@ -201,6 +211,8 @@ export default function KitchenScreen() {
         pose={pose}
         silent={silent}
         speaking={narration.speaking}
+        fried={fried}
+        sauce={sauce}
       />
       {overlayVideo ? (
         <HologramVideo key={`${mode}-${replayKey}-${overlayClip.source}-${silent}`} clip={overlayClip} rect={videoHologramInScene ? null : avatar ? VOICE_ONLY : chefRect} silent={silent} />
@@ -277,7 +289,7 @@ export default function KitchenScreen() {
           </View>
           )}
           {closeUps?.map(({ source, label, at }) => (
-            <View key={`${replayKey}-${source}`} style={[styles.closeUp, clip.aside && !beside && styles.closeUpAside]} pointerEvents="none">
+            <View key={`${replayKey}-${source}`} style={[styles.closeUp, clip.aside && (!beside || width < 1440) && styles.closeUpAside]} pointerEvents="none">
               <CloseUp source={source} label={label} at={at} width={Math.min(210, Math.round(width * 0.31))} />
             </View>
           ))}
@@ -339,7 +351,7 @@ export default function KitchenScreen() {
               <View style={styles.stepHeading}>
                 <View style={styles.stepHeadingCopy}>
                   <Text style={styles.stepCount}>Step {stepIndex + 1} of {recipe.steps.length}{recordings.preview ? ' • Studio preview' : ''}</Text>
-                  <Text style={styles.stepTitle}>{step.title}</Text>
+                  <Text style={styles.stepTitle}>{card.title}</Text>
                 </View>
                 {narration.takes > 0 ? (
                   <Tap onPress={hearAgain} style={styles.chefButton} accessibilityLabel="Hear Chef Luca again">
@@ -351,7 +363,7 @@ export default function KitchenScreen() {
                 </Tap>
               </View>
               <ScrollView style={[styles.stepScroll, height < 700 && !beside && styles.stepScrollSmall, beside && !isShort && styles.stepScrollTall]}>
-                <StepCopy text={step.instruction.trim()} />
+                <StepCopy text={card.words} />
               </ScrollView>
               <StepTimer recipeId={recipe.id} stepIndex={stepIndex} step={step} />
               <View style={styles.stepActions}>
@@ -415,7 +427,7 @@ const styles = StyleSheet.create({
   modes: { flex: 1 },
   // Hangs under the controls without taking room, so the camera does not move for it.
   closeUp: { position: 'absolute', top: '100%', left: 0, marginTop: 12 },
-  // On a narrow screen he stands at the left in these films: the window leaves his face free.
+  // Except on a wide screen he stands at the left in these films: the window leaves his face free.
   closeUpAside: { left: 'auto', right: 0 },
   control: {
     width: 44,

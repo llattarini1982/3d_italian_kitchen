@@ -17,6 +17,8 @@ import {
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
+import { KITCHEN_ASIDE, KITCHEN_BOWL } from '@/hologram/config';
+
 import { ContactShadow } from './ContactShadow';
 import { mergeAll } from './kitchenGeometry';
 import { seededRandom, type KitchenMaterials } from './kitchenMaterials';
@@ -31,6 +33,28 @@ function bowl(radius: number, height: number, foot: number, wall: number) {
     [radius - wall, height], [radius * 0.9 - wall, height * 0.45], [foot * 0.8, wall], [0, wall],
   ];
   return new LatheGeometry(profile.map(([x, y]) => new Vector2(x, y)), 36);
+}
+
+/** The steel bowl of his films (steps 4 and 5): their outline, turned into a hollow bowl. */
+function steelBowl(radius: number, height: number) {
+  const wall = [
+    [0, 0], [0.2, 0], [0.3, 0.027], [0.46, 0.091], [0.58, 0.156], [0.68, 0.22], [0.78, 0.285], [0.85, 0.35],
+    [0.91, 0.47], [0.947, 0.6], [0.965, 0.73], [0.976, 0.955], [1, 0.965], [1, 1],
+  ];
+  const inside = wall.slice(1, -2).reverse().map(([x, y]) => [x - 0.02, Math.max(y, 0.02)]);
+  return new LatheGeometry([...wall, ...inside, [0, 0.02]].map(([x, y]) => new Vector2(x * radius, y * height)), 48);
+}
+
+/** Black pepper on the cream of eggs and pecorino. */
+function pepperSpecks(radius: number) {
+  const random = seededRandom(23);
+  return mergeAll(
+    Array.from({ length: 70 }, () => {
+      const angle = random() * Math.PI * 2;
+      const reach = Math.sqrt(random()) * radius;
+      return new SphereGeometry(0.0009 + random() * 0.0012, 5, 4).scale(1, 0.4, 1).translate(Math.cos(angle) * reach, 0, Math.sin(angle) * reach);
+    }),
+  );
 }
 
 /** A shallow, hand-thrown plate with a raised rim rather than a rectangular tray. */
@@ -277,11 +301,14 @@ const PHONE: Record<Spot, Vec3> = {
 };
 /** Phones, while he works at the left of the pan: nothing tall in front of his bowl. */
 const PHONE_FRIED = { ...PHONE, pepper: [-0.5, 0, -0.32], eggs: [-0.25, 0, -0.29] } satisfies Record<Spot, Vec3>;
+/** The bowl with the sauce: the size it has in his films, and where they leave it. */
+const SAUCE = { radius: 0.098, height: 0.142, level: 0.12 };
+
 /** Close to life size, and low enough to leave Luca's hands in view. */
 const SCALE = { row: 0.8, phone: 0.62 };
 
-/** The Carbonara mise en place, left to right: pepper, eggs, guanciale, spaghetti, pecorino, board. `aside`: he works at the left of the pan, and the guanciale is off the worktop. */
-export function CarbonaraCounter({ materials, aside }: { materials: KitchenMaterials; aside?: boolean }) {
+/** The Carbonara mise en place, left to right: pepper, eggs, guanciale, spaghetti, pecorino, board. `aside`: he works at the left of the pan. `fried`: the guanciale is off the worktop. `sauce`: the bowl with the eggs and pecorino waits where he mixed them. */
+export function CarbonaraCounter({ materials, aside, fried, sauce }: { materials: KitchenMaterials; aside?: boolean; fried?: boolean; sauce?: boolean }) {
   const narrow = useThree(({ size }) => size.width / size.height < 0.8);
   const shapes = useMemo(
     () => ({
@@ -297,12 +324,14 @@ export function CarbonaraCounter({ materials, aside }: { materials: KitchenMater
       pecorino: pecorinoWedge(),
       rind: pecorinoWedge(true),
       grated: gratedPecorino(),
+      steel: steelBowl(SAUCE.radius, SAUCE.height),
+      specks: pepperSpecks(SAUCE.radius * 0.93),
     }),
     [],
   );
   useEffect(() => () => Object.values(shapes).forEach((shape) => shape.dispose()), [shapes]);
 
-  const spots: Record<Spot, Vec3> = !narrow ? ROW : aside ? PHONE_FRIED : PHONE;
+  const spots: Record<Spot, Vec3> = !narrow ? ROW : aside || sauce ? PHONE_FRIED : PHONE;
   const spot = (name: Spot, shadow: number, children: ReactNode) => (
     <group position={spots[name]} scale={narrow ? SCALE.phone : SCALE.row}>
       {shadow ? <ContactShadow materials={materials} position={[0, 0.002, 0]} scale={[shadow, shadow * 0.9, 1]} /> : null}
@@ -312,10 +341,26 @@ export function CarbonaraCounter({ materials, aside }: { materials: KitchenMater
 
   return (
     <group position={[0, 0.978, 0]}>
+      {sauce ? (
+        <group position={[KITCHEN_ASIDE.x, 0.002, KITCHEN_BOWL.z - 0.03]}>
+          <ContactShadow materials={materials} position={[0, 0.001, 0.01]} scale={[0.36, 0.28, 1]} />
+          <mesh geometry={shapes.steel} castShadow receiveShadow>
+            <meshStandardMaterial color="#b9b7b1" roughness={0.36} metalness={1} />
+          </mesh>
+          <mesh position={[0, SAUCE.level, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+            <circleGeometry args={[SAUCE.radius * 0.955, 40]} />
+            <meshPhysicalMaterial color="#ecd185" roughness={0.45} clearcoat={0.35} />
+          </mesh>
+          <mesh geometry={shapes.specks} position={[0, SAUCE.level + 0.0006, 0]}>
+            <meshStandardMaterial color="#2b211a" roughness={0.9} />
+          </mesh>
+        </group>
+      ) : null}
+
       {spot('board', 0.66, (
         <>
           <mesh geometry={shapes.board} position={[0, 0.016, 0]} rotation={[0, 0.06, 0]} material={materials.board} castShadow receiveShadow />
-          {!narrow && !aside ? (
+          {!narrow && !fried ? (
             <>
               <Cut geometry={shapes.cut} materials={materials} position={[-0.05, 0.061, 0.035]} rotation={[0, 0.2, 0]} size={[0.095, 0.057, 0.075]} />
               <Cut geometry={shapes.cut} materials={materials} position={[0.07, 0.058, -0.035]} rotation={[0, -0.22, 0.04]} size={[0.085, 0.052, 0.07]} />
@@ -344,7 +389,7 @@ export function CarbonaraCounter({ materials, aside }: { materials: KitchenMater
         </>
       ))}
 
-      {aside ? null : spot('guanciale', 0.54, (
+      {fried ? null : spot('guanciale', 0.54, (
         <>
           <Slate radius={0.2} />
           <Cut geometry={shapes.cut} materials={materials} position={[0, 0.067, -0.03]} rotation={[0, 0.05, 0]} size={[0.34, 0.11, 0.2]} />
