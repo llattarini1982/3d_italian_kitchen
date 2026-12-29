@@ -85,10 +85,10 @@ export type HologramClip = {
   then?: string;
   /** The film's bowl stays in one place (BOWL in VideoHologram.web.tsx): it stands on the worktop. */
   bowl?: boolean;
+  /** Second of the recording at which he switches off the burner under his pan. Web kitchen only. */
+  flameOut?: number;
   /** He works at the left of the burner, where the guanciale fries in the kitchen's own pan meanwhile. Web kitchen only. */
   aside?: boolean;
-  /** With `aside`: no guanciale in this step, neither in the pan nor on the worktop. */
-  noGuanciale?: boolean;
   /** Metres to raise Luca during this take, so a pan he holds low still clears the worktop. */
   lift?: number;
   /** Made to fit one Chef Studio recording: the picture waits for that voice and keeps to it. Web kitchen only. */
@@ -248,7 +248,7 @@ export const getGreeting = (recipeId: string): HologramClip | null => GREETING &
  * worked out for the film (see StepHologram). A new recording has a new path, so his lips never say something else.
  */
 type VoiceFilm = { times: [number, number][]; cut: [number, number, number, number] };
-const VOICE_FILMS: Record<string, Pick<HologramClip, 'cut' | 'rest' | 'aside' | 'noGuanciale' | 'bowl' | 'pan' | 'then'> & { times: [number, number][]; source: number }> =
+const VOICE_FILMS: Record<string, Pick<HologramClip, 'cut' | 'rest' | 'aside' | 'bowl' | 'pan' | 'flameOut' | 'then'> & { times: [number, number][]; source: number }> =
   Platform.OS === 'web'
     ? {
         'voice-recordings/spaghetti-alla-carbonara/en/cut-guanciale/20261224151207-829f906b.m4a': {
@@ -272,12 +272,12 @@ const VOICE_FILMS: Record<string, Pick<HologramClip, 'cut' | 'rest' | 'aside' | 
           bowl: true,
           then: 'Time to add some black pepper',
         },
-        // The same film for a newer recording, in its time: second 0 is 1.2 in the recording. The pepper is left out, it has its own step.
+        // Three films made for this recording, joined and already in its time: second 0 is 1.2 in the recording. One bowl in all three.
         // At "Look at that... che meraviglia!" he stops whisking, opens his hand and stands ready.
         'voice-recordings/spaghetti-alla-carbonara/en/mix-eggs/20261229064617-3bbb0fde.m4a': {
-          source: require('../../assets/hologram-kitchen/carbonara-mix-eggs-2.mp4'),
+          source: require('../../assets/hologram-kitchen/carbonara-mix-eggs-3.mp4'),
           times: [[1.2, 0], [65.2, 64]],
-          rest: require('../../assets/hologram-kitchen/carbonara-mix-eggs-look.mp4'),
+          rest: require('../../assets/hologram-kitchen/carbonara-mix-eggs-3-rest.mp4'),
           aside: true,
           bowl: true,
           then: 'Time to add some black pepper',
@@ -288,9 +288,18 @@ const VOICE_FILMS: Record<string, Pick<HologramClip, 'cut' | 'rest' | 'aside' | 
           times: [[1, 0], [10.08, 9.08]],
           rest: require('../../assets/hologram-kitchen/carbonara-add-pepper-rest.mp4'),
           aside: true,
-          noGuanciale: true,
           bowl: true,
           then: 'Time to remove the guanciale',
+        },
+        // Made for this recording and already in its time: second 0 is 0.6 in the recording. He switches off the fire and lifts the guanciale into a bowl with his black tongs.
+        'voice-recordings/spaghetti-alla-carbonara/en/cook-pasta/20261229090506-617e9151.m4a': {
+          source: require('../../assets/hologram-kitchen/carbonara-remove-guanciale.mp4'),
+          times: [[0.6, 0], [16.7, 16.1]],
+          rest: require('../../assets/hologram-kitchen/carbonara-remove-guanciale-rest.mp4'),
+          pan: true,
+          bowl: true,
+          flameOut: 12.2,
+          then: 'Time to add some white wine',
         },
       }
     : {};
@@ -372,7 +381,6 @@ const CLOSE_UPS: Record<string, Record<string, CloseUpFilm[]>> =
             { source: require('../../assets/hologram-kitchen/carbonara-mix-eggs-pecorino.mp4'), label: 'Close-up: grated pecorino going into the eggs', at: 24.2 },
             { source: require('../../assets/hologram-kitchen/carbonara-mix-eggs-inside.mp4'), label: 'Close-up: the eggs and pecorino mixed together', at: 48.8 },
           ],
-          'step-ed71c016-7680': [{ source: require('../../assets/hologram-kitchen/carbonara-add-pepper-inside.mp4'), label: 'Close-up: a lot of black pepper ground into the eggs and stirred in', at: 1.4 }],
         },
       }
     : {};

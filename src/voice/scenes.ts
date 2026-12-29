@@ -132,6 +132,26 @@ export function scenesOfStep(recipe: Pick<Recipe, 'id' | 'steps' | 'added' | 're
   return recipeStep === recipe.steps.length - 1 ? [...own, 'conclusion'] : own;
 }
 
+/** What he says in a recording, where the text saved with it is not word for word. A new recording has a new path and brings its own text. */
+const SPOKEN: Record<string, string> = {
+  'voice-recordings/spaghetti-alla-carbonara/en/step-ed71c016-7680/20261229061058-7d7c23a7.m4a': "Now, let's add the black pepper. We need a lot, a lot, a lot!",
+  'voice-recordings/spaghetti-alla-carbonara/en/cook-pasta/20261229090506-617e9151.m4a':
+    "Now, let's keep an eye on the guanciale. And once it is crispy, I can see the oil fat running through the pan. Switch off the fire and remove the guanciale.",
+};
+
+/** Scenes whose card shows his recording. The other steps still show the recipe's own text. */
+const SPOKEN_CARDS = ['mix-eggs', 'step-ed71c016-7680', 'cook-pasta'];
+
+/** What the 3D Kitchen's card shows for a step: the name and the words of Luca's recording, so people read what they hear. */
+export function cardOfStep(recipe: Pick<Recipe, 'id' | 'steps' | 'added' | 'removed'>, recipeStep: number, find: (sceneId: string) => (Pick<Take, 'title' | 'script'> & { path?: string }) | undefined): { title: string; words: string } {
+  const step = recipe.steps[recipeStep];
+  const scenes = cookingScenes(recipe).filter((scene) => scene.recipeStep === recipeStep);
+  const take = scenes.length === 1 && SPOKEN_CARDS.includes(scenes[0].id) ? find(scenes[0].id) : undefined;
+  const words = (SPOKEN[take?.path ?? ''] ?? take?.script)?.trim().replace(/\s*\n\s*/g, '\n');
+  if (!words) return { title: step.title, words: step.instruction.trim() };
+  return { title: (!step.added && take?.title?.trim()) || step.title, words };
+}
+
 /** The words that ship with the app. `translate` is true when only English exists so far. */
 export function starterScript(recipe: RecipeText, scene: VoiceScene, language: Language): { text: string; translate: boolean } {
   if (scene.type === 'encouragement') return { text: CHEERS[Number(scene.id.split('-')[1]) - 1]?.[language] ?? '', translate: false };

@@ -4,6 +4,7 @@ import { PMREMGenerator, type Group, type PerspectiveCamera } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 import { HOLOGRAM_LOOK, KITCHEN_ASIDE, KITCHEN_CHEF, KITCHEN_GREETER, LUCA_AVATAR, type ChefPose, type HologramClip } from '@/hologram/config';
+import { voiceNow } from '@/voice/player';
 
 import { EYE, frameChef, frameGreeting, greeterX } from './framing';
 import { KitchenSet } from './KitchenSet';
@@ -71,13 +72,13 @@ function CameraRig({ orbitRef, frameRef, greeting, aside }: { orbitRef: RefObjec
 }
 
 /** Nothing that casts a shadow moves, so shadows are drawn when the set changes instead of on every frame. */
-function StillShadows({ recipeId, burner }: { recipeId?: string; burner: string }) {
+function StillShadows({ recipeId, burner, fried, sauce }: { recipeId?: string; burner: string; fried?: boolean; sauce?: boolean }) {
   const { size } = useThree();
   const frames = useRef(0);
   const narrow = size.width / size.height < 0.8;
   useEffect(() => {
     frames.current = 0;
-  }, [recipeId, narrow, burner]);
+  }, [recipeId, narrow, burner, fried, sauce]);
   useFrame(({ gl }) => {
     gl.shadowMap.autoUpdate = false;
     // Twice: once at once, once after late arrivals have settled.
@@ -208,6 +209,10 @@ export type KitchenSceneProps = {
   silent?: boolean;
   /** That recording is being heard now. */
   speaking?: boolean;
+  /** The guanciale has gone into the pan in an earlier step. */
+  fried?: boolean;
+  /** The eggs and pecorino were mixed in an earlier step and are not in the pan yet. */
+  sauce?: boolean;
 };
 
 export function KitchenScene({
@@ -224,9 +229,20 @@ export function KitchenScene({
   pose = 'pasta',
   silent,
   speaking,
+  fried,
+  sauce: mixed,
 }: KitchenSceneProps) {
   const environment = useReflectionEnvironment();
-  const burner = clip.aside ? (clip.noGuanciale ? 'bowl' : 'guanciale') : clip.cut ? 'none' : clip.pan ? 'lit' : 'off';
+  const [flameOut, setFlameOut] = useState(false);
+  useFrame(() => {
+    // Once he has finished there is no voice, and the burner stays as he left it.
+    const voice = voiceNow();
+    if (!clip.flameOut) setFlameOut(false);
+    else if (voice) setFlameOut(voice.at >= clip.flameOut);
+  });
+  const burner = clip.aside ? 'guanciale' : clip.cut ? 'none' : clip.pan && !flameOut ? 'lit' : 'off';
+  // The films in which he works at the left bring their own bowl.
+  const sauce = mixed && !clip.aside;
   return (
     <>
       {/* Reflections for every material that does not carry its own copy. */}
@@ -252,7 +268,7 @@ export function KitchenScene({
       />
       <directionalLight position={[2, 2.6, -3]} intensity={0.42} color="#d8e9f2" />
       <CameraRig orbitRef={orbitRef} frameRef={frameRef} greeting={!!clip.front} aside={!!clip.aside} />
-      <KitchenSet recipeId={recipeId} environment={environment} burner={burner} />
+      <KitchenSet recipeId={recipeId} environment={environment} burner={burner} fried={fried} sauce={sauce} />
       <ChefHologram
         hologram={hologram}
         clip={clip}
@@ -265,7 +281,7 @@ export function KitchenScene({
         silent={silent}
         speaking={speaking}
       />
-      <StillShadows recipeId={recipeId} burner={burner} />
+      <StillShadows recipeId={recipeId} burner={burner} fried={fried} sauce={sauce} />
       <SceneMetrics />
     </>
   );

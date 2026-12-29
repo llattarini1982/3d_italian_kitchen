@@ -30,7 +30,7 @@ const fragmentShader = /* glsl */ `
   uniform vec4 uCut;
   uniform vec4 uFromCut;
   uniform float uCounter;
-  // What stands in front of the edge that hides him, in the new film and in the old one: 1 a pan, 2 a bowl.
+  // What stands in front of the edge that hides him, in the new film and in the old one: 1 a pan, 2 a bowl, 3 a pan with a bowl beside it.
   uniform vec2 uStands;
   uniform float uFade;
   uniform float uPacked;
@@ -64,7 +64,7 @@ const fragmentShader = /* glsl */ `
       return vec4(max(seen.r - 1.4 * pink, min(seen.r, seen.g)), seen.g, seen.b - pink, 1.0 - smoothstep(0.1, 0.3, pink));
     }
     if (at.y < uCounter) {
-      // The worktop hides him from here down, but not his bowl and the hand that holds it: their own mask is 140 rows lower.
+      // The worktop hides him from here down, but not his bowl, the hand that holds it, or a pan beside it: their own mask is 140 rows lower.
       if (stands > 1.5) return vec4(texture2D(map, vec2(at.x, at.y * 0.5 + 0.5)).rgb, smoothstep(0.1, 0.9, texture2D(map, vec2(at.x, max(at.y - 140.0 / 624.0, 0.004) * 0.5)).g));
       // The hob hides him from here down, but his pan stands on it: PAN's rim to its base, round at the corners.
       float side = (at.x * 496.0 - 250.5) / 81.0;
@@ -244,7 +244,7 @@ export function VideoHologram({
   const stands = useRef(0);
   useEffect(() => {
     cut.current = clip.cut;
-    stands.current = clip.cut ? 0 : clip.pan ? 1 : clip.bowl ? 2 : 0;
+    stands.current = clip.cut ? 0 : clip.pan ? (clip.bowl ? 3 : 1) : clip.bowl ? 2 : 0;
   });
 
   useEffect(() => {

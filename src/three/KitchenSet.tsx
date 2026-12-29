@@ -312,8 +312,8 @@ function Burner({ materials, lit = true }: { materials: KitchenMaterials; lit?: 
   );
 }
 
-/** `burner` is the one in front of Luca, where the pan of his film stands, or the guanciale fries. With 'bowl' he works beside it, and there is no guanciale. A film with a chopping board needs the bare worktop there. */
-type FrontBurner = 'lit' | 'guanciale' | 'bowl' | 'off' | 'none';
+/** `burner` is the one in front of Luca, where the pan of his film stands, or the guanciale fries. A film with a chopping board needs the bare worktop there. */
+type FrontBurner = 'lit' | 'guanciale' | 'off' | 'none';
 
 function CookingStation({ materials, burner }: { materials: KitchenMaterials; burner: FrontBurner }) {
   const narrow = useNarrow();
@@ -322,7 +322,8 @@ function CookingStation({ materials, burner }: { materials: KitchenMaterials; bu
   const front = KITCHEN_BURNER.x / 0.85;
   const bare = burner === 'none';
   const hob = useMemo(() => {
-    const [width, x] = bare ? [0.76, 0.76] : [1.32, 0.48];
+    // Its left edge leaves room for the bowl beside the pan.
+    const [width, x] = bare ? [0.76, 0.76] : [1.24, 0.52];
     return new RoundedBoxGeometry(width, 0.026, 0.46, 3, 0.022).translate(x, 0, 0);
   }, [bare]);
   useEffect(() => () => hob.dispose(), [hob]);
@@ -335,7 +336,7 @@ function CookingStation({ materials, burner }: { materials: KitchenMaterials; bu
           <meshStandardMaterial envMapIntensity={0.3} color="#53605f" roughness={0.32} metalness={0.5} />
         </mesh>
       ))}
-      {bare ? null : <group position={[front, 1.004, -1]}><Burner materials={materials} lit={burner !== 'off' && burner !== 'bowl'} /></group>}
+      {bare ? null : <group position={[front, 1.004, -1]}><Burner materials={materials} lit={burner !== 'off'} /></group>}
       <group position={[pot, 1.004, -1.01]} scale={narrow ? 0.56 : 0.84}>
         <Burner materials={materials} />
         <group position={[0, BARS, 0]}><Stockpot materials={materials} /></group>
@@ -655,7 +656,7 @@ function SinkAndTable({ materials }: { materials: KitchenMaterials }) {
   );
 }
 
-export function KitchenSet({ recipeId, environment, burner }: { recipeId?: string; environment: Texture; burner: FrontBurner }) {
+export function KitchenSet({ recipeId, environment, burner, fried, sauce }: { recipeId?: string; environment: Texture; burner: FrontBurner; fried?: boolean; sauce?: boolean }) {
   const textures = useMemo(() => createKitchenTextures(), []);
   const materials = useMemo(() => createKitchenMaterials(textures, environment), [textures, environment]);
   useEffect(() => () => disposeKitchenResources(textures, materials), [textures, materials]);
@@ -675,7 +676,7 @@ export function KitchenSet({ recipeId, environment, burner }: { recipeId?: strin
           <group position={[0, 0.05, 0]} scale={0.55}><Steam /></group>
         </group>
       ) : null}
-      {burner === 'guanciale' || burner === 'bowl' ? (
+      {burner === 'guanciale' ? (
         <>
           {/* Under the bowl of his film. */}
           <ContactShadow materials={materials} position={[KITCHEN_ASIDE.x - 0.012, 0.98, KITCHEN_BOWL.z - 0.04]} scale={[0.42, 0.3, 1]} />
@@ -685,7 +686,7 @@ export function KitchenSet({ recipeId, environment, burner }: { recipeId?: strin
 
       <CabinetRun materials={materials} width={2.68} doors={3} depth={1.05} position={[0, 0, -0.68]} />
       {recipeId === 'spaghetti-alla-carbonara' ? (
-        <CarbonaraCounter materials={materials} aside={burner === 'guanciale' || burner === 'bowl'} />
+        <CarbonaraCounter materials={materials} aside={burner === 'guanciale'} fried={fried || burner === 'guanciale'} sauce={sauce} />
       ) : (
         <IslandIngredients materials={materials} recipeId={recipeId} />
       )}
