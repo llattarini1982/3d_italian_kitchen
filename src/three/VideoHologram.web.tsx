@@ -15,11 +15,18 @@ const DOT = { whole: 0.00985, close: 0.007 };
 /** Seconds to melt from one clip into the next. */
 const FADE = 0.4;
 
+/** Columns of a film that also shows the pot beside him, for each of the usual 496. */
+const WIDE = 640 / 496;
+
 const vertexShader = /* glsl */ `
+  uniform float uPlane;
   varying vec2 vUv;
   void main() {
     vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    // A wider plane grows to the right only: he stays where he is.
+    vec3 place = position;
+    place.x += uv.x * (uPlane - 1.0) * 2.0 * abs(position.x);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(place, 1.0);
   }
 `;
 
@@ -32,6 +39,9 @@ const fragmentShader = /* glsl */ `
   uniform float uCounter;
   // What stands in front of the edge that hides him, in the new film and in the old one: 1 a pan, 2 a bowl, 3 a pan with a bowl beside it, 4 the same with tongs before them.
   uniform vec2 uStands;
+  // How many usual frames wide the plane is, and the new film and the old one.
+  uniform float uPlane;
+  uniform vec2 uSpan;
   uniform float uFade;
   uniform float uPacked;
   // Points of light across and down the frame, or 0 for none.
@@ -54,7 +64,10 @@ const fragmentShader = /* glsl */ `
 
   // Picture in the top half, mask in the bottom half. Kept a pixel apart so they never bleed together.
   // Or a film on flat magenta, of which "cut" is the part to show: red and blue both above green is background.
-  vec4 packedClip(sampler2D map, vec4 cut, float stands, vec2 at) {
+  vec4 packedClip(sampler2D map, vec4 cut, float stands, float span, vec2 at) {
+    if (at.x > span) return vec4(0.0);
+    float column = at.x * 496.0;
+    at.x /= span;
     if (cut.z > 0.0) {
       at = cut.xy + at * cut.zw;
       if (min(at.x, at.y) < 0.01 || max(at.x, at.y) > 0.99) return vec4(0.0);
@@ -67,7 +80,7 @@ const fragmentShader = /* glsl */ `
       // The worktop hides him from here down, but not his bowl, the hand that holds it, or a pan beside it: their own mask is 140 rows lower, or 120 with tongs, which lie further forward.
       if (stands > 1.5) return vec4(texture2D(map, vec2(at.x, at.y * 0.5 + 0.5)).rgb, smoothstep(0.1, 0.9, texture2D(map, vec2(at.x, max(at.y - (stands > 3.5 ? 120.0 : 140.0) / 624.0, 0.004) * 0.5)).g));
       // The hob hides him from here down, but his pan stands on it: PAN's rim to its base, round at the corners.
-      float side = (at.x * 496.0 - 250.5) / 81.0;
+      float side = (column - 250.5) / 81.0;
       if (stands < 0.5 || abs(side) > 1.0 || (1.0 - at.y) * 624.0 > 432.0 + 30.0 * sqrt(1.0 - side * side * side * side)) return vec4(0.0);
     }
     float y = clamp(at.y, 0.004, 0.996) * 0.5;
@@ -76,8 +89,8 @@ const fragmentShader = /* glsl */ `
 
   // How bright he is at a place, and whether he is there at all.
   vec2 figure(vec2 at) {
-    vec4 to = packedClip(uMap, uCut, uStands.x, at);
-    vec4 from = packedClip(uFrom, uFromCut, uStands.y, at);
+    vec4 to = packedClip(uMap, uCut, uStands.x, uSpan.x, at);
+    vec4 from = packedClip(uFrom, uFromCut, uStands.y, uSpan.y, at);
     float there = mix(from.a, to.a, uFade);
     vec3 body = mix(from.rgb * from.a, to.rgb * to.a, uFade) / max(there, 0.01);
     return vec2(clamp((dot(body, vec3(0.299, 0.587, 0.114)) - 0.12) / 0.68, 0.0, 1.0), there);
@@ -91,10 +104,12 @@ const fragmentShader = /* glsl */ `
   }
 
   void main() {
+    // In usual frames from the left edge.
+    vec2 at = vec2(vUv.x * uPlane, vUv.y);
     if (uDots.x > 0.5) {
-      vec2 grid = vUv * uDots;
+      vec2 grid = at * uDots;
       vec2 cell = floor(grid);
-      vec2 soft = figure(vUv);
+      vec2 soft = figure(at);
       vec2 point = figure((cell + 0.5) / uDots);
       soft.x = pow(soft.x, 0.62);
       point.x = pow(point.x, 0.62);
@@ -112,14 +127,14 @@ const fragmentShader = /* glsl */ `
     }
 
     if (uPacked > 0.5) {
-      vec4 to = packedClip(uMap, uCut, uStands.x, vUv);
-      vec4 from = packedClip(uFrom, uFromCut, uStands.y, vUv);
+      vec4 to = packedClip(uMap, uCut, uStands.x, uSpan.x, at);
+      vec4 from = packedClip(uFrom, uFromCut, uStands.y, uSpan.y, at);
       float shown = mix(from.a, to.a, uFade);
       if (shown < 0.01) discard;
       // Weight by the masks: a hidden pixel has no colour to give.
       vec3 body = mix(from.rgb * from.a, to.rgb * to.a, uFade) / shown;
       // Late sun from the window side, and shade where he stands close behind the worktop.
-      body *= mix(vec3(1.07, 1.02, 0.95), vec3(0.99, 0.98, 0.98), vUv.x) * mix(0.72, 1.0, smoothstep(0.26, 0.42, vUv.y));
+      body *= mix(vec3(1.07, 1.02, 0.95), vec3(0.99, 0.98, 0.98), min(at.x, 1.0)) * mix(0.72, 1.0, smoothstep(0.26, 0.42, vUv.y));
       float light = dot(body, vec3(0.299, 0.587, 0.114));
       float lines = 0.5 + 0.5 * sin(vUv.y * 260.0 - uTime * 2.5);
       vec3 ghost = (mix(uTint, uRim, light * 0.45) * (0.42 + light * 1.3) + uRim * shown * (1.0 - shown) * 2.0) * (0.86 + 0.14 * lines);
@@ -150,7 +165,7 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
-type Playing = { video: HTMLVideoElement; texture: VideoTexture; uri: string; cut?: HologramClip['cut']; stands: number };
+type Playing = { video: HTMLVideoElement; texture: VideoTexture; uri: string; cut?: HologramClip['cut']; stands: number; span: number };
 
 function release({ video, texture }: Playing) {
   video.oncanplay = video.onloadeddata = video.onended = video.onerror = null;
@@ -223,6 +238,8 @@ export function VideoHologram({
           uFromCut: { value: new Vector4() },
           uCounter: { value: 0 },
           uStands: { value: new Vector2() },
+          uPlane: { value: 1 },
+          uSpan: { value: new Vector2(1, 1) },
           uFade: { value: 1 },
           uPacked: { value: 0 },
           uDots: { value: new Vector2() },
@@ -243,9 +260,11 @@ export function VideoHologram({
   // The cut and what stands in it belong to the film: they never change while the same one plays.
   const cut = useRef(clip.cut);
   const stands = useRef(0);
+  const span = useRef(1);
   useEffect(() => {
     cut.current = clip.cut;
     stands.current = clip.cut ? 0 : clip.pan ? (clip.tongs ? 4 : clip.bowl ? 3 : 1) : clip.bowl ? 2 : 0;
+    span.current = clip.wide ? WIDE : 1;
   });
 
   useEffect(() => {
@@ -258,7 +277,7 @@ export function VideoHologram({
       video.muted = muted;
       const texture = new VideoTexture(video);
       texture.colorSpace = SRGBColorSpace;
-      const next = { video, texture, uri, cut: uri === take ? cut.current : undefined, stands: stands.current };
+      const next = { video, texture, uri, cut: uri === take ? cut.current : undefined, stands: stands.current, span: span.current };
       loading = next;
       video.onerror = () => onUnavailable?.();
       const show = () => {
@@ -320,6 +339,7 @@ export function VideoHologram({
   );
 
   const frame = KITCHEN_FRAME[front ? 'front' : packed ? 'packed' : 'full'];
+  const plane = packed && !front ? WIDE : 1;
   const base = frame.top - (front ? 0 : KITCHEN_CHEF.drop) - frame.height / 2;
   const height = useRef(base);
 
@@ -370,6 +390,8 @@ export function VideoHologram({
       mesh.current.scale.setScalar(near * nearer);
     }
     uniforms.uStands.value.set(shown.current.stands, (leaving.current ?? shown.current).stands);
+    uniforms.uPlane.value = plane;
+    uniforms.uSpan.value.set(shown.current.span, (leaving.current ?? shown.current).span);
     uniforms.uMap.value = shown.current.texture;
     uniforms.uFrom.value = (leaving.current ?? shown.current).texture;
     uniforms.uCut.value.set(...(shown.current.cut ?? NO_CUT));
@@ -386,8 +408,8 @@ export function VideoHologram({
     uniforms.uHologram.value = key.hologramTint;
     uniforms.uBlackKey.value = key.blackKey;
     uniforms.uTime.value = clock.getElapsedTime();
-    // Turn around the vertical axis so the flat clip always faces the viewer.
-    mesh.current.rotation.y = Math.atan2(camera.position.x - place.x, camera.position.z - place.z);
+    // Turn around the vertical axis so the flat clip always faces the viewer. But what he puts into the pot has to stay over it.
+    mesh.current.rotation.y = shown.current.span > 1 ? 0 : Math.atan2(camera.position.x - place.x, camera.position.z - place.z);
   });
 
   if (!ready) return null;

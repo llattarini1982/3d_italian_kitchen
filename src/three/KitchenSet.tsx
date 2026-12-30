@@ -317,9 +317,10 @@ function Burner({ materials, lit = true, low }: { materials: KitchenMaterials; l
 /** `burner` is the one in front of Luca, where the pan of his film stands, or the guanciale fries. A film with a chopping board needs the bare worktop there. */
 type FrontBurner = 'lit' | 'low' | 'guanciale' | 'off' | 'none';
 
-function CookingStation({ materials, burner }: { materials: KitchenMaterials; burner: FrontBurner }) {
-  const narrow = useNarrow();
-  // Phones see 1.1 m of the hob: bring the pot in, kept low so Luca's hands stay in view.
+function CookingStation({ materials, burner, wide }: { materials: KitchenMaterials; burner: FrontBurner; wide?: boolean }) {
+  const small = useNarrow();
+  // Phones see 1.1 m of the hob: bring the pot in, kept low so Luca's hands stay in view. A film in which he uses the pot needs it in its own place.
+  const narrow = small && !wide;
   const pot = narrow ? 0.52 : 0.78;
   const front = KITCHEN_BURNER.x / 0.85;
   const bare = burner === 'none';
@@ -658,7 +659,7 @@ function SinkAndTable({ materials }: { materials: KitchenMaterials }) {
   );
 }
 
-export function KitchenSet({ recipeId, environment, burner, steam, fried, sauce }: { recipeId?: string; environment: Texture; burner: FrontBurner; steam?: boolean; fried?: boolean; sauce?: boolean }) {
+export function KitchenSet({ recipeId, environment, burner, steam, fried, sauce, wide }: { recipeId?: string; environment: Texture; burner: FrontBurner; steam?: boolean; fried?: boolean; sauce?: boolean; wide?: boolean }) {
   const textures = useMemo(() => createKitchenTextures(), []);
   const materials = useMemo(() => createKitchenMaterials(textures, environment), [textures, environment]);
   useEffect(() => () => disposeKitchenResources(textures, materials), [textures, materials]);
@@ -670,7 +671,7 @@ export function KitchenSet({ recipeId, environment, burner, steam, fried, sauce 
       <ContactShadow materials={materials} position={[0, 0.006, -2.25]} scale={[7.2, 1.5, 1]} />
 
       <group position={[0, 0, -0.2]} scale={[0.85, 1, 0.85]}>
-        <CookingStation materials={materials} burner={burner} />
+        <CookingStation materials={materials} burner={burner} wide={wide} />
       </group>
       {burner === 'guanciale' ? (
         <group position={[KITCHEN_BURNER.x, KITCHEN_BURNER.top, KITCHEN_BURNER.z]}>

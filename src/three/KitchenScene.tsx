@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { PMREMGenerator, type Group, type PerspectiveCamera } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
-import { HOLOGRAM_LOOK, KITCHEN_ASIDE, KITCHEN_CHEF, KITCHEN_GREETER, LUCA_AVATAR, type ChefPose, type HologramClip } from '@/hologram/config';
+import { HOLOGRAM_LOOK, KITCHEN_ASIDE, KITCHEN_CHEF, KITCHEN_GREETER, KITCHEN_POT_CAMERA, LUCA_AVATAR, type ChefPose, type HologramClip } from '@/hologram/config';
 import { voiceNow } from '@/voice/player';
 
 import { EYE, frameChef, frameGreeting, greeterX } from './framing';
@@ -39,7 +39,7 @@ export function clampOrbit(orbit: Orbit) {
   }
 }
 
-function CameraRig({ orbitRef, frameRef, greeting, aside }: { orbitRef: RefObject<Orbit>; frameRef: RefObject<SafeFrame | null>; greeting: boolean; aside: boolean }) {
+function CameraRig({ orbitRef, frameRef, greeting, aside, wide }: { orbitRef: RefObject<Orbit>; frameRef: RefObject<SafeFrame | null>; greeting: boolean; aside: boolean; wide: boolean }) {
   const current = useRef({ ...DEFAULT_ORBIT, reach: 0, horizon: 0, centre: 0, pivot: 0, side: 0, light: 1 });
 
   useFrame(({ camera, size, gl }, delta) => {
@@ -55,7 +55,7 @@ function CameraRig({ orbitRef, frameRef, greeting, aside }: { orbitRef: RefObjec
     const pivot = greeting ? KITCHEN_GREETER.z : PIVOT_Z;
     c.reach += (fit.distance + (greeting ? 0 : KITCHEN_CHEF.z - PIVOT_Z) - c.reach) * ease;
     c.pivot += (pivot - c.pivot) * ease;
-    c.side += ((aside ? KITCHEN_ASIDE.camera : 0) - c.side) * ease;
+    c.side += ((aside ? KITCHEN_ASIDE.camera : wide && size.width / size.height < 0.8 ? KITCHEN_POT_CAMERA : 0) - c.side) * ease;
     c.horizon += (fit.horizon - c.horizon) * ease;
     c.centre += (safe.centre - c.centre) * ease;
     c.light += ((greeting ? HOUSE_LIGHTS_DOWN : 1) - c.light) * ease;
@@ -72,13 +72,13 @@ function CameraRig({ orbitRef, frameRef, greeting, aside }: { orbitRef: RefObjec
 }
 
 /** Nothing that casts a shadow moves, so shadows are drawn when the set changes instead of on every frame. */
-function StillShadows({ recipeId, burner, fried, sauce }: { recipeId?: string; burner: string; fried?: boolean; sauce?: boolean }) {
+function StillShadows({ recipeId, burner, fried, sauce, wide }: { recipeId?: string; burner: string; fried?: boolean; sauce?: boolean; wide?: boolean }) {
   const { size } = useThree();
   const frames = useRef(0);
   const narrow = size.width / size.height < 0.8;
   useEffect(() => {
     frames.current = 0;
-  }, [recipeId, narrow, burner, fried, sauce]);
+  }, [recipeId, narrow, burner, fried, sauce, wide]);
   useFrame(({ gl }) => {
     gl.shadowMap.autoUpdate = false;
     // Twice: once at once, once after late arrivals have settled.
@@ -221,7 +221,7 @@ function usePassed(second?: number) {
   useFrame(() => {
     const voice = voiceNow();
     if (!second) setPassed(false);
-    else if (voice) setPassed(voice.at >= second);
+    else if (voice || second < 0) setPassed(!voice || voice.at >= second);
   });
   return passed;
 }
@@ -274,8 +274,8 @@ export function KitchenScene({
         shadow-bias={-0.00035}
       />
       <directionalLight position={[2, 2.6, -3]} intensity={0.42} color="#d8e9f2" />
-      <CameraRig orbitRef={orbitRef} frameRef={frameRef} greeting={!!clip.front} aside={!!clip.aside} />
-      <KitchenSet recipeId={recipeId} environment={environment} burner={burner} steam={steam} fried={fried} sauce={sauce} />
+      <CameraRig orbitRef={orbitRef} frameRef={frameRef} greeting={!!clip.front} aside={!!clip.aside} wide={!!clip.wide} />
+      <KitchenSet recipeId={recipeId} environment={environment} burner={burner} steam={steam} fried={fried} sauce={sauce} wide={clip.wide} />
       <ChefHologram
         hologram={hologram}
         clip={clip}
@@ -288,7 +288,7 @@ export function KitchenScene({
         silent={silent}
         speaking={speaking}
       />
-      <StillShadows recipeId={recipeId} burner={burner} fried={fried} sauce={sauce} />
+      <StillShadows recipeId={recipeId} burner={burner} fried={fried} sauce={sauce} wide={clip.wide} />
       <SceneMetrics />
     </>
   );

@@ -139,10 +139,12 @@ const SPOKEN: Record<string, string> = {
     "Now, let's keep an eye on the guanciale. And once it is crispy, I can see the oil fat running through the pan. Switch off the fire and remove the guanciale.",
   'voice-recordings/spaghetti-alla-carbonara/en/emulsify/20261224151616-aa66faeb.m4a':
     "Now, after we removed the guanciale (okay, we will use it later), let's add some white wine to the pan and leave the fire very low.",
+  'voice-recordings/spaghetti-alla-carbonara/en/step-da7084cf-116e/20261230125520-ae17e3ac.m4a':
+    "Now, let's choose our pasta! Today, I've decided to go with spaghetti. But you? You can choose paccheri, bucatini, rigatoni… whatever makes your heart happy! Even some beautiful homemade fresh egg pasta. Remember: in my kitchen, we cook with love.",
 };
 
 /** Scenes whose card shows his recording. The other steps still show the recipe's own text. */
-const SPOKEN_CARDS = ['mix-eggs', 'step-ed71c016-7680', 'cook-pasta', 'emulsify'];
+const SPOKEN_CARDS = ['mix-eggs', 'step-ed71c016-7680', 'cook-pasta', 'emulsify', 'step-da7084cf-116e'];
 
 /** What the 3D Kitchen's card shows for a step: the name and the words of Luca's recording, so people read what they hear. */
 export function cardOfStep(recipe: Pick<Recipe, 'id' | 'steps' | 'added' | 'removed'>, recipeStep: number, find: (sceneId: string) => (Pick<Take, 'title' | 'script'> & { path?: string }) | undefined): { title: string; words: string } {
