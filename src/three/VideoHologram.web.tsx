@@ -30,7 +30,7 @@ const fragmentShader = /* glsl */ `
   uniform vec4 uCut;
   uniform vec4 uFromCut;
   uniform float uCounter;
-  // What stands in front of the edge that hides him, in the new film and in the old one: 1 a pan, 2 a bowl, 3 a pan with a bowl beside it.
+  // What stands in front of the edge that hides him, in the new film and in the old one: 1 a pan, 2 a bowl, 3 a pan with a bowl beside it, 4 the same with tongs before them.
   uniform vec2 uStands;
   uniform float uFade;
   uniform float uPacked;
@@ -64,8 +64,8 @@ const fragmentShader = /* glsl */ `
       return vec4(max(seen.r - 1.4 * pink, min(seen.r, seen.g)), seen.g, seen.b - pink, 1.0 - smoothstep(0.1, 0.3, pink));
     }
     if (at.y < uCounter) {
-      // The worktop hides him from here down, but not his bowl, the hand that holds it, or a pan beside it: their own mask is 140 rows lower.
-      if (stands > 1.5) return vec4(texture2D(map, vec2(at.x, at.y * 0.5 + 0.5)).rgb, smoothstep(0.1, 0.9, texture2D(map, vec2(at.x, max(at.y - 140.0 / 624.0, 0.004) * 0.5)).g));
+      // The worktop hides him from here down, but not his bowl, the hand that holds it, or a pan beside it: their own mask is 140 rows lower, or 120 with tongs, which lie further forward.
+      if (stands > 1.5) return vec4(texture2D(map, vec2(at.x, at.y * 0.5 + 0.5)).rgb, smoothstep(0.1, 0.9, texture2D(map, vec2(at.x, max(at.y - (stands > 3.5 ? 120.0 : 140.0) / 624.0, 0.004) * 0.5)).g));
       // The hob hides him from here down, but his pan stands on it: PAN's rim to its base, round at the corners.
       float side = (at.x * 496.0 - 250.5) / 81.0;
       if (stands < 0.5 || abs(side) > 1.0 || (1.0 - at.y) * 624.0 > 432.0 + 30.0 * sqrt(1.0 - side * side * side * side)) return vec4(0.0);
@@ -162,6 +162,8 @@ function release({ video, texture }: Playing) {
 const WORKTOP = 0.982;
 /** The pan in a film with one: the lowest row of its base (of 624), and how far its base reaches towards the camera, in metres. */
 const PAN = { base: 462, reach: 0.125 };
+/** How far in front of the pan his tongs reach, in metres. */
+const TONGS = { reach: 0.32 };
 /** The back edge of the hob, in metres. */
 const HOB = { back: -1.245, top: 1.003 };
 /** The bowl in a film with one: the row of its base. And the back edge of the worktop it stands on, in metres. */
@@ -243,7 +245,7 @@ export function VideoHologram({
   const stands = useRef(0);
   useEffect(() => {
     cut.current = clip.cut;
-    stands.current = clip.cut ? 0 : clip.pan ? (clip.bowl ? 3 : 1) : clip.bowl ? 2 : 0;
+    stands.current = clip.cut ? 0 : clip.pan ? (clip.tongs ? 4 : clip.bowl ? 3 : 1) : clip.bowl ? 2 : 0;
   });
 
   useEffect(() => {
@@ -357,6 +359,16 @@ export function VideoHologram({
     // Then the worktop no longer hides the legs of his other films while they melt into each other.
     const edge = camera.position.y - ((camera.position.y - spot.edge.top) * away) / (away + spot.z - spot.edge.back);
     uniforms.uCounter.value = standing ? 0.5 + (edge - mesh.current.position.y) / (frame.height * near) : onTop ? 1 - FRAME.counter / FRAME.height : 0;
+    // His tongs lie further forward than the pan: the whole picture comes towards the camera, smaller by as much, or the worktop would cut them off.
+    if (shown.current.stands === 4) {
+      const nearer = 1 - TONGS.reach / away;
+      mesh.current.position.set(
+        (mesh.current.position.x + place.x - camera.position.x) * nearer + camera.position.x - place.x,
+        (mesh.current.position.y - camera.position.y) * nearer + camera.position.y,
+        (mesh.current.position.z + place.z - camera.position.z) * nearer + camera.position.z - place.z,
+      );
+      mesh.current.scale.setScalar(near * nearer);
+    }
     uniforms.uStands.value.set(shown.current.stands, (leaving.current ?? shown.current).stands);
     uniforms.uMap.value = shown.current.texture;
     uniforms.uFrom.value = (leaving.current ?? shown.current).texture;
