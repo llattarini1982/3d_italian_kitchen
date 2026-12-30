@@ -87,11 +87,13 @@ export type HologramClip = {
   bowl?: boolean;
   /** Beside the bowl, his tongs lie in front of it: the film shows more of the worktop. Web kitchen only. */
   tongs?: boolean;
+  /** The film is 640 columns wide instead of 496, to the right: it reaches over the kitchen's own pot. Web kitchen only. */
+  wide?: boolean;
   /** Second of the recording at which he switches off the burner under his pan. Web kitchen only. */
   flameOut?: number;
-  /** Second of the recording at which he turns that burner low. Web kitchen only. */
+  /** Second of the recording at which he turns that burner low; negative when it is low from the start. Web kitchen only. */
   flameLow?: number;
-  /** Second of the recording from which steam rises from his pan. Web kitchen only. */
+  /** Second of the recording from which steam rises from his pan; negative for from the start. Web kitchen only. */
   steam?: number;
   /** He works at the left of the burner, where the guanciale fries in the kitchen's own pan meanwhile. Web kitchen only. */
   aside?: boolean;
@@ -188,6 +190,9 @@ export const KITCHEN_BURNER = { x: KITCHEN_CHEF.x, z: -1.05, top: 1.04 };
 /** Where he stands while the guanciale fries beside him, and how far the camera goes along so that a phone shows both. */
 export const KITCHEN_ASIDE = { x: -0.42, camera: -0.17 };
 
+/** How far the camera goes along on a phone, in metres, when he works at the pot beside him. */
+export const KITCHEN_POT_CAMERA = 0.34;
+
 /** How far back on the worktop the front of his bowl stands, in metres. */
 export const KITCHEN_BOWL = { z: -0.96 };
 
@@ -254,7 +259,7 @@ export const getGreeting = (recipeId: string): HologramClip | null => GREETING &
  * worked out for the film (see StepHologram). A new recording has a new path, so his lips never say something else.
  */
 type VoiceFilm = { times: [number, number][]; cut: [number, number, number, number] };
-const VOICE_FILMS: Record<string, Pick<HologramClip, 'cut' | 'rest' | 'aside' | 'bowl' | 'tongs' | 'pan' | 'flameOut' | 'flameLow' | 'steam' | 'then'> & { times: [number, number][]; source: number }> =
+const VOICE_FILMS: Record<string, Pick<HologramClip, 'cut' | 'rest' | 'aside' | 'bowl' | 'tongs' | 'wide' | 'pan' | 'flameOut' | 'flameLow' | 'steam' | 'then'> & { times: [number, number][]; source: number }> =
   Platform.OS === 'web'
     ? {
         'voice-recordings/spaghetti-alla-carbonara/en/cut-guanciale/20261224151207-829f906b.m4a': {
@@ -320,6 +325,19 @@ const VOICE_FILMS: Record<string, Pick<HologramClip, 'cut' | 'rest' | 'aside' | 
           flameLow: 14.8,
           steam: 11,
           then: 'Time for the spaghetti',
+        },
+        // Made for this recording and already in its time: second 0 is 0.8 in the recording. He takes the spaghetti from behind the counter, shows it and drops it into the kitchen's own pot; pan, bowl and tongs stay as step 7 leaves them.
+        'voice-recordings/spaghetti-alla-carbonara/en/step-da7084cf-116e/20261230125520-ae17e3ac.m4a': {
+          source: require('../../assets/hologram-kitchen/carbonara-choose-pasta.mp4'),
+          times: [[0.8, 0], [26.7, 25.9]],
+          rest: require('../../assets/hologram-kitchen/carbonara-choose-pasta-rest.mp4'),
+          pan: true,
+          bowl: true,
+          tongs: true,
+          wide: true,
+          flameLow: -1,
+          steam: -1,
+          then: 'Time to move the spaghetti',
         },
       }
     : {};
