@@ -85,6 +85,8 @@ export type HologramClip = {
   then?: string;
   /** The film's bowl stays in one place (BOWL in VideoHologram.web.tsx): it stands on the worktop. */
   bowl?: boolean;
+  /** Beside the bowl, his tongs lie in front of it: the film shows more of the worktop. Web kitchen only. */
+  tongs?: boolean;
   /** Second of the recording at which he switches off the burner under his pan. Web kitchen only. */
   flameOut?: number;
   /** Second of the recording at which he turns that burner low. Web kitchen only. */
@@ -252,7 +254,7 @@ export const getGreeting = (recipeId: string): HologramClip | null => GREETING &
  * worked out for the film (see StepHologram). A new recording has a new path, so his lips never say something else.
  */
 type VoiceFilm = { times: [number, number][]; cut: [number, number, number, number] };
-const VOICE_FILMS: Record<string, Pick<HologramClip, 'cut' | 'rest' | 'aside' | 'bowl' | 'pan' | 'flameOut' | 'flameLow' | 'steam' | 'then'> & { times: [number, number][]; source: number }> =
+const VOICE_FILMS: Record<string, Pick<HologramClip, 'cut' | 'rest' | 'aside' | 'bowl' | 'tongs' | 'pan' | 'flameOut' | 'flameLow' | 'steam' | 'then'> & { times: [number, number][]; source: number }> =
   Platform.OS === 'web'
     ? {
         'voice-recordings/spaghetti-alla-carbonara/en/cut-guanciale/20261224151207-829f906b.m4a': {
@@ -296,22 +298,25 @@ const VOICE_FILMS: Record<string, Pick<HologramClip, 'cut' | 'rest' | 'aside' | 
           then: 'Time to remove the guanciale',
         },
         // Made for this recording and already in its time: second 0 is 0.6 in the recording. He switches off the fire and lifts the guanciale into a bowl with his black tongs.
+        // After his last word the film goes on: he lays the tongs on the worktop.
         'voice-recordings/spaghetti-alla-carbonara/en/cook-pasta/20261229090506-617e9151.m4a': {
           source: require('../../assets/hologram-kitchen/carbonara-remove-guanciale.mp4'),
           times: [[0.6, 0], [16.7, 16.1]],
           rest: require('../../assets/hologram-kitchen/carbonara-remove-guanciale-rest.mp4'),
           pan: true,
           bowl: true,
+          tongs: true,
           flameOut: 12.2,
           then: 'Time to add some white wine',
         },
-        // Made for this recording and already in its time: second 0 is 0.6 in the recording. He pours the wine into the fat, turns the fire low and smells it; the guanciale waits in its bowl.
+        // Made for this recording and already in its time: second 0 is 0.6 in the recording. He pours the wine into the fat, turns the fire low and smells it, puts the bottle away behind the counter and smiles; the guanciale waits in its bowl and the tongs lie beside it.
         'voice-recordings/spaghetti-alla-carbonara/en/emulsify/20261224151616-aa66faeb.m4a': {
           source: require('../../assets/hologram-kitchen/carbonara-white-wine.mp4'),
           times: [[0.6, 0], [16.5, 15.9]],
           rest: require('../../assets/hologram-kitchen/carbonara-white-wine-rest.mp4'),
           pan: true,
           bowl: true,
+          tongs: true,
           flameLow: 14.8,
           steam: 11,
           then: 'Time for the spaghetti',
