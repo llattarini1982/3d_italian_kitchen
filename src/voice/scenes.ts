@@ -144,7 +144,7 @@ const SPOKEN: Record<string, string> = {
 };
 
 /** Scenes whose card shows his recording. The other steps still show the recipe's own text. */
-const SPOKEN_CARDS = ['mix-eggs', 'step-ed71c016-7680', 'cook-pasta', 'emulsify', 'step-da7084cf-116e'];
+const SPOKEN_CARDS = ['mix-eggs', 'step-ed71c016-7680', 'cook-pasta', 'emulsify', 'step-da7084cf-116e', 'serve'];
 
 /** What the 3D Kitchen's card shows for a step: the name and the words of Luca's recording, so people read what they hear. */
 export function cardOfStep(recipe: Pick<Recipe, 'id' | 'steps' | 'added' | 'removed'>, recipeStep: number, find: (sceneId: string) => (Pick<Take, 'title' | 'script'> & { path?: string }) | undefined): { title: string; words: string } {
@@ -153,7 +153,8 @@ export function cardOfStep(recipe: Pick<Recipe, 'id' | 'steps' | 'added' | 'remo
   const take = scenes.length === 1 && SPOKEN_CARDS.includes(scenes[0].id) ? find(scenes[0].id) : undefined;
   const words = (SPOKEN[take?.path ?? ''] ?? take?.script)?.trim().replace(/\s*\n\s*/g, '\n');
   if (!words) return { title: step.title, words: step.instruction.trim() };
-  return { title: (!step.added && take?.title?.trim()) || step.title, words };
+  // The kitchen counts the steps itself: a number typed in front of the name goes.
+  return { title: (!step.added && take?.title?.trim().replace(/^\d+\s*[.)]\s*(?=\S)/, '')) || step.title, words };
 }
 
 /** The words that ship with the app. `translate` is true when only English exists so far. */
