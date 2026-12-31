@@ -339,6 +339,19 @@ const VOICE_FILMS: Record<string, Pick<HologramClip, 'cut' | 'rest' | 'aside' | 
           steam: -1,
           then: 'Time to move the spaghetti',
         },
+        // Made for this recording and already in its time: second 0 is 0.6 in the recording. He takes the tongs from the table, lifts the spaghetti out of the kitchen's own pot into the pan and stirs; only the bowl stays on the table.
+        'voice-recordings/spaghetti-alla-carbonara/en/serve/20261224160442-a5461d8b.m4a': {
+          source: require('../../assets/hologram-kitchen/carbonara-move-pasta.mp4'),
+          times: [[0.6, 0], [13.9, 13.3]],
+          rest: require('../../assets/hologram-kitchen/carbonara-move-pasta-rest.mp4'),
+          pan: true,
+          bowl: true,
+          tongs: true,
+          wide: true,
+          flameLow: -1,
+          steam: -1,
+          then: 'Time to add the pasta water',
+        },
       }
     : {};
 
