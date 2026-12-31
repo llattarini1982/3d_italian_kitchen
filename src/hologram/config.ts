@@ -352,6 +352,19 @@ const VOICE_FILMS: Record<string, Pick<HologramClip, 'cut' | 'rest' | 'aside' | 
           steam: -1,
           then: 'Time to add the pasta water',
         },
+        // Made for this recording and already in its time: second 0 is 0.2 in the recording. He pours pasta water into the pan, stirs clockwise and tastes; then he goes on stirring.
+        'voice-recordings/spaghetti-alla-carbonara/en/step-d48c4af0-e5f4/20261224160726-79401b3f.m4a': {
+          source: require('../../assets/hologram-kitchen/carbonara-pasta-water.mp4'),
+          times: [[0.2, 0], [12.4, 12.2]],
+          rest: require('../../assets/hologram-kitchen/carbonara-pasta-water-rest.mp4'),
+          pan: true,
+          bowl: true,
+          tongs: true,
+          wide: true,
+          flameLow: -1,
+          steam: -1,
+          then: 'Time to add some guanciale',
+        },
       }
     : {};
 

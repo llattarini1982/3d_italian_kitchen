@@ -144,7 +144,7 @@ const SPOKEN: Record<string, string> = {
 };
 
 /** Scenes whose card shows his recording. The other steps still show the recipe's own text. */
-const SPOKEN_CARDS = ['mix-eggs', 'step-ed71c016-7680', 'cook-pasta', 'emulsify', 'step-da7084cf-116e', 'serve'];
+const SPOKEN_CARDS = ['mix-eggs', 'step-ed71c016-7680', 'cook-pasta', 'emulsify', 'step-da7084cf-116e', 'serve', 'step-d48c4af0-e5f4'];
 
 /** What the 3D Kitchen's card shows for a step: the name and the words of Luca's recording, so people read what they hear. */
 export function cardOfStep(recipe: Pick<Recipe, 'id' | 'steps' | 'added' | 'removed'>, recipeStep: number, find: (sceneId: string) => (Pick<Take, 'title' | 'script'> & { path?: string }) | undefined): { title: string; words: string } {
